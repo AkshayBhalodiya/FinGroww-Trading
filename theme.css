@@ -753,13 +753,15 @@ footer.site-footer {
   .footer-brand p { max-width: 560px; }
 }
 @media (max-width: 640px) {
-  .nav-wrap { height: 62px; gap: 8px; }
-  .mobile-drawer { top: 62px; max-height: calc(100vh - 62px); padding: 16px 18px 24px; }
-  .nav-actions { gap: 6px; }
+  .nav-wrap { height: 60px; gap: 6px; }
+  .site-header .container { padding: 0 12px !important; }
+  .brand { flex-shrink: 1; min-width: 0; }
+  .mobile-drawer { top: 60px; max-height: calc(100vh - 60px); padding: 16px 18px 24px; }
+  .nav-actions { gap: 5px; flex-shrink: 0; }
   header.site-header .nav-actions .btn-launch span,
   header.site-header #headerAdminLinkBtn span { display: none; }
   header.site-header .nav-actions .btn-launch,
-  header.site-header #headerAdminLinkBtn { padding: 7px 10px !important; }
+  header.site-header #headerAdminLinkBtn { padding: 6px 9px !important; }
 }
 @media (max-width: 600px) {
   .footer-grid { grid-template-columns: 1fr; gap: 26px; }
@@ -768,16 +770,43 @@ footer.site-footer {
 }
 @media (max-width: 480px) {
   .brand-badge, .brand-meta { display: none; }
-  .brand-icon { width: 36px; height: 36px; font-size: 16px; }
-  .brand-logo-img { height: 30px; max-width: 132px; }
-  .brand-name { font-size: 1.15rem; }
-  .theme-toggle-btn, .mobile-toggle { width: 36px; height: 36px; font-size: 16px; }
+  .brand-icon { width: 32px; height: 32px; font-size: 15px; }
+  .brand-logo-img { height: 25px; width: auto; max-width: 108px; }
+  .brand-name { font-size: 1.05rem; }
+  .theme-toggle-btn,
+  .mobile-toggle,
+  .notif-bell-btn,
+  header.site-header .nav-actions .btn-launch {
+    width: 32px !important;
+    height: 32px !important;
+    min-width: 32px !important;
+    padding: 0 !important;
+    font-size: 14px !important;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+  }
+  header.site-header .nav-actions .btn-outline {
+    height: 32px !important;
+    padding: 0 8px !important;
+    font-size: 12px !important;
+  }
   header.site-header .nav-actions .btn-outline span {
-    max-width: 72px;
+    max-width: 54px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
     display: inline-block;
+  }
+}
+@media (max-width: 380px) {
+  .brand-logo-img { height: 22px; max-width: 92px; }
+  .nav-actions { gap: 4px; }
+  header.site-header .nav-actions #headerAuthBtn span { display: none; }
+  header.site-header .nav-actions #headerAuthBtn {
+    width: 32px !important;
+    padding: 0 !important;
+    justify-content: center;
   }
 }
 
