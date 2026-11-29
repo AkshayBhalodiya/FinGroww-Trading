@@ -1634,6 +1634,7 @@ html, body {
 [data-theme="dark"] .hero-title span,
 [data-theme="dark"] .bt-title span {
   color: #D5A64A !important;
+  border-bottom: 3px solid #D5A64A;
 }
 [data-theme="dark"] .footer-brand p,
 [data-theme="dark"] .hero-desc,

@@ -3297,7 +3297,7 @@ button[disabled],
             </span>
             <span id="scannedRadarMode" style="font-size:10px;padding:2px 7px;border-radius: var(--radius-pill);background:rgba(213, 166, 74, 0.12);color:var(--accent-blue);font-weight:700;">Live 15m Radar</span>
           </div>
-          <div style="display:flex;align-items:center;gap:8px;">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <span style="font-size:11px;color:var(--accent-blue);font-weight:700;" id="lblScannedCount">0 detected</span>
             <button type="button" id="btnScanSetupsNow" class="btn btn-sm btn-outline" style="padding:3px 9px;font-size:11px;" onclick="scanConfirmedSetups(this, true)" title="Scan live 15-minute setups matching current Trading Configuration">
               <i class="fa-solid fa-rotate"></i> Scan Now
@@ -3313,6 +3313,7 @@ button[disabled],
             Scanning confirmed 15-minute setups...
           </div>
         </div>
+        <div id="noTradeSummaryBar" style="display:none;margin-top:8px;padding:8px 12px;background:rgba(100,116,139,0.08);border:1px solid var(--border-subtle);border-radius:var(--radius-sm);font-size:11px;color:var(--text-dim);"></div>
 
         <!-- 4-per-page Pagination Controls for Ultra-Fast Zero-Lag Rendering -->
         <div id="scannedSetupsPagination" style="display:none;align-items:center;justify-content:space-between;margin-top:10px;padding:8px 12px;background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:var(--radius-sm);font-size:11px;">
@@ -5582,8 +5583,11 @@ async function scanConfirmedSetups(btnEl = null, showFeedback = false) {
         sessionState = res.state;
       } else if (sessionState) {
         sessionState.scanned_signals = res.scanned_signals;
+        if (Array.isArray(res.no_trade_decisions)) {
+          sessionState.no_trade_decisions = res.no_trade_decisions;
+        }
       }
-      renderScannedSetups(res.scanned_signals);
+      renderScannedSetups(res.scanned_signals, res.no_trade_decisions || (sessionState && sessionState.no_trade_decisions) || []);
       if (showFeedback) {
         const n = res.count ?? res.scanned_signals.length;
         showToast(n > 0 ? `Detected ${n} confirmed 15-minute setups.` : "No confirmed 15-minute setup right now.", n > 0 ? "success" : "info");
@@ -7163,11 +7167,40 @@ let currentSetupPage = 1;
 const SETUPS_PER_PAGE = 4;
 let cachedScannedSetups = [];
 
-function renderScannedSetups(setups) {
-  cachedScannedSetups = setups || [];
+function renderNoTradeDecisions(decisions) {
+  const bar = document.getElementById("noTradeSummaryBar");
+  if (!bar) return;
+  const list = Array.isArray(decisions) ? decisions : [];
+  if (list.length === 0) {
+    bar.style.display = "none";
+    return;
+  }
+  const preview = list.slice(0, 4).map(d => {
+    const reason = (d.reasons && d.reasons[0]) ? d.reasons[0] : (d.status || "Filtered");
+    return `<span style="display:inline-block;margin-right:10px;"><strong>${d.symbol}</strong> (${d.market_regime || 'Uncertain'}, ${d.confluence_score || 0}/100): ${reason}</span>`;
+  }).join("");
+  bar.style.display = "block";
+  bar.innerHTML = `<strong style="color:var(--text-main);"><i class="fa-solid fa-shield-halved"></i> No-Trade Filter (${list.length} rejected):</strong> ${preview}`;
+}
+
+function renderScannedSetups(setups, noTradeDecisions = null) {
+  cachedScannedSetups = [...(setups || [])].sort((a, b) => {
+    const sa = Number(a.confluence_score ?? a.confidence_score ?? 0);
+    const sb = Number(b.confluence_score ?? b.confidence_score ?? 0);
+    if (sb !== sa) return sb - sa;
+    const ta = Number((a.timewise_metrics && a.timewise_metrics.timewise_profit_score) || 0);
+    const tb = Number((b.timewise_metrics && b.timewise_metrics.timewise_profit_score) || 0);
+    return tb - ta;
+  });
   const total = cachedScannedSetups.length;
   const countEl = document.getElementById("lblScannedCount");
   const modeEl = document.getElementById("scannedRadarMode");
+
+  if (noTradeDecisions !== null) {
+    renderNoTradeDecisions(noTradeDecisions);
+  } else if (typeof sessionState !== "undefined" && sessionState && Array.isArray(sessionState.no_trade_decisions)) {
+    renderNoTradeDecisions(sessionState.no_trade_decisions);
+  }
 
   if (countEl) {
     countEl.textContent = `${total} detected (All Confirmed)`;
@@ -7243,6 +7276,17 @@ function renderSetupsCurrentPage() {
     const rrBadge = m.remaining_rr ? `<span class="fg-chip fg-chip-rr">R:R ${m.remaining_rr}:1</span>` : '';
     const statusBadge = m.is_exhausted ? `<span class="fg-chip fg-chip-exhausted">Exhausted</span>` : `<span class="fg-chip fg-chip-maxprofit">🔥 Max Profit</span>`;
     const priorityBadge = globalIdx === 0 ? `<span class="fg-chip fg-chip-priority">#1 Next Entry</span>` : `<span style="font-size:11px;color:var(--text-dim);font-weight:700;">#${globalIdx + 1}</span>`;
+    const confScore = s.confluence_score ?? s.confidence_score ?? 0;
+    const confClass = s.confluence_classification || (confScore >= 90 ? "Premium Setup" : (confScore >= 80 ? "High-Quality" : "Watchlist"));
+    const scoreBadge = `<span class="fg-chip fg-chip-aligned" title="${confClass}">Score ${confScore}/100</span>`;
+    const regimeBadge = s.market_regime ? `<span class="fg-chip fg-chip-neutral">${s.market_regime}</span>` : '';
+    const h1Badge = s.h1_trend ? `<span class="fg-chip fg-chip-info">1H: ${s.h1_trend}</span>` : '';
+    const profileBadge = s.trading_profile ? `<span class="fg-chip fg-chip-neutral">${s.trading_profile}</span>` : '';
+
+    const bd = s.confluence_breakdown || {};
+    const bdLine = bd.h1_trend ? `1H:${bd.h1_trend.score}/20 · EMA:${bd.ema_alignment?.score ?? 0}/15 · VWAP:${bd.vwap?.score ?? 0}/10 · Vol:${bd.volume?.score ?? 0}/15 · RSI:${bd.rsi?.score ?? 0}/10 · ADX:${bd.adx?.score ?? 0}/10 · Brk:${bd.breakout_retest?.score ?? 0}/15 · R:R:${bd.risk_reward?.score ?? 0}/5` : '';
+    const missingList = Array.isArray(s.missing_confirmations) && s.missing_confirmations.length ? `<div style="font-size:10px;color:var(--accent-gold);margin-top:2px;">Missing: ${s.missing_confirmations.join(" · ")}</div>` : '';
+    const targetsText = (s.t1 && s.t2 && s.t3) ? `T1 ${formatInr(s.t1)} · T2 ${formatInr(s.t2)} · T3 ${formatInr(s.t3)}` : `Target ${s.target_price ? formatInr(s.target_price) : 'Open'}`;
 
     return `
       <div style="padding:10px 13px;background:var(--bg-surface);border:1px solid ${globalIdx === 0 ? 'rgba(213, 166, 74, 0.45)' : 'var(--border-subtle)'};border-radius:var(--radius-sm);font-size:12px;">
@@ -7255,6 +7299,10 @@ function renderSetupsCurrentPage() {
             <span style="color:var(--text-dim);font-size:11px;">(${s.strategy})</span>
           </div>
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            ${scoreBadge}
+            ${profileBadge}
+            ${regimeBadge}
+            ${h1Badge}
             ${mcapBadge}
             ${cncBadge}
             ${pcrBadge}
@@ -7266,8 +7314,10 @@ function renderSetupsCurrentPage() {
           </div>
         </div>
         <div style="font-size:11px;color:var(--text-muted);margin-top:5px;">
-          NSE LTP ${formatInr(s.entry_price)} | SL ${formatInr(s.stop_loss)} | Target ${s.target_price ? formatInr(s.target_price) : 'Open'} | Room: +${m.remaining_profit_points || 0} pts
+          NSE LTP ${formatInr(s.entry_price)} | SL ${formatInr(s.stop_loss)} | ${targetsText} | Room: +${m.remaining_profit_points || 0} pts
         </div>
+        ${bdLine ? `<div style="font-size:10px;color:var(--text-dim);margin-top:3px;font-family:var(--font-mono);">${bdLine}</div>` : ''}
+        ${missingList}
         <div style="font-size:10.5px;color:var(--text-dim);margin-top:4px;">${s.rationale}</div>
       </div>`;
   }).join("");

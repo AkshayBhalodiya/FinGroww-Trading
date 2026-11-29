@@ -236,7 +236,7 @@ def paper_session_scan():
     u_sess, u_eng = srv.get_user_session_and_engine(request)
 
     scan_patch = {}
-    for k in ("instruments", "market_caps", "trading_style", "risk_profile"):
+    for k in ("instruments", "market_caps", "trading_style", "risk_profile", "trading_profile"):
         if k in data and data[k]:
             scan_patch[k] = data[k]
     if scan_patch:
@@ -272,6 +272,8 @@ def paper_session_scan():
     return jsonify({
         "ok": True,
         "market_open": bool(market_status.get("is_trading_hours")),
+        "trading_profile": u_sess.config.get("trading_profile", "BALANCED"),
+        "no_trade_decisions": getattr(u_sess, "no_trade_decisions", [])[:25],
         "count": total_count,
         "page": page,
         "limit": limit if limit > 0 else total_count,

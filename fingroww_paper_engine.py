@@ -29,6 +29,12 @@ from contextlib import closing
 from datetime import datetime, timezone, timedelta
 from functools import wraps
 
+from fingroww_quant_engine import (
+    TRADING_PROFILES,
+    get_profile_config,
+    evaluate_mtf_setup,
+)
+
 # IST Timezone helper
 IST_OFFSET = timedelta(hours=5, minutes=30)
 
@@ -844,6 +850,12 @@ class PaperTradingSession:
             "auto_square_off_time": "15:15",
             "auto_stop_on_exit": False, # If True, engine automatically stops after all positions exit
             "telegram_alerts_enabled": False,
+            "trading_profile": "BALANCED", # CONSERVATIVE, BALANCED, MOMENTUM, BREAKOUT, OPTIONS, EXPERIMENTAL
+            "max_consecutive_losses": 3,
+            "loss_cooldown_mins": 30,
+            "max_correlated_positions": 2,
+            "emergency_disable": False,
+            "t_allocation": [0.33, 0.33, 0.34],
         }
         if config:
             self.config.update(config)
@@ -868,6 +880,10 @@ class PaperTradingSession:
         self.closed_trades = []   # Completed trade records
         self.logs = []            # Decision and audit logs
         self.scanned_signals = [] # Recent AI trade setups evaluated
+        self.no_trade_decisions = [] # Rejected / NO TRADE setups with explicit reasons
+        self.seen_signal_ids = set() # Duplicate-signal protection
+        self.consecutive_losses = 0
+        self.cooldown_until_ts = 0.0
         self._db_load_error = False
         self._synced_closed_trade_ids = set()
 
@@ -897,7 +913,9 @@ class PaperTradingSession:
                   "max_risk_per_trade_pct", "daily_loss_limit_inr", "max_open_positions",
                   "auto_stop_on_exit", "stop_loss_pct", "target_pct", "max_daily_drawdown_pct",
                   "circuit_breaker_action", "tsl_mode", "tsl_trail_pct", "telegram_bot_token",
-                  "telegram_chat_id", "telegram_alerts_enabled"]:
+                  "telegram_chat_id", "telegram_alerts_enabled", "trading_profile",
+                  "max_consecutive_losses", "loss_cooldown_mins", "max_correlated_positions",
+                  "emergency_disable", "t_allocation"]:
             if k in new_config:
                 self.config[k] = new_config[k]
 
@@ -977,6 +995,15 @@ class PaperTradingSession:
 
     def can_open_new_trade(self, is_manual=False, market_is_open=False):
         """Enforces pre-trade risk supervisor checks."""
+        # 0. Emergency Trading Disable Switch
+        if self.config.get("emergency_disable", False) and not is_manual:
+            return False, "EMERGENCY_DISABLE: Trading is halted by emergency kill switch."
+
+        # 0b. Consecutive-Loss Cooldown
+        if not is_manual and time.time() < getattr(self, "cooldown_until_ts", 0.0):
+            rem_mins = max(1, int((self.cooldown_until_ts - time.time()) // 60) + 1)
+            return False, f"LOSS_COOLDOWN: Paused for {rem_mins}m after {self.consecutive_losses} consecutive losses."
+
         # 1. Circuit Breaker Check
         if getattr(self, "is_circuit_breaker_triggered", False):
             return False, f"CIRCUIT_BREAKER_ACTIVE: {getattr(self, 'circuit_breaker_reason', 'Daily Max Drawdown breached.')}"
@@ -1074,6 +1101,24 @@ class PaperTradingSession:
         can_trade, reason = self.can_open_new_trade(is_manual=is_manual, market_is_open=market_is_open)
         if not can_trade:
             return None, reason
+
+        # Duplicate-signal protection: prevent opening the same signal_id twice
+        sig_id = setup.get("signal_id")
+        if sig_id and not is_manual and sig_id in getattr(self, "seen_signal_ids", set()):
+            return None, f"Duplicate signal {sig_id} already executed."
+
+        # Correlated exposure guard: limit simultaneous positions in the same underlying/sector group
+        if not is_manual:
+            base_sym = setup.get("base_symbol") or setup["symbol"].split()[0]
+            max_corr = int(self.config.get("max_correlated_positions", 2))
+            is_bank_group = base_sym in BANK_SECTOR_SYMBOLS or "BANK" in base_sym
+            same_group_count = sum(
+                1 for p in self.positions
+                if (p.get("base_symbol") or p.get("symbol", "").split()[0]) == base_sym
+                or (is_bank_group and ((p.get("base_symbol") or "") in BANK_SECTOR_SYMBOLS or "BANK" in p.get("symbol", "")))
+            )
+            if same_group_count >= max_corr:
+                return None, f"Correlated exposure limit reached ({same_group_count}/{max_corr}) for {base_sym}."
 
         sym = setup["symbol"]
         inst_type = setup.get("instrument_type", "EQUITY")
@@ -1409,6 +1454,16 @@ class PaperTradingSession:
             "risk_reward": round(abs(tp - exec_price) / risk_per_unit, 2) if (tp is not None and tp > 0) else None,
             "max_risk_inr": round(actual_qty * risk_per_unit, 2),
             "strategy": setup.get("strategy", "AI Quantitative Momentum"),
+            "trading_profile": setup.get("trading_profile", self.config.get("trading_profile", "BALANCED")),
+            "setup_type": setup.get("setup_type", "TREND_CONTINUATION"),
+            "signal_id": setup.get("signal_id"),
+            "confluence_score": setup.get("confluence_score", setup.get("confidence_score", 84)),
+            "market_regime": setup.get("market_regime"),
+            "h1_trend": setup.get("h1_trend"),
+            "m5_confirmed": setup.get("m5_confirmed"),
+            "t1": setup.get("t1"),
+            "t2": setup.get("t2"),
+            "t3": setup.get("t3"),
             "confidence_score": setup.get("confidence_score", 84),
             "signal_rationale": setup.get("rationale"),
             "signal_indicators": setup.get("signal_indicators", {}),
@@ -1425,6 +1480,8 @@ class PaperTradingSession:
         }
 
         self.positions.append(position)
+        if setup.get("signal_id"):
+            self.seen_signal_ids.add(setup["signal_id"])
         tp_str = f"₹{tp:,.2f}" if (tp is not None and tp > 0) else "None (Open)"
         self.log_event("ORDER_FILLED", f"Filled {side} {actual_qty} {sym} ({inst_type}) @ ₹{exec_price:,.2f}. Target: {tp_str}, SL: ₹{sl:,.2f}")
         send_telegram_alert(
@@ -1683,6 +1740,8 @@ class PaperTradingSession:
         }
 
         self.positions.append(position)
+        if setup.get("signal_id"):
+            self.seen_signal_ids.add(setup["signal_id"])
         self.log_event("MANUAL_ORDER_FILLED", f"👤 Manual Order Filled: BUY {actual_qty} {sym} @ ₹{exec_price:,.2f}. SL: ₹{sl:,.2f} (Mandatory), Target: ₹{tp:,.2f} ({'1.8R Algo' if is_algo_tp else 'Custom'}).")
         self._recalculate_equity()
         self.save_to_db()
@@ -1968,6 +2027,16 @@ class PaperTradingSession:
             "is_algo_target": pos.get("is_algo_target", False),
             "trailing_state": pos.get("trailing_state", "INITIAL"),
             "strategy": pos.get("strategy", "15m Strategy"),
+            "trading_profile": pos.get("trading_profile", self.config.get("trading_profile", "BALANCED")),
+            "setup_type": pos.get("setup_type", "TREND_CONTINUATION"),
+            "signal_id": pos.get("signal_id"),
+            "confluence_score": pos.get("confluence_score"),
+            "market_regime": pos.get("market_regime"),
+            "h1_trend": pos.get("h1_trend"),
+            "m5_confirmed": pos.get("m5_confirmed"),
+            "t1": pos.get("t1"),
+            "t2": pos.get("t2"),
+            "t3": pos.get("t3"),
             "signal_rationale": pos.get("signal_rationale"),
             "signal_indicators": pos.get("signal_indicators", {}),
             "market_data_source": pos.get("market_data_source"),
@@ -1984,6 +2053,18 @@ class PaperTradingSession:
         }
 
         self.closed_trades.insert(0, closed_trade)
+        if is_win:
+            self.consecutive_losses = 0
+        else:
+            self.consecutive_losses = getattr(self, "consecutive_losses", 0) + 1
+            max_consec = int(self.config.get("max_consecutive_losses", 3))
+            cooldown_mins = int(self.config.get("loss_cooldown_mins", 30))
+            if max_consec > 0 and self.consecutive_losses >= max_consec and cooldown_mins > 0:
+                self.cooldown_until_ts = time.time() + (cooldown_mins * 60)
+                self.log_event(
+                    "RISK_COOLDOWN",
+                    f"Consecutive loss limit ({self.consecutive_losses}/{max_consec}) reached. Cooldown active for {cooldown_mins}m.",
+                )
         if pos in self.positions:
             self.positions.remove(pos)
 
@@ -2235,6 +2316,17 @@ class PaperTradingSession:
             "total_closed_trades_count": len(self.closed_trades),
             "logs": self.logs[:30],
             "scanned_signals": self.scanned_signals,
+            "no_trade_decisions": getattr(self, "no_trade_decisions", [])[:30],
+            "trading_profile": self.config.get("trading_profile", "BALANCED"),
+            "available_profiles": {
+                k: {"name": v["name"], "description": v["description"], "min_confluence_score": v["min_confluence_score"], "is_paper_only": v["is_paper_only"]}
+                for k, v in TRADING_PROFILES.items()
+            },
+            "risk_status": {
+                "consecutive_losses": getattr(self, "consecutive_losses", 0),
+                "cooldown_active": time.time() < getattr(self, "cooldown_until_ts", 0.0),
+                "emergency_disable": bool(self.config.get("emergency_disable", False)),
+            },
         }
 
     @_session_locked
@@ -2315,12 +2407,43 @@ class PaperTradingSession:
         for it in inst_map:
             inst_map[it]["win_rate"] = round((inst_map[it]["wins"] / inst_map[it]["trades"]) * 100, 1)
 
+        # Profile, Setup Type, Market Regime, and Score Bucket Breakdowns (Section 11)
+        def _bucket_perf(key_fn):
+            m = {}
+            for t in target_trades:
+                k = str(key_fn(t) or "UNKNOWN")
+                if k not in m:
+                    m[k] = {"trades": 0, "wins": 0, "pnl": 0.0}
+                m[k]["trades"] += 1
+                if t.get("is_win"):
+                    m[k]["wins"] += 1
+                m[k]["pnl"] = round(m[k]["pnl"] + t.get("net_pnl", 0.0), 2)
+            for k in m:
+                m[k]["win_rate"] = round((m[k]["wins"] / m[k]["trades"]) * 100, 1)
+            return m
+
+        def _score_bucket(t):
+            sc = t.get("confluence_score")
+            if sc is None:
+                return "Unscored"
+            sc = float(sc)
+            if sc >= 90:
+                return "90-100 (Premium)"
+            if sc >= 80:
+                return "80-89 (High-Quality)"
+            if sc >= 70:
+                return "70-79 (Watchlist)"
+            return "<70"
+
+        expectancy = round(realized / total, 2) if total > 0 else 0.0
+
         return {
             "total_trades": total,
             "winning_trades": len(wins),
             "losing_trades": len(losses),
             "win_rate": win_rate,
             "net_pnl": net_total_pnl,
+            "expectancy": expectancy,
             "profit_factor": profit_factor,
             "gross_profit": round(gross_profit, 2),
             "gross_loss": round(gross_loss, 2),
@@ -2331,6 +2454,10 @@ class PaperTradingSession:
             "avg_holding_duration_secs": avg_holding,
             "strategy_performance": strat_map,
             "instrument_performance": inst_map,
+            "profile_performance": _bucket_perf(lambda t: t.get("trading_profile", "BALANCED")),
+            "setup_type_performance": _bucket_perf(lambda t: t.get("setup_type", "TREND_CONTINUATION")),
+            "regime_performance": _bucket_perf(lambda t: t.get("market_regime", "Unknown")),
+            "score_bucket_performance": _bucket_perf(_score_bucket),
         }
 
     @_session_locked
@@ -2569,6 +2696,23 @@ class PaperTradingEngine:
         self._tick_lock = threading.Lock()
         self._scan_lock = threading.Lock()
         self._scan_in_flight = False
+        self._no_trade_lock = threading.Lock()
+        self._last_no_trade_batch = []
+
+    def _record_no_trade(self, sym, profile_name, mtf_res):
+        entry = {
+            "symbol": sym,
+            "profile": profile_name,
+            "status": mtf_res.get("status", "Rejected"),
+            "market_regime": (mtf_res.get("regime") or {}).get("regime", "Uncertain"),
+            "confluence_score": (mtf_res.get("confluence") or {}).get("total_score", 0),
+            "h1_trend": (mtf_res.get("h1") or {}).get("classification", "Neutral"),
+            "missing_confirmations": (mtf_res.get("confluence") or {}).get("missing_confirmations", []),
+            "reasons": mtf_res.get("no_trade_reasons", []),
+            "timestamp": get_ist_str(),
+        }
+        with self._no_trade_lock:
+            self._last_no_trade_batch.append(entry)
 
     def _eval_single_item(self, item, targets_for_item, allowed_market_caps, is_long_term_style, min_rr):
         sym = item["symbol"]
@@ -2596,34 +2740,49 @@ class PaperTradingEngine:
         ]
         if len(candles) < 15:
             return []
-        candles = candles[-100:]
+        candles = candles[-120:]
+
+        # Fetch 1H (direction) and 5M (entry timing) candles when available
+        candles_1h = []
+        candles_5m = []
+        try:
+            candles_1h = self.chart_resolver(sym, "1h", "1mo") or []
+        except Exception:
+            candles_1h = []
+        try:
+            candles_5m = self.chart_resolver(sym, "5m", "1d") or []
+        except Exception:
+            candles_5m = []
 
         closes = [float(candle["c"]) for candle in candles]
         live_price = float(quote["lastPrice"])
         p_change = float(quote.get("pChange") or 0.0)
         latest = candles[-1]
 
-        # Combine closed historical candles with real-time live price for zero-lag trend & momentum detection
-        active_closes = closes + [live_price]
-        ema9 = _ema(active_closes, 9)
-        ema21 = _ema(active_closes, 21)
-        ema50 = _ema(active_closes, 50)
+        # Closed-candle indicators (do not mix incomplete live price into historical EMAs)
+        ema9 = _ema(closes, 9)
+        ema21 = _ema(closes, 21)
+        ema50 = _ema(closes, 50)
         atr14 = _atr(candles, 14)
         vwap = _session_vwap(candles)
         if len(ema9) < 2 or len(ema21) < 2 or not atr14:
             return []
-        
-        # Backward compatibility for any helper accessing ema20/50
-        ema20 = _ema(active_closes, 20) if len(active_closes) >= 20 else ema21
+
+        ema20 = _ema(closes, 20) if len(closes) >= 20 else ema21
         if len(ema50) < 2:
             ema50 = ema21
 
         recent_volumes = [float(candle.get("v") or 0) for candle in candles[-21:-1]]
         avg_volume = sum(recent_volumes) / len(recent_volumes) if recent_volumes else 0
-        volume_active = (avg_volume <= 0) or (float(latest.get("v") or 0) >= avg_volume * 0.20)
         benchmark_confluence = "Neutral"
-        is_fresh_golden_cross = False
-        is_fresh_death_cross = False
+        is_fresh_golden_cross = (ema9[-2] <= ema21[-2] and ema9[-1] > ema21[-1])
+        is_fresh_death_cross = (ema9[-2] >= ema21[-2] and ema9[-1] < ema21[-1])
+        mtf_res = None
+        profile_name = (
+            self.session.config.get("trading_profile", "BALANCED")
+            if getattr(self, "session", None)
+            else "BALANCED"
+        )
 
         if is_long_term_style:
             # Long-Term Equity Investment (CNC Cash Holding)
@@ -2647,182 +2806,81 @@ class PaperTradingEngine:
             risk_distance = round(live_price * 0.07, 2)
             min_rr = 2.85
         else:
-            # Multi-Factor Quantitative Confluence Scoring (Intraday & Swing)
-            buy_score = 0
-            sell_score = 0
-
-            # Intraday Flow Definition
-            is_bullish_flow = (p_change >= 0.0) and (vwap is None or live_price >= vwap * 0.998)
-            is_bearish_flow = (p_change <= 0.0) and (vwap is None or live_price <= vwap * 1.002)
-
-            # 1. 9/21 EMA Dynamic Crossover & Trend Alignment (+25 Points)
-            is_fresh_golden_cross = (ema9[-2] <= ema21[-2] and ema9[-1] > ema21[-1])
-            is_fresh_death_cross = (ema9[-2] >= ema21[-2] and ema9[-1] < ema21[-1])
-            is_bull_trend_9_21 = (ema9[-1] > ema21[-1])
-            is_bear_trend_9_21 = (ema9[-1] < ema21[-1])
-
-            if is_bull_trend_9_21 or (vwap is not None and live_price > vwap and p_change > 0.15):
-                buy_score += 25
-                if is_fresh_golden_cross:
-                    buy_score += 5  # Bonus for fresh 9/21 Golden Cross
-                if len(ema50) >= 1 and ema21[-1] > ema50[-1]:
-                    buy_score += 5  # Macro triple-EMA alignment (9 > 21 > 50)
-            elif is_bear_trend_9_21 or (vwap is not None and live_price < vwap and p_change < -0.15):
-                sell_score += 25
-                if is_fresh_death_cross:
-                    sell_score += 5  # Bonus for fresh 9/21 Death Cross
-                if len(ema50) >= 1 and ema21[-1] < ema50[-1]:
-                    sell_score += 5  # Macro triple-EMA alignment (9 < 21 < 50)
-
-            # 2. Session VWAP Confluence
-            if vwap:
-                if live_price > vwap and float(latest["c"]) > vwap:
-                    buy_score += 25
-                elif live_price < vwap and float(latest["c"]) < vwap:
-                    sell_score += 25
-                elif abs(live_price - vwap) / max(vwap, 1.0) < 0.008:
-                    if is_bullish_flow:
-                        buy_score += 15
-                    elif is_bearish_flow:
-                        sell_score += 15
-
-            # 3. Momentum & Relative Strength (9 EMA Fast Momentum)
-            if p_change >= 0.05 and (live_price >= ema9[-1] * 0.995 or live_price >= ema21[-1] * 0.995):
-                buy_score += 25
-            elif p_change <= -0.05 and (live_price <= ema9[-1] * 1.005 or live_price <= ema21[-1] * 1.005):
-                sell_score += 25
-            elif p_change >= 0.0:
-                buy_score += 15
-            else:
-                sell_score += 15
-
-            # 4. Pullback vs Breakout High-Win-Rate Detection (9/21 Dynamic Value Zone)
-            is_long_breakout = (live_price >= float(latest["h"])) and is_bullish_flow
-            in_long_ema_zone = (
-                abs(live_price - ema9[-1]) / max(ema9[-1], 1.0) < 0.010
-                or abs(live_price - ema21[-1]) / max(ema21[-1], 1.0) < 0.010
-                or (live_price >= ema21[-1] * 0.997 and live_price <= ema9[-1] * 1.005)
-            ) and live_price >= ema21[-1] * 0.997
-            is_long_pullback = not is_long_breakout and is_bullish_flow and (
-                (
-                    vwap is not None 
-                    and abs(live_price - vwap) / max(vwap, 1.0) < 0.010 
-                    and live_price >= vwap * 0.998 
-                    and float(latest["c"]) >= float(latest["o"])
-                ) or (
-                    in_long_ema_zone
-                    and float(latest["c"]) >= float(latest["o"])
-                )
+            # 3-Timeframe Quantitative Confirmation + Sideways Filter + 0-100 Confluence Scoring
+            mtf_res = evaluate_mtf_setup(
+                symbol=sym,
+                live_price=live_price,
+                candles_15m_raw=candles,
+                candles_1h_raw=candles_1h,
+                candles_5m_raw=candles_5m,
+                profile_name=profile_name,
+                enforce_closed_candles=True,
             )
-            if is_long_breakout or is_long_pullback:
-                buy_score += 20
 
-            is_short_breakdown = (live_price <= float(latest["l"])) and is_bearish_flow
-            in_short_ema_zone = (
-                abs(live_price - ema9[-1]) / max(ema9[-1], 1.0) < 0.010
-                or abs(live_price - ema21[-1]) / max(ema21[-1], 1.0) < 0.010
-                or (live_price <= ema21[-1] * 1.003 and live_price >= ema9[-1] * 0.995)
-            ) and live_price <= ema21[-1] * 1.003
-            is_short_pullback = not is_short_breakdown and is_bearish_flow and (
-                (
-                    vwap is not None 
-                    and abs(live_price - vwap) / max(vwap, 1.0) < 0.010 
-                    and live_price <= vwap * 1.002 
-                    and float(latest["c"]) <= float(latest["o"])
-                ) or (
-                    in_short_ema_zone
-                    and float(latest["c"]) <= float(latest["o"])
-                )
-            )
-            if is_short_breakdown or is_short_pullback:
-                sell_score += 20
-
-            # 5. RSI 14-period healthy momentum band bonus
-            rsi14 = _rsi(closes, 14)
-            if 40.0 <= rsi14 <= 68.0:
-                buy_score += 5
-            elif rsi14 > 75.0:
-                buy_score -= 5
-
-            if 32.0 <= rsi14 <= 60.0:
-                sell_score += 5
-            elif rsi14 < 25.0:
-                sell_score -= 5
-
-            # 6. Golden Trading Hours Filter
-            ist = get_ist_now()
-            ist_mins = ist.hour * 60 + ist.minute
-            if (570 <= ist_mins <= 675) or (825 <= ist_mins <= 900):
-                buy_score += 5
-                sell_score += 5
-
-            # 7. Sector & Benchmark Index Confluence (Multi-Asset Beta Filter & STRICT DIRECTION VETO)
-            benchmark_confluence = "Neutral"
+            # Benchmark Index Confluence check (strictly blocks counter-benchmark setups)
             is_index_asset = "NIFTY" in sym or "SENSEX" in sym
-            if not is_index_asset and self.quote_resolver:
+            if not is_index_asset and self.quote_resolver and mtf_res.get("decision") in ("BUY", "SELL"):
                 try:
                     bench_sym = "BANK NIFTY" if sym in BANK_SECTOR_SYMBOLS else "NIFTY 50"
                     bench_q = self.quote_resolver(bench_sym)
                     if bench_q and bench_q.get("pChange") is not None:
                         bench_pchange = float(bench_q.get("pChange") or 0.0)
-                        if bench_pchange >= 0.15:
-                            # Benchmark market is Green/Bullish: STRICT VETO ON ALL SHORT / PE TRADES!
-                            sell_score = 0
-                            buy_score += 15
+                        if bench_pchange >= 0.20 and mtf_res["decision"] == "SELL":
+                            mtf_res["decision"] = "NO_TRADE"
+                            mtf_res["status"] = "Rejected"
+                            mtf_res.setdefault("no_trade_reasons", []).append(f"SELL vetoed: {bench_sym} bullish (+{bench_pchange:.2f}%)")
+                        elif bench_pchange <= -0.20 and mtf_res["decision"] == "BUY":
+                            mtf_res["decision"] = "NO_TRADE"
+                            mtf_res["status"] = "Rejected"
+                            mtf_res.setdefault("no_trade_reasons", []).append(f"BUY vetoed: {bench_sym} bearish ({bench_pchange:.2f}%)")
+                        elif bench_pchange >= 0.15:
                             benchmark_confluence = f"{bench_sym} Bullish (+{bench_pchange:.2f}%)"
                         elif bench_pchange <= -0.15:
-                            # Benchmark market is Red/Bearish: STRICT VETO ON ALL LONG / CE TRADES!
-                            buy_score = 0
-                            sell_score += 15
                             benchmark_confluence = f"{bench_sym} Bearish ({bench_pchange:.2f}%)"
                 except Exception:
                     pass
 
-            # STRICT TREND GUARDRAILS:
-            # If stock is trading above VWAP and has positive % change, ZERO OUT SELL SCORE!
-            if p_change > 0.05 and (vwap is None or live_price >= vwap):
-                sell_score = 0
-            # If stock is trading below VWAP and has negative % change, ZERO OUT BUY SCORE!
-            elif p_change < -0.05 and (vwap is None or live_price <= vwap):
-                buy_score = 0
-
-            is_index = "NIFTY" in sym or "SENSEX" in sym
-            vol_floor = 0.002 if is_index else 0.004
-            risk_distance = max(1.5 * atr14, live_price * vol_floor)
-
-            if buy_score >= 60 and buy_score > sell_score:
-                side = "BUY"
-                score = min(buy_score, 98)
-                if is_long_breakout:
-                    strat = "15m 9/21 EMA + VWAP Breakout"
-                elif is_long_pullback:
-                    strat = "🎯 80%+ Smart Money VWAP & 9/21 EMA Pullback"
-                elif is_fresh_golden_cross:
-                    strat = "9/21 EMA Golden Cross"
-                else:
-                    strat = "VWAP Momentum Expansion"
-            elif sell_score >= 60 and sell_score > buy_score:
-                side = "SELL"
-                score = min(sell_score, 98)
-                if is_short_breakdown:
-                    strat = "15m 9/21 EMA + VWAP Breakdown"
-                elif is_short_pullback:
-                    strat = "🎯 80%+ Smart Money VWAP & 9/21 EMA Pullback (Short)"
-                elif is_fresh_death_cross:
-                    strat = "9/21 EMA Death Cross"
-                else:
-                    strat = "Supertrend ATR Continuation"
-            else:
+            if mtf_res.get("decision") not in ("BUY", "SELL"):
+                self._record_no_trade(sym, profile_name, mtf_res)
                 return []
+
+            side = mtf_res["decision"]
+            score = int(mtf_res["confluence"]["total_score"])
+            setup_type = mtf_res.get("setup_type", "TREND_CONTINUATION")
+            sl_targets = mtf_res["sl_targets"]
+            risk_distance = float(sl_targets["risk_distance"])
+            min_rr = float(sl_targets["rr_ratio"])
+
+            strat_labels = {
+                "BREAKOUT_RETEST": "15m Breakout + Retest Confirmed",
+                "MOMENTUM_BREAKOUT": "15m Momentum Breakout (Volume Confirmed)",
+                "EMA_VWAP_PULLBACK": "15m Smart Money EMA/VWAP Pullback",
+                "TREND_CONTINUATION": "Multi-Timeframe Trend Continuation",
+            }
+            strat = strat_labels.get(setup_type, "Multi-Timeframe Confluence Setup")
+            if side == "SELL":
+                strat = f"{strat} (Short)"
 
         item_setups = []
         for target_inst_type in targets_for_item:
             curr_side = side
             display_sym = sym
             entry_price = round(live_price, 2)
-            stop_loss = round(entry_price - risk_distance if curr_side == "BUY" else entry_price + risk_distance, 2)
-            target_price = round(entry_price + (risk_distance * min_rr) if curr_side == "BUY" else entry_price - (risk_distance * min_rr), 2)
-            setup_risk = round(risk_distance, 4)
+            if mtf_res is not None:
+                sl_t = mtf_res["sl_targets"]
+                stop_loss = float(sl_t["stop_loss"])
+                t1_price = float(sl_t["t1"])
+                t2_price = float(sl_t["t2"])
+                t3_price = float(sl_t["t3"])
+                target_price = t2_price
+                setup_risk = float(sl_t["risk_distance"])
+            else:
+                stop_loss = round(entry_price - risk_distance if curr_side == "BUY" else entry_price + risk_distance, 2)
+                target_price = round(entry_price + (risk_distance * min_rr) if curr_side == "BUY" else entry_price - (risk_distance * min_rr), 2)
+                t1_price = round(entry_price + (risk_distance * 1.2) if curr_side == "BUY" else entry_price - (risk_distance * 1.2), 2)
+                t2_price = target_price
+                t3_price = round(entry_price + (risk_distance * 2.8) if curr_side == "BUY" else entry_price - (risk_distance * 2.8), 2)
+                setup_risk = round(risk_distance, 4)
 
             sess_cfg = self.session.config if getattr(self, "session", None) else {}
             sl_pct_cfg = sess_cfg.get("stop_loss_pct")
@@ -2953,6 +3011,9 @@ class PaperTradingEngine:
                     target_price = round(entry_price * (1.0 + (float(tp_pct_cfg) / 100.0)), 2)
                 else:
                     target_price = round(entry_price + (opt_risk * min_rr), 2)
+                t1_price = round(entry_price + (opt_risk * max(1.2, min_rr * 0.65)), 2)
+                t2_price = target_price
+                t3_price = round(entry_price + (opt_risk * max(min_rr * 1.5, 2.8)), 2)
                 setup_risk = opt_risk
                 curr_side = "BUY"  # Retail option buyer buys contract
                 delta = 0.50
@@ -2995,12 +3056,27 @@ class PaperTradingEngine:
                 "breakout_level": round(float(latest["h"] if curr_side == "BUY" else latest["l"]), 2),
                 "stop_loss": stop_loss,
                 "target_price": target_price,
+                "t1": t1_price,
+                "t2": t2_price,
+                "t3": t3_price,
                 "stop_loss_pct": float(sl_pct_cfg) if (sl_pct_cfg is not None and float(sl_pct_cfg) > 0) else None,
                 "target_pct": float(tp_pct_cfg) if (tp_pct_cfg is not None and str(tp_pct_cfg).strip() != "" and float(tp_pct_cfg) > 0) else None,
                 "risk_distance": setup_risk,
                 "reward_risk": min_rr,
                 "strategy": strat,
                 "confidence_score": score,
+                "confluence_score": score,
+                "confluence_classification": (mtf_res["confluence"]["classification"] if mtf_res else "High-Quality Setup"),
+                "confluence_breakdown": (mtf_res["confluence"]["breakdown"] if mtf_res else {}),
+                "missing_confirmations": (mtf_res["confluence"]["missing_confirmations"] if mtf_res else []),
+                "trading_profile": profile_name,
+                "setup_type": (mtf_res.get("setup_type") if mtf_res else "LONG_TERM_CNC"),
+                "signal_id": (mtf_res.get("signal_id") if mtf_res else None),
+                "signal_status": (mtf_res.get("status", "Confirmed") if mtf_res else "Confirmed"),
+                "market_regime": (mtf_res["regime"]["regime"] if mtf_res else "Trending"),
+                "h1_trend": (mtf_res["h1"]["classification"] if mtf_res else "Bullish"),
+                "m5_confirmation": (mtf_res["m5"] if mtf_res else {"confirmed": True, "status": "Confirmed", "reason": "CNC"}),
+                "candle_timestamp": (mtf_res.get("candle_timestamp") if mtf_res else None),
                 "status": "VALIDATED",
                 "scanned_at": time.time(),
                 "timestamp": get_ist_str(),
@@ -3055,11 +3131,13 @@ class PaperTradingEngine:
             min_margin = float(setup.get("min_lot_margin") or 0.0)
             if min_margin > float(available_balance):
                 affordable = 0
+        conf_score = float(setup.get("confluence_score") or setup.get("confidence_score") or 0)
         return (
             0 if m.get("is_exhausted") else 1,
             affordable,
+            conf_score,
             style_fit,
-            m.get("timewise_profit_score", setup.get("confidence_score", 0)),
+            m.get("timewise_profit_score", conf_score),
             m.get("margin_roi_pct", 0),
             m.get("profit_potential_pct", 0),
             setup.get("symbol", ""),
@@ -3103,6 +3181,8 @@ class PaperTradingEngine:
         try:
             self.last_scan_at = time.time()
             self._last_scan_cache_key = cache_key
+            with self._no_trade_lock:
+                self._last_no_trade_batch = []
             is_long_term_style = (trading_style == "LONG_TERM")
 
             # Strictly respect the user's selected instruments - DO NOT force EQUITY if user didn't select it!
@@ -3231,6 +3311,8 @@ class PaperTradingEngine:
             )
 
             self.session.scanned_signals = setups
+            with self._no_trade_lock:
+                self.session.no_trade_decisions = list(self._last_no_trade_batch)[:40]
             return setups
         finally:
             if not force:
