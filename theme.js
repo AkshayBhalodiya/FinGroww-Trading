@@ -209,7 +209,10 @@
       '.fg-loader-icon-box{width:56px;height:56px;display:flex;align-items:center;justify-content:center}' +
       '.fg-loader-icon-box img{width:48px;height:48px;max-width:48px;max-height:48px;object-fit:contain;border-radius:12px}' +
       '.fg-skip-link{position:fixed;left:-9999px;top:8px;z-index:100000;padding:8px 14px;background:#17243B;color:#fff;border-radius:6px;font-size:13px}' +
-      '.fg-skip-link:focus{left:12px}';
+      '.fg-skip-link:focus{left:12px}' +
+      '.brand-logo-img{height:38px;width:auto;max-width:180px;object-fit:contain;display:block}' +
+      '.brand-logo-light{display:none}.brand-logo-dark{display:block}' +
+      '[data-theme="light"] .brand-logo-light{display:block}[data-theme="light"] .brand-logo-dark{display:none}';
     document.head.appendChild(st);
   }
   ensureLoaderCriticalCss();
