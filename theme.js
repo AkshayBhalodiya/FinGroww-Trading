@@ -198,7 +198,24 @@
     return PAGE_LOADER_LABELS[key] || 'Loading FinGroww Workspace...';
   }
 
+  function ensureLoaderCriticalCss() {
+    if (document.getElementById('fgLoaderCriticalCss') || !document.head) return;
+    const st = document.createElement('style');
+    st.id = 'fgLoaderCriticalCss';
+    st.textContent =
+      '.fg-page-loader{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:var(--bg-body,#F4F1EA);transition:opacity .28s ease,visibility .28s ease}' +
+      '[data-theme="dark"] .fg-page-loader{background:#0B1322}' +
+      '.fg-page-loader.fg-loader-hidden{opacity:0;visibility:hidden;pointer-events:none;display:none!important}' +
+      '.fg-loader-icon-box{width:56px;height:56px;display:flex;align-items:center;justify-content:center}' +
+      '.fg-loader-icon-box img{width:48px;height:48px;max-width:48px;max-height:48px;object-fit:contain;border-radius:12px}' +
+      '.fg-skip-link{position:fixed;left:-9999px;top:8px;z-index:100000;padding:8px 14px;background:#17243B;color:#fff;border-radius:6px;font-size:13px}' +
+      '.fg-skip-link:focus{left:12px}';
+    document.head.appendChild(st);
+  }
+  ensureLoaderCriticalCss();
+
   function ensureLoaderElement() {
+    ensureLoaderCriticalCss();
     let loader = document.getElementById('fgPageLoader');
     if (!loader && document.body) {
       loader = document.createElement('div');
@@ -238,13 +255,17 @@
     }
     if (immediate) {
       loader.classList.add('fg-loader-hidden');
+      loader.style.display = 'none';
       return;
     }
     const elapsed = Date.now() - LOADER_START_TS;
     const waitMs = Math.max(0, LOADER_MIN_MS - elapsed);
     setTimeout(() => {
       const current = document.getElementById('fgPageLoader');
-      if (current) current.classList.add('fg-loader-hidden');
+      if (current) {
+        current.classList.add('fg-loader-hidden');
+        current.style.display = 'none';
+      }
     }, waitMs);
   }
 
@@ -252,6 +273,7 @@
     const loader = ensureLoaderElement();
     if (!loader) return;
     setLoaderLabel(customLabel || getLoaderLabelForSlug(getCurrentRouteSlug()));
+    loader.style.display = 'flex';
     loader.classList.remove('fg-loader-hidden');
     if (loaderSafetyTimer) clearTimeout(loaderSafetyTimer);
     if (autoHideMs && autoHideMs > 0) {
@@ -318,7 +340,7 @@
     // Header elevation on scroll + active link + Account / Super Admin sync
     try {
       if ('caches' in window) {
-        caches.keys().then(keys => keys.forEach(k => { if (k.startsWith('fingroww-') && k !== 'fingroww-v2.32') caches.delete(k); })).catch(() => {});
+        caches.keys().then(keys => keys.forEach(k => { if (k.startsWith('fingroww-') && k !== 'fingroww-v2.33') caches.delete(k); })).catch(() => {});
       }
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.getRegistrations().then(regs => regs.forEach(r => r.update())).catch(() => {});

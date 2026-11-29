@@ -1,5 +1,5 @@
-// FinGroww PWA Service Worker v2.11 (Unified Hero CTA Border-Radius)
-const CACHE_NAME = 'fingroww-v2.32';
+// FinGroww PWA Service Worker v2.12 (Cache Bust + Preloader Fix)
+const CACHE_NAME = 'fingroww-v2.33';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
