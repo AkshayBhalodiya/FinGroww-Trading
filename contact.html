@@ -1,10 +1,13 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="icon" type="image/png" sizes="64x64" href="/favicon.png">
+<link rel="apple-touch-icon" href="/static/img/fingroww-favicon.png">
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#030712">
+<meta name="theme-color" content="#F4F1EA">
 <title>Contact Support Desk & Trader Help — FinGroww Technologies</title>
 <meta name="description" content="Get dedicated support for FinGroww Paper Trading Terminal, 15m Options Radar, and algorithmic webhooks. Contact Akshay at +91 79841 16859 or via WhatsApp.">
 <meta name="keywords" content="fingroww contact, trading support india, whatsapp trading support, akshay fingroww, ahmedabad fintech support">
@@ -45,20 +48,20 @@
 <link rel="stylesheet" href="theme.css">
 <style>
 /* Page Hero */
-.contact-hero { padding: 60px 0 40px; text-align: center; }
+.contact-hero { padding: 52px 0 34px; text-align: center; }
 .tag-badge {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 4px 14px; border-radius: 999px; background: var(--accent-blue-dim);
-  border: 1px solid rgba(56, 189, 248, 0.3); color: var(--accent-blue);
-  font-size: 11px; font-weight: 800; text-transform: uppercase; margin-bottom: 16px;
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 5px 15px; border-radius: var(--radius-pill); background: var(--accent-blue-dim);
+  border: 1px solid rgba(213, 166, 74, 0.35); color: var(--accent-blue);
+  font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 16px;
 }
 .hero-title {
-  font-size: clamp(2.2rem, 4.5vw, 3.2rem); font-weight: 900;
-  letter-spacing: -0.02em; line-height: 1.15; margin-bottom: 14px;
+  font-size: clamp(2.1rem, 4.2vw, 3.15rem); font-weight: 800;
+  letter-spacing: -0.03em; line-height: 1.12; margin-bottom: 14px;
   color: var(--text-main);
 }
 .hero-sub {
-  font-size: 1.1rem; color: var(--text-muted); max-width: 650px; margin: 0 auto;
+  font-size: 1.02rem; color: var(--text-muted); max-width: 660px; margin: 0 auto; line-height: 1.6;
 }
 
 /* Layout */
@@ -74,7 +77,7 @@
 .c-method { display: flex; align-items: flex-start; gap: 16px; }
 .cm-icon {
   width: 46px; height: 46px; border-radius: 12px; background: var(--accent-blue-dim);
-  border: 1px solid rgba(56, 189, 248, 0.3); display: grid; place-items: center;
+  border: 1px solid rgba(213, 166, 74, 0.3); display: grid; place-items: center;
   font-size: 20px; flex-shrink: 0;
 }
 .cm-text h4 { font-size: 1rem; font-weight: 800; margin-bottom: 4px; color: var(--text-main); }
@@ -138,6 +141,24 @@ textarea.form-control { resize: vertical; min-height: 110px; }
 </style>
 </head>
 <body>
+<div id="fgPageLoader" class="fg-page-loader" role="status" aria-live="polite" aria-label="Loading FinGroww">
+  <div class="fg-loader-stage">
+    <div class="fg-loader-glow"></div>
+    <div class="fg-loader-ring-outer"></div>
+    <div class="fg-loader-ring-inner"></div>
+    <div class="fg-loader-icon-box">
+      <img src="/static/img/fingroww-favicon.png" alt="FinGroww">
+    </div>
+  </div>
+  <div class="fg-loader-meta">
+    <div class="fg-loader-brand">
+      <span>Fin<span class="fg-loader-brand-gold">Groww</span></span>
+      <span class="fg-loader-candles" aria-hidden="true"><i></i><i></i><i></i></span>
+    </div>
+    <div class="fg-loader-sub" id="fgPageLoaderLabel">Initializing Trading Intelligence...</div>
+    <div class="fg-loader-progress" aria-hidden="true"></div>
+  </div>
+</div>
 <div class="bg-ambient-grid"></div>
 
 <!-- Real-time Live Price & Signal Ticker -->
@@ -163,21 +184,15 @@ textarea.form-control { resize: vertical; min-height: 110px; }
 <header class="site-header" id="mainHeader">
   <div class="container nav-wrap">
     <a href="index.html" class="brand" title="FinGroww Home">
-      <div class="brand-icon"><i class="fa-solid fa-arrow-trend-up"></i></div>
-      <div>
-        <div class="brand-name">Fin<span>Groww</span></div>
-        <div class="brand-meta">
-          <span class="live-feed-dot"></span>
-          <span class="brand-badge">Trading Intelligence</span>
-        </div>
-      </div>
+      <img src="/static/img/fingroww-logo-dark.png" alt="FinGroww" class="brand-logo-img brand-logo-dark">
+      <img src="/static/img/fingroww-logo.png" alt="FinGroww" class="brand-logo-img brand-logo-light">
     </a>
 
     <ul class="nav-links">
       <li><a href="index.html"><i class="fa-solid fa-house" style="font-size:11px;"></i> Home</a></li>
-      <li><a href="fingroww_trading_intelligence_NSE.html" style="color:var(--accent-blue);font-weight:700;" title="Live NSE Trading Arena"><i class="fa-solid fa-chart-line" style="font-size:11px;"></i> Live Arena</a></li>
-      <li><a href="ai-auto-paper-trading.html" style="color:var(--accent-green);font-weight:800;" title="Free AI Paper Trading"><i class="fa-solid fa-robot" style="font-size:11px;"></i> AI Paper <span class="nav-pill-free">₹1L FREE</span></a></li>
-      <li><a href="today-options.html" style="color:var(--accent-gold);font-weight:700;" title="Today's 15m Options Radar"><i class="fa-solid fa-bolt" style="font-size:11px;"></i> Today's Options</a></li>
+      <li><a href="fingroww_trading_intelligence_NSE.html" title="Live NSE Trading Arena"><i class="fa-solid fa-chart-line" style="font-size:11px;"></i> Live Arena</a></li>
+      <li><a href="ai-auto-paper-trading.html" title="Free AI Paper Trading"><i class="fa-solid fa-robot" style="font-size:11px;"></i> AI Paper <span class="nav-pill-free">₹1L FREE</span></a></li>
+      <li><a href="today-options.html" title="Today's 15m Options Radar"><i class="fa-solid fa-bolt" style="font-size:11px;"></i> Today's Options</a></li>
       <!-- <li><a href="backtest.html" title="5-Year Backtest Engine"><i class="fa-solid fa-clock-rotate-left" style="font-size:11px;"></i> 5Y Backtest</a></li> -->
       <li><a href="options.html" title="Options Chain &amp; Greeks"><i class="fa-solid fa-layer-group" style="font-size:11px;"></i> Options Chain</a></li>
       <li><a href="trades.html" title="Stock Radar Scanner"><i class="fa-solid fa-crosshairs" style="font-size:11px;"></i> Stock Radar</a></li>
@@ -207,9 +222,9 @@ textarea.form-control { resize: vertical; min-height: 110px; }
 <div id="mobileDrawer" class="mobile-drawer" aria-hidden="true">
   <div class="mobile-nav-list">
     <a href="index.html"><i class="fa-solid fa-house"></i> Home</a>
-    <a href="fingroww_trading_intelligence_NSE.html" style="color:var(--accent-blue);font-weight:800;"><i class="fa-solid fa-chart-line"></i> Live NSE Trading Arena</a>
-    <a href="ai-auto-paper-trading.html" style="color:var(--accent-green);font-weight:800;"><i class="fa-solid fa-robot"></i> AI Auto Paper (₹1L Free)</a>
-    <a href="today-options.html" style="color:var(--accent-gold);font-weight:800;"><i class="fa-solid fa-bolt"></i> Today's Options Radar</a>
+    <a href="fingroww_trading_intelligence_NSE.html"><i class="fa-solid fa-chart-line"></i> Live NSE Trading Arena</a>
+    <a href="ai-auto-paper-trading.html"><i class="fa-solid fa-robot"></i> AI Auto Paper (₹1L Free)</a>
+    <a href="today-options.html"><i class="fa-solid fa-bolt"></i> Today's Options Radar</a>
     <!-- <a href="backtest.html"><i class="fa-solid fa-clock-rotate-left"></i> 5Y Strategy Backtest</a> -->
     <a href="options.html"><i class="fa-solid fa-layer-group"></i> Options Chain &amp; Greeks</a>
     <a href="trades.html"><i class="fa-solid fa-crosshairs"></i> Stock Radar (500+ Scanned)</a>
@@ -250,7 +265,7 @@ textarea.form-control { resize: vertical; min-height: 110px; }
     <!-- Info -->
     <div class="contact-info-card">
       <div class="c-method">
-        <div class="cm-icon" style="background:rgba(37,211,102,0.12);border-color:rgba(37,211,102,0.35);color:#25d366;"><i class="fa-brands fa-whatsapp"></i></div>
+        <div class="cm-icon" style="background:rgba(23, 36, 59, 0.12);border-color:rgba(23, 36, 59, 0.35);color:#17243B;"><i class="fa-brands fa-whatsapp"></i></div>
         <div class="cm-text">
           <h4>WhatsApp Trading Hotline</h4>
           <p>Instant chat with our senior quantitative analysts during full Indian market hours.</p>
@@ -268,7 +283,7 @@ textarea.form-control { resize: vertical; min-height: 110px; }
       </div>
 
       <div class="c-method">
-        <div class="cm-icon" style="color:var(--accent-gold);background:var(--accent-gold-dim);border-color:rgba(245,158,11,0.35);"><i class="fa-solid fa-location-dot"></i></div>
+        <div class="cm-icon" style="color:var(--accent-gold);background:var(--accent-gold-dim);border-color:rgba(213, 166, 74, 0.35);"><i class="fa-solid fa-location-dot"></i></div>
         <div class="cm-text">
           <h4>Office Locations</h4>
           <p>FinGroww Technologies Pvt Ltd<br>Bandra-Kurla Complex (BKC), Mumbai & SG Highway, Ahmedabad, India</p>
@@ -331,8 +346,9 @@ textarea.form-control { resize: vertical; min-height: 110px; }
 
   <!-- FAQ Section -->
   <section class="faq-box">
-    <div style="text-align:center;margin-bottom:30px;">
-      <h2 style="font-size:1.8rem;font-weight:900;color:var(--text-main);">Frequently Asked Questions</h2>
+    <div style="text-align:center;margin-bottom:28px;">
+      <span class="tag-badge" style="margin-bottom:10px;"><i class="fa-solid fa-circle-question"></i> Support Guide</span>
+      <h2 class="fg-section-title">Frequently Asked Questions</h2>
     </div>
 
     <div class="faq-grid">
@@ -384,16 +400,10 @@ textarea.form-control { resize: vertical; min-height: 110px; }
   <div class="container">
     <div class="footer-grid">
       <div class="footer-brand">
-        <a href="index.html" class="brand" style="margin-bottom:12px;">
-          <div class="brand-icon"><i class="fa-solid fa-arrow-trend-up"></i></div>
-          <div>
-            <div class="brand-name">Fin<span>Groww</span></div>
-            <div class="brand-meta">
-              <span class="live-feed-dot"></span>
-              <span class="brand-badge">Trading Intelligence</span>
-            </div>
-          </div>
-        </a>
+        <a href="index.html" class="brand" title="FinGroww Home">
+      <img src="/static/img/fingroww-logo-dark.png" alt="FinGroww" class="brand-logo-img brand-logo-dark">
+      <img src="/static/img/fingroww-logo.png" alt="FinGroww" class="brand-logo-img brand-logo-light">
+    </a>
         <p>
           India's institutional-grade quantitative AI trading intelligence platform, free risk-isolated paper trading terminal, and multi-agent autonomous algo swarm for NSE stocks and derivatives.
         </p>
@@ -419,7 +429,7 @@ textarea.form-control { resize: vertical; min-height: 110px; }
           <li><a href="pricing.html"><i class="fa-solid fa-gem" style="font-size:11px;"></i> Subscriptions &amp; Plans</a></li>
           <li><a href="about.html"><i class="fa-solid fa-compass" style="font-size:11px;"></i> About FinGroww</a></li>
           <li><a href="contact.html"><i class="fa-solid fa-headset" style="font-size:11px;color:var(--accent-blue);"></i> Helpline: +91 79841 16859 (Akshay)</a></li>
-          <li><a href="https://wa.me/917984116859" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp" style="font-size:12px;color:#25d366;"></i> WhatsApp Support</a></li>
+          <li><a href="https://wa.me/917984116859" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp" style="font-size:12px;color:var(--accent-gold, #D5A64A);"></i> WhatsApp Support</a></li>
           <li><a href="disclaimer.html"><i class="fa-solid fa-file-contract" style="font-size:11px;"></i> Regulatory Compliance</a></li>
         </ul>
       </div>

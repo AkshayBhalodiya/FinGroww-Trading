@@ -311,12 +311,14 @@ def admin_update_subscription(actor: Dict[str, Any], target_user_id: str, plan_c
 
 
 # -------------------------------------------------------------------------
-# AUDIT LOGS & FEATURE FLAGS
+# AUDIT LOGS & FEATURE FLAGS (FULL CRUD)
 # -------------------------------------------------------------------------
-def list_audit_logs(action_filter: str = "", limit: int = 50) -> List[Dict[str, Any]]:
+def list_audit_logs(action_filter: str = "", limit: int = 50, actor_filter: str = "") -> List[Dict[str, Any]]:
     filt: Dict[str, Any] = {}
     if action_filter.strip():
         filt["action"] = action_filter.strip().upper()
+    if actor_filter.strip():
+        filt["actor_user_id"] = {"$regex": actor_filter.strip(), "$options": "i"}
     return list(
         db_manager.collection("audit_logs")
         .find(filt, {"_id": 0})
@@ -325,19 +327,80 @@ def list_audit_logs(action_filter: str = "", limit: int = 50) -> List[Dict[str, 
     )
 
 
+def purge_audit_logs(actor: Dict[str, Any], ip: str = "unknown") -> Dict[str, Any]:
+    col = db_manager.collection("audit_logs")
+    deleted = col.delete_many({}).deleted_count
+    record_audit_log(
+        actor["user_id"],
+        actor.get("role", "super_admin"),
+        "ADMIN_AUDIT_PURGE",
+        "audit_logs",
+        ip,
+        {"purged_count": deleted},
+    )
+    return {"ok": True, "purged_count": deleted}
+
+
 def get_feature_flags() -> List[Dict[str, Any]]:
     return list(db_manager.collection("feature_flags").find({}, {"_id": 0}))
 
 
-def toggle_feature_flag(actor: Dict[str, Any], key: str, enabled: bool, ip: str = "unknown") -> Dict[str, Any]:
+def create_feature_flag(actor: Dict[str, Any], data: Dict[str, Any], ip: str = "unknown") -> Dict[str, Any]:
+    col = db_manager.collection("feature_flags")
+    key = str(data.get("key") or "").strip().lower()
+    if col.find_one({"key": key}):
+        raise AdminServiceError(f"Feature flag '{key}' already exists", 409)
+    now_iso = _now_iso()
+    doc = {
+        "key": key,
+        "enabled": bool(data.get("enabled", True)),
+        "description": str(data.get("description") or "").strip(),
+        "updated_at": now_iso,
+        "updated_by": actor["user_id"],
+    }
+    col.insert_one(doc)
+    doc.pop("_id", None)
+    record_audit_log(actor["user_id"], actor.get("role", "admin"), "ADMIN_FEATURE_FLAG_CREATE", f"feature_flags/{key}", ip, {"enabled": doc["enabled"]})
+    return {"ok": True, "flag": doc}
+
+
+def toggle_feature_flag(
+    actor: Dict[str, Any],
+    key: str,
+    enabled: Optional[bool] = None,
+    ip: str = "unknown",
+    description: Optional[str] = None,
+) -> Dict[str, Any]:
     col = db_manager.collection("feature_flags")
     existing = col.find_one({"key": key})
     if not existing:
         raise AdminServiceError(f"Feature flag '{key}' not found", 404)
 
-    col.update_one({"key": key}, {"$set": {"enabled": enabled, "updated_at": _now_iso(), "updated_by": actor["user_id"]}})
-    record_audit_log(actor["user_id"], actor.get("role", "admin"), "FEATURE_FLAG_TOGGLE", f"feature_flags/{key}", ip, {"enabled": enabled})
+    updates: Dict[str, Any] = {"updated_at": _now_iso(), "updated_by": actor["user_id"]}
+    if enabled is not None:
+        updates["enabled"] = bool(enabled)
+    if description is not None:
+        updates["description"] = str(description).strip()
+    col.update_one({"key": key}, {"$set": updates})
+    record_audit_log(
+        actor["user_id"],
+        actor.get("role", "admin"),
+        "FEATURE_FLAG_TOGGLE",
+        f"feature_flags/{key}",
+        ip,
+        {"enabled": updates.get("enabled", existing.get("enabled"))},
+    )
     return {"ok": True, "flag": col.find_one({"key": key}, {"_id": 0})}
+
+
+def delete_feature_flag(actor: Dict[str, Any], key: str, ip: str = "unknown") -> Dict[str, Any]:
+    col = db_manager.collection("feature_flags")
+    existing = col.find_one({"key": key})
+    if not existing:
+        raise AdminServiceError(f"Feature flag '{key}' not found", 404)
+    col.delete_one({"key": key})
+    record_audit_log(actor["user_id"], actor.get("role", "super_admin"), "ADMIN_FEATURE_FLAG_DELETE", f"feature_flags/{key}", ip, {})
+    return {"ok": True, "deleted_key": key}
 
 
 # -------------------------------------------------------------------------
@@ -574,6 +637,20 @@ def admin_update_user(actor: Dict[str, Any], target_user_id: str, data: Dict[str
         updates["updated_at"] = _now_iso()
         col.update_one({"user_id": target_user_id}, {"$set": updates})
 
+    if data.get("virtual_capital") is not None:
+        new_cap = float(data["virtual_capital"])
+        pa_col = db_manager.collection("paper_accounts")
+        default_pa = pa_col.find_one({"user_id": target_user_id, "is_default": True}) or pa_col.find_one({"user_id": target_user_id})
+        if default_pa:
+            old_cap = float(default_pa.get("virtual_capital") or 100000.0)
+            old_bal = float(default_pa.get("available_balance") or old_cap)
+            delta = new_cap - old_cap
+            new_bal = max(0.0, round(old_bal + delta, 2))
+            pa_col.update_one(
+                {"account_id": default_pa["account_id"]},
+                {"$set": {"virtual_capital": new_cap, "available_balance": new_bal, "updated_at": _now_iso()}},
+            )
+
     updated_doc = col.find_one({"user_id": target_user_id}, {"_id": 0, "password_hash": 0})
     ensure_paper_and_broker_user(updated_doc)
     record_audit_log(
@@ -582,7 +659,7 @@ def admin_update_user(actor: Dict[str, Any], target_user_id: str, data: Dict[str
         "ADMIN_USER_UPDATE",
         f"users/{target_user_id}",
         ip,
-        {"fields": sorted([k for k in updates.keys() if k != "password_hash"])},
+        {"fields": sorted([k for k in updates.keys() if k != "password_hash"] + (["virtual_capital"] if data.get("virtual_capital") is not None else []))},
     )
     return {"ok": True, "user": _sanitize_user(updated_doc)}
 
@@ -606,13 +683,22 @@ def admin_delete_user(actor: Dict[str, Any], target_user_id: str, ip: str = "unk
         if active_supers <= 1:
             raise AdminServiceError("Cannot delete the last remaining Super Admin account", 400)
 
-    db_manager.collection("sessions").delete_many({"user_id": target_user_id})
-    db_manager.collection("preferences").delete_many({"user_id": target_user_id})
-    db_manager.collection("watchlists").delete_many({"user_id": target_user_id})
-    db_manager.collection("saved_signals").delete_many({"user_id": target_user_id})
-    db_manager.collection("notifications").delete_many({"user_id": target_user_id})
-    db_manager.collection("paper_accounts").delete_many({"user_id": target_user_id})
-    db_manager.collection("trading_journals").delete_many({"user_id": target_user_id})
+    for coll_name in (
+        "sessions",
+        "preferences",
+        "watchlists",
+        "saved_signals",
+        "notifications",
+        "paper_accounts",
+        "paper_orders",
+        "paper_positions",
+        "paper_trades",
+        "subscriptions",
+        "support_tickets",
+        "trading_journals",
+        "academy_progress",
+    ):
+        db_manager.collection(coll_name).delete_many({"user_id": target_user_id})
     col.delete_one({"user_id": target_user_id})
 
     record_audit_log(
@@ -687,3 +773,355 @@ def revoke_session_by_id(actor: Dict[str, Any], session_id: str, ip: str = "unkn
         {"target_user_id": target.get("user_id")},
     )
     return {"ok": True, "revoked_session_id": session_id}
+
+
+def revoke_all_user_sessions(actor: Dict[str, Any], target_user_id: str, ip: str = "unknown") -> Dict[str, Any]:
+    target = db_manager.collection("users").find_one({"user_id": target_user_id})
+    if not target:
+        raise AdminServiceError("Target user not found", 404)
+    if (target.get("role") or "").lower() == "super_admin" and (actor.get("role") or "").lower() != "super_admin":
+        raise AdminServiceError("Only Super Admin can force-logout a Super Admin", 403)
+    res = db_manager.collection("sessions").update_many(
+        {"user_id": target_user_id, "is_revoked": False},
+        {"$set": {"is_revoked": True, "revoked_at": _now_iso(), "revoked_by": actor["user_id"]}},
+    )
+    record_audit_log(
+        actor["user_id"],
+        actor.get("role", "admin"),
+        "ADMIN_USER_SESSIONS_REVOKE_ALL",
+        f"users/{target_user_id}/sessions",
+        ip,
+        {"revoked_count": res.modified_count},
+    )
+    return {"ok": True, "user_id": target_user_id, "revoked_count": res.modified_count}
+
+
+def admin_update_paper_account(actor: Dict[str, Any], account_id: str, data: Dict[str, Any], ip: str = "unknown") -> Dict[str, Any]:
+    col = db_manager.collection("paper_accounts")
+    pa = col.find_one({"account_id": account_id})
+    if not pa:
+        raise AdminServiceError("Paper account not found", 404)
+
+    updates: Dict[str, Any] = {"updated_at": _now_iso()}
+    if data.get("name"):
+        updates["name"] = str(data["name"]).strip()
+    if data.get("virtual_capital") is not None:
+        updates["virtual_capital"] = float(data["virtual_capital"])
+        if data.get("available_balance") is None:
+            updates["available_balance"] = float(data["virtual_capital"])
+    if data.get("available_balance") is not None:
+        updates["available_balance"] = float(data["available_balance"])
+
+    if data.get("reset_positions"):
+        db_manager.collection("paper_positions").delete_many({"account_id": account_id})
+        if data.get("virtual_capital") is None and data.get("available_balance") is None:
+            updates["available_balance"] = float(pa.get("virtual_capital") or 100000.0)
+
+    col.update_one({"account_id": account_id}, {"$set": updates})
+    record_audit_log(
+        actor["user_id"],
+        actor.get("role", "admin"),
+        "ADMIN_PAPER_ACCOUNT_UPDATE",
+        f"paper_accounts/{account_id}",
+        ip,
+        {"fields": sorted(list(updates.keys())), "reset_positions": bool(data.get("reset_positions"))},
+    )
+    return {"ok": True, "paper_account": col.find_one({"account_id": account_id}, {"_id": 0})}
+
+
+# -------------------------------------------------------------------------
+# ADMIN SUPPORT TICKETS EXTRA CRUD (CREATE / UPDATE / DELETE)
+# -------------------------------------------------------------------------
+def admin_create_ticket(actor: Dict[str, Any], data: Dict[str, Any], ip: str = "unknown") -> Dict[str, Any]:
+    now_iso = _now_iso()
+    target_uid = (data.get("user_id") or "").strip() or actor["user_id"]
+    target_email = (data.get("user_email") or "").strip().lower()
+    if target_email and not data.get("user_id"):
+        u = db_manager.collection("users").find_one({"email": target_email})
+        if u:
+            target_uid = u["user_id"]
+    elif not target_email:
+        u = db_manager.collection("users").find_one({"user_id": target_uid})
+        target_email = (u or {}).get("email") or actor.get("email", "")
+
+    ticket = {
+        "ticket_id": f"TKT-{uuid.uuid4().hex[:8].upper()}",
+        "user_id": target_uid,
+        "user_email": target_email,
+        "subject": str(data["subject"]).strip(),
+        "priority": str(data.get("priority") or "medium").lower(),
+        "category": str(data.get("category") or "other").lower(),
+        "status": str(data.get("status") or "open").lower(),
+        "messages": [
+            {
+                "sender_id": actor["user_id"],
+                "sender_role": actor.get("role", "admin"),
+                "body": str(data["message"]).strip(),
+                "sent_at": now_iso,
+            }
+        ],
+        "created_at": now_iso,
+        "updated_at": now_iso,
+    }
+    db_manager.collection("support_tickets").insert_one(ticket)
+    ticket.pop("_id", None)
+    record_audit_log(actor["user_id"], actor.get("role", "admin"), "ADMIN_TICKET_CREATE", f"support_tickets/{ticket['ticket_id']}", ip, {"subject": ticket["subject"]})
+    return {"ok": True, "ticket": ticket}
+
+
+def admin_update_ticket(actor: Dict[str, Any], ticket_id: str, data: Dict[str, Any], ip: str = "unknown") -> Dict[str, Any]:
+    col = db_manager.collection("support_tickets")
+    ticket = col.find_one({"ticket_id": ticket_id})
+    if not ticket:
+        raise AdminServiceError("Support ticket not found", 404)
+    updates: Dict[str, Any] = {"updated_at": _now_iso()}
+    for k in ("status", "priority", "subject"):
+        if data.get(k) is not None:
+            updates[k] = str(data[k]).strip().lower() if k in ("status", "priority") else str(data[k]).strip()
+    col.update_one({"ticket_id": ticket_id}, {"$set": updates})
+    record_audit_log(actor["user_id"], actor.get("role", "admin"), "ADMIN_TICKET_UPDATE", f"support_tickets/{ticket_id}", ip, updates)
+    return {"ok": True, "ticket": col.find_one({"ticket_id": ticket_id}, {"_id": 0})}
+
+
+def admin_delete_ticket(actor: Dict[str, Any], ticket_id: str, ip: str = "unknown") -> Dict[str, Any]:
+    col = db_manager.collection("support_tickets")
+    if not col.find_one({"ticket_id": ticket_id}):
+        raise AdminServiceError("Support ticket not found", 404)
+    col.delete_one({"ticket_id": ticket_id})
+    record_audit_log(actor["user_id"], actor.get("role", "admin"), "ADMIN_TICKET_DELETE", f"support_tickets/{ticket_id}", ip, {})
+    return {"ok": True, "deleted_ticket_id": ticket_id}
+
+
+# -------------------------------------------------------------------------
+# CURATED TRADING SIGNALS FULL CRUD (/api/v2/admin/signals)
+# -------------------------------------------------------------------------
+def list_admin_signals(status_filter: str = "", symbol_filter: str = "") -> List[Dict[str, Any]]:
+    filt: Dict[str, Any] = {}
+    if status_filter.strip():
+        filt["status"] = status_filter.strip().upper()
+    if symbol_filter.strip():
+        filt["symbol"] = {"$regex": symbol_filter.strip().upper(), "$options": "i"}
+    return list(db_manager.collection("signals").find(filt, {"_id": 0}).sort("created_at", -1))
+
+
+def create_admin_signal(actor: Dict[str, Any], data: Dict[str, Any], ip: str = "unknown") -> Dict[str, Any]:
+    now_iso = _now_iso()
+    sig_id = f"SIG-{uuid.uuid4().hex[:8].upper()}"
+    doc = {
+        "signal_id": sig_id,
+        "symbol": str(data["symbol"]).strip().upper(),
+        "side": str(data.get("side") or "BUY").upper(),
+        "timeframe": str(data.get("timeframe") or "15m"),
+        "entry_price": round(float(data["entry_price"]), 2),
+        "stop_loss": round(float(data["stop_loss"]), 2),
+        "target_1": round(float(data["target_1"]), 2),
+        "target_2": round(float(data["target_2"]), 2) if data.get("target_2") is not None else None,
+        "strategy": str(data.get("strategy") or "15m Fib Golden Zone").strip(),
+        "confidence": int(data.get("confidence", 80)),
+        "status": str(data.get("status") or "ACTIVE").upper(),
+        "notes": str(data.get("notes") or "").strip(),
+        "created_by": actor["user_id"],
+        "created_at": now_iso,
+        "updated_at": now_iso,
+    }
+    db_manager.collection("signals").insert_one(doc)
+    doc.pop("_id", None)
+    record_audit_log(actor["user_id"], actor.get("role", "admin"), "ADMIN_SIGNAL_CREATE", f"signals/{sig_id}", ip, {"symbol": doc["symbol"], "side": doc["side"]})
+    return {"ok": True, "signal": doc}
+
+
+def update_admin_signal(actor: Dict[str, Any], signal_id: str, data: Dict[str, Any], ip: str = "unknown") -> Dict[str, Any]:
+    col = db_manager.collection("signals")
+    existing = col.find_one({"signal_id": signal_id})
+    if not existing:
+        raise AdminServiceError("Signal not found", 404)
+    updates: Dict[str, Any] = {"updated_at": _now_iso(), "updated_by": actor["user_id"]}
+    for k in ("symbol", "side", "status"):
+        if data.get(k) is not None:
+            updates[k] = str(data[k]).strip().upper()
+    for k in ("timeframe", "strategy", "notes"):
+        if data.get(k) is not None:
+            updates[k] = str(data[k]).strip()
+    for k in ("entry_price", "stop_loss", "target_1", "target_2"):
+        if data.get(k) is not None:
+            updates[k] = round(float(data[k]), 2)
+    if data.get("confidence") is not None:
+        updates["confidence"] = int(data["confidence"])
+    col.update_one({"signal_id": signal_id}, {"$set": updates})
+    record_audit_log(actor["user_id"], actor.get("role", "admin"), "ADMIN_SIGNAL_UPDATE", f"signals/{signal_id}", ip, {"fields": sorted(list(updates.keys()))})
+    return {"ok": True, "signal": col.find_one({"signal_id": signal_id}, {"_id": 0})}
+
+
+def delete_admin_signal(actor: Dict[str, Any], signal_id: str, ip: str = "unknown") -> Dict[str, Any]:
+    col = db_manager.collection("signals")
+    if not col.find_one({"signal_id": signal_id}):
+        raise AdminServiceError("Signal not found", 404)
+    col.delete_one({"signal_id": signal_id})
+    record_audit_log(actor["user_id"], actor.get("role", "admin"), "ADMIN_SIGNAL_DELETE", f"signals/{signal_id}", ip, {})
+    return {"ok": True, "deleted_signal_id": signal_id}
+
+
+# -------------------------------------------------------------------------
+# SUBSCRIPTION PLANS FULL CRUD & PAYMENTS (/api/v2/admin/plans, /payments)
+# -------------------------------------------------------------------------
+def list_admin_plans() -> List[Dict[str, Any]]:
+    return list(db_manager.collection("plans").find({}, {"_id": 0}))
+
+
+def create_admin_plan(actor: Dict[str, Any], data: Dict[str, Any], ip: str = "unknown") -> Dict[str, Any]:
+    col = db_manager.collection("plans")
+    code = str(data["plan_code"]).strip().lower()
+    if col.find_one({"plan_code": code}):
+        raise AdminServiceError(f"Plan '{code}' already exists", 409)
+    now_iso = _now_iso()
+    doc = {
+        "plan_code": code,
+        "name": str(data["name"]).strip(),
+        "price_inr": round(float(data.get("price_inr", 0.0)), 2),
+        "billing_cycle": str(data.get("billing_cycle") or "monthly").lower(),
+        "max_paper_accounts": int(data.get("max_paper_accounts", 5)),
+        "features": [str(x).strip() for x in (data.get("features") or []) if str(x).strip()],
+        "is_active": bool(data.get("is_active", True)),
+        "created_at": now_iso,
+        "updated_at": now_iso,
+    }
+    col.insert_one(doc)
+    doc.pop("_id", None)
+    record_audit_log(actor["user_id"], actor.get("role", "super_admin"), "ADMIN_PLAN_CREATE", f"plans/{code}", ip, {"price_inr": doc["price_inr"]})
+    return {"ok": True, "plan": doc}
+
+
+def update_admin_plan(actor: Dict[str, Any], plan_code: str, data: Dict[str, Any], ip: str = "unknown") -> Dict[str, Any]:
+    col = db_manager.collection("plans")
+    code = plan_code.strip().lower()
+    if not col.find_one({"plan_code": code}):
+        raise AdminServiceError(f"Plan '{code}' not found", 404)
+    updates: Dict[str, Any] = {"updated_at": _now_iso()}
+    if data.get("name") is not None:
+        updates["name"] = str(data["name"]).strip()
+    if data.get("price_inr") is not None:
+        updates["price_inr"] = round(float(data["price_inr"]), 2)
+    if data.get("billing_cycle") is not None:
+        updates["billing_cycle"] = str(data["billing_cycle"]).lower()
+    if data.get("max_paper_accounts") is not None:
+        updates["max_paper_accounts"] = int(data["max_paper_accounts"])
+    if data.get("features") is not None:
+        updates["features"] = [str(x).strip() for x in data["features"] if str(x).strip()]
+    if data.get("is_active") is not None:
+        updates["is_active"] = bool(data["is_active"])
+    col.update_one({"plan_code": code}, {"$set": updates})
+    record_audit_log(actor["user_id"], actor.get("role", "admin"), "ADMIN_PLAN_UPDATE", f"plans/{code}", ip, {"fields": sorted(list(updates.keys()))})
+    return {"ok": True, "plan": col.find_one({"plan_code": code}, {"_id": 0})}
+
+
+def delete_admin_plan(actor: Dict[str, Any], plan_code: str, ip: str = "unknown") -> Dict[str, Any]:
+    code = plan_code.strip().lower()
+    if code == "free":
+        raise AdminServiceError("Default 'free' plan cannot be deleted", 400)
+    col = db_manager.collection("plans")
+    if not col.find_one({"plan_code": code}):
+        raise AdminServiceError(f"Plan '{code}' not found", 404)
+    col.delete_one({"plan_code": code})
+    record_audit_log(actor["user_id"], actor.get("role", "super_admin"), "ADMIN_PLAN_DELETE", f"plans/{code}", ip, {})
+    return {"ok": True, "deleted_plan_code": code}
+
+
+def list_admin_payments(status_filter: str = "", limit: int = 50) -> List[Dict[str, Any]]:
+    filt: Dict[str, Any] = {}
+    if status_filter.strip():
+        filt["status"] = status_filter.strip().upper()
+    return list(
+        db_manager.collection("payments")
+        .find(filt, {"_id": 0})
+        .sort("created_at", -1)
+        .limit(min(limit, 200))
+    )
+
+
+# -------------------------------------------------------------------------
+# SYSTEM BROADCAST NOTIFICATIONS CRUD (/api/v2/admin/broadcasts)
+# -------------------------------------------------------------------------
+def list_admin_broadcasts(limit: int = 40) -> List[Dict[str, Any]]:
+    docs = list(
+        db_manager.collection("notifications")
+        .find({"broadcast_id": {"$ne": None}}, {"_id": 0})
+        .sort("created_at", -1)
+    )
+    seen: Dict[str, Dict[str, Any]] = {}
+    for d in docs:
+        bid = d.get("broadcast_id")
+        if not bid:
+            continue
+        if bid not in seen:
+            seen[bid] = {
+                "broadcast_id": bid,
+                "title": d.get("title"),
+                "message": d.get("message"),
+                "category": d.get("category", "announcement"),
+                "sent_by": d.get("sent_by", "admin"),
+                "target_scope": d.get("target_scope", "all"),
+                "recipient_count": 1,
+                "created_at": d.get("created_at"),
+            }
+        else:
+            seen[bid]["recipient_count"] += 1
+    return list(seen.values())[:limit]
+
+
+def send_admin_broadcast(actor: Dict[str, Any], data: Dict[str, Any], ip: str = "unknown") -> Dict[str, Any]:
+    now_iso = _now_iso()
+    bid = f"BRD-{uuid.uuid4().hex[:8].upper()}"
+    target_uid = (data.get("target_user_id") or "").strip()
+    if target_uid:
+        u = db_manager.collection("users").find_one({"user_id": target_uid})
+        if not u:
+            raise AdminServiceError("Target user not found", 404)
+        recipients = [target_uid]
+        scope = target_uid
+    else:
+        users = list(db_manager.collection("users").find({"account_status": {"$ne": "deleted"}}, {"_id": 0, "user_id": 1}))
+        recipients = [u["user_id"] for u in users if u.get("user_id")]
+        scope = "all"
+
+    notif_col = db_manager.collection("notifications")
+    for uid in recipients:
+        notif_col.insert_one({
+            "notification_id": f"NTF-{uuid.uuid4().hex[:8].upper()}",
+            "broadcast_id": bid,
+            "user_id": uid,
+            "title": str(data["title"]).strip(),
+            "message": str(data["message"]).strip(),
+            "category": str(data.get("category") or "announcement").lower(),
+            "target_scope": scope,
+            "sent_by": actor["user_id"],
+            "is_read": False,
+            "created_at": now_iso,
+        })
+
+    record_audit_log(actor["user_id"], actor.get("role", "admin"), "ADMIN_BROADCAST_SEND", f"broadcasts/{bid}", ip, {"recipients": len(recipients), "scope": scope})
+    return {
+        "ok": True,
+        "broadcast": {
+            "broadcast_id": bid,
+            "title": str(data["title"]).strip(),
+            "message": str(data["message"]).strip(),
+            "category": str(data.get("category") or "announcement").lower(),
+            "target_scope": scope,
+            "recipient_count": len(recipients),
+            "created_at": now_iso,
+        },
+    }
+
+
+def delete_admin_broadcast(actor: Dict[str, Any], broadcast_id: str, ip: str = "unknown") -> Dict[str, Any]:
+    col = db_manager.collection("notifications")
+    res = col.delete_many({"broadcast_id": broadcast_id})
+    if res.deleted_count == 0:
+        raise AdminServiceError("Broadcast not found", 404)
+    record_audit_log(actor["user_id"], actor.get("role", "admin"), "ADMIN_BROADCAST_DELETE", f"broadcasts/{broadcast_id}", ip, {"deleted": res.deleted_count})
+    return {"ok": True, "deleted_broadcast_id": broadcast_id, "deleted_notifications": res.deleted_count}
+
+
+def get_rbac_matrix() -> Dict[str, List[str]]:
+    from backend.security import ROLE_PERMISSIONS
+    return {role: sorted(list(perms)) for role, perms in ROLE_PERMISSIONS.items()}

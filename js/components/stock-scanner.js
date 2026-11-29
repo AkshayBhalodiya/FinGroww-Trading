@@ -290,8 +290,10 @@ const StockScannerController = (() => {
     container.innerHTML = filtered.map(sig => {
       const isBuy = sig.side === "BUY";
       const isHold = sig.side === "HOLD";
+      const cardTone = isBuy ? "is-buy" : (isHold ? "is-hold" : "is-sell");
       const badgeClass = isBuy ? "fg-verdict-buy" : (isHold ? "fg-verdict-hold" : "fg-verdict-sell");
       const icon = isBuy ? "fa-arrow-up" : (isHold ? "fa-pause" : "fa-arrow-down");
+      const thesisLabel = isBuy ? "BUY Thesis" : (isHold ? "HOLD Thesis" : "SELL Thesis");
       const riskPct = sig.stop_loss ? Math.abs((sig.entry_price - sig.stop_loss) / sig.entry_price * 100).toFixed(1) : "1.5";
 
       const p1d = sig.perf_1d || "+1.2%";
@@ -300,12 +302,12 @@ const StockScannerController = (() => {
       const baseSym = sig.base_symbol || sig.symbol.split(" ")[0];
 
       return `
-        <div class="fg-signal-card" data-cat="${sig.category}">
+        <div class="fg-signal-card ${cardTone}" data-cat="${sig.category}">
           <div class="fg-sc-top">
-            <div>
-              <div class="fg-sc-sym" style="display:flex;align-items:center;gap:6px;">
+            <div style="min-width:0;">
+              <div class="fg-sc-sym" style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
                 <span>${sig.symbol}</span>
-                ${sig.instrument_type === 'EQUITY' ? '<span style="font-size:9.5px;padding:1px 5px;border-radius:4px;background:rgba(255,255,255,0.08);color:var(--text-dim);font-weight:700;">NSE</span>' : ''}
+                ${sig.instrument_type === 'EQUITY' ? '<span class="fg-sc-exch">NSE</span>' : ''}
               </div>
               <div class="fg-sc-sub">${sig.company_name || sig.strategy}</div>
             </div>
@@ -332,32 +334,34 @@ const StockScannerController = (() => {
             </div>
           </div>
 
+          <!-- Spacious 2x2 Execution Levels -->
           <div class="fg-levels-grid">
-            <div>
-              <div class="fg-lv-lbl">Entry</div>
+            <div class="fg-lv-cell">
+              <div class="fg-lv-lbl">Entry Price</div>
               <div class="fg-lv-val ${isBuy ? 'up' : (isHold ? '' : 'down')}">₹${Number(sig.entry_price).toFixed(2)}</div>
             </div>
-            <div>
+            <div class="fg-lv-cell">
               <div class="fg-lv-lbl">Stop-Loss</div>
-              <div class="fg-lv-val down">₹${Number(sig.stop_loss).toFixed(2)} (-${riskPct}%)</div>
+              <div class="fg-lv-val down">₹${Number(sig.stop_loss).toFixed(2)}<span class="fg-lv-risk">(-${riskPct}%)</span></div>
             </div>
-            <div>
+            <div class="fg-lv-cell">
               <div class="fg-lv-lbl">Target 1</div>
               <div class="fg-lv-val up">₹${Number(sig.target_1).toFixed(2)}</div>
             </div>
-            <div>
+            <div class="fg-lv-cell">
               <div class="fg-lv-lbl">Target 2</div>
               <div class="fg-lv-val" style="color:var(--accent-gold)">₹${Number(sig.target_2).toFixed(2)}</div>
             </div>
           </div>
 
           <div class="fg-rationale-box">
-            <strong>${isBuy ? '🟢 BUY Thesis:' : (isHold ? '🟡 HOLD Thesis:' : '🔴 SELL Thesis:')}</strong> ${sig.rationale}
+            <span class="fg-rationale-head"><i class="fa-solid fa-circle-dot"></i> ${thesisLabel}:</span>
+            <span>${sig.rationale}</span>
           </div>
 
           <div style="margin-top:auto;">
             ${isHold ? `
-              <button type="button" class="btn btn-sm btn-outline" style="width:100%;font-weight:700;" onclick="StockScannerController.showWatchlistToast('${sig.symbol}')">
+              <button type="button" class="btn btn-sm btn-outline" style="width:100%;height:40px;font-weight:700;" onclick="StockScannerController.showWatchlistToast('${sig.symbol}')">
                 <i class="fa-solid fa-eye"></i> Add to Active Watchlist
               </button>
             ` : `

@@ -1,8 +1,11 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="icon" type="image/png" sizes="64x64" href="/favicon.png">
+<link rel="apple-touch-icon" href="/static/img/fingroww-favicon.png">
 
 <!-- ===================================================
      GOOGLE SEO & HIGH-RANKING KEYWORD TAGS
@@ -78,12 +81,30 @@
 
 <!-- Manifest & CSS Stylesheets -->
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#030712">
+<meta name="theme-color" content="#F4F1EA">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 <link rel="stylesheet" href="theme.css">
 <link rel="stylesheet" href="css/homepage-components.css">
 </head>
 <body>
+<div id="fgPageLoader" class="fg-page-loader" role="status" aria-live="polite" aria-label="Loading FinGroww">
+  <div class="fg-loader-stage">
+    <div class="fg-loader-glow"></div>
+    <div class="fg-loader-ring-outer"></div>
+    <div class="fg-loader-ring-inner"></div>
+    <div class="fg-loader-icon-box">
+      <img src="/static/img/fingroww-favicon.png" alt="FinGroww">
+    </div>
+  </div>
+  <div class="fg-loader-meta">
+    <div class="fg-loader-brand">
+      <span>Fin<span class="fg-loader-brand-gold">Groww</span></span>
+      <span class="fg-loader-candles" aria-hidden="true"><i></i><i></i><i></i></span>
+    </div>
+    <div class="fg-loader-sub" id="fgPageLoaderLabel">Initializing Trading Intelligence...</div>
+    <div class="fg-loader-progress" aria-hidden="true"></div>
+  </div>
+</div>
 
 <!-- Ambient Backdrop Lighting Mesh -->
 <div class="fg-ambient-wrapper">
@@ -125,21 +146,15 @@
 <header class="site-header" id="mainHeader">
   <div class="container nav-wrap">
     <a href="index.html" class="brand" title="FinGroww Home">
-      <div class="brand-icon"><i class="fa-solid fa-arrow-trend-up"></i></div>
-      <div>
-        <div class="brand-name">Fin<span>Groww</span></div>
-        <div class="brand-meta">
-          <span class="live-feed-dot"></span>
-          <span class="brand-badge">Trading Intelligence</span>
-        </div>
-      </div>
+      <img src="/static/img/fingroww-logo-dark.png" alt="FinGroww" class="brand-logo-img brand-logo-dark">
+      <img src="/static/img/fingroww-logo.png" alt="FinGroww" class="brand-logo-img brand-logo-light">
     </a>
 
     <ul class="nav-links">
       <li><a href="index.html" class="active"><i class="fa-solid fa-house" style="font-size:11px;"></i> Home</a></li>
-      <li><a href="fingroww_trading_intelligence_NSE.html" style="color:var(--accent-blue);font-weight:700;" title="Live NSE Trading Arena"><i class="fa-solid fa-chart-line" style="font-size:11px;"></i> Live Arena</a></li>
-      <li><a href="ai-auto-paper-trading.html" style="color:var(--accent-green);font-weight:800;" title="Free AI Paper Trading"><i class="fa-solid fa-robot" style="font-size:11px;"></i> AI Paper <span class="nav-pill-free">₹1L FREE</span></a></li>
-      <li><a href="today-options.html" style="color:var(--accent-gold);font-weight:700;" title="Today's 15m Options Radar"><i class="fa-solid fa-bolt" style="font-size:11px;"></i> Today's Options</a></li>
+      <li><a href="fingroww_trading_intelligence_NSE.html" title="Live NSE Trading Arena"><i class="fa-solid fa-chart-line" style="font-size:11px;"></i> Live Arena</a></li>
+      <li><a href="ai-auto-paper-trading.html" title="Free AI Paper Trading"><i class="fa-solid fa-robot" style="font-size:11px;"></i> AI Paper <span class="nav-pill-free">₹1L FREE</span></a></li>
+      <li><a href="today-options.html" title="Today's 15m Options Radar"><i class="fa-solid fa-bolt" style="font-size:11px;"></i> Today's Options</a></li>
       <!-- <li><a href="backtest.html" title="5-Year Backtest Engine"><i class="fa-solid fa-clock-rotate-left" style="font-size:11px;"></i> 5Y Backtest</a></li> -->
       <li><a href="options.html" title="Options Chain &amp; Greeks"><i class="fa-solid fa-layer-group" style="font-size:11px;"></i> Options Chain</a></li>
       <li><a href="trades.html" title="Stock Radar Scanner"><i class="fa-solid fa-crosshairs" style="font-size:11px;"></i> Stock Radar</a></li>
@@ -169,9 +184,9 @@
 <div id="mobileDrawer" class="mobile-drawer" aria-hidden="true">
   <div class="mobile-nav-list">
     <a href="index.html" class="active"><i class="fa-solid fa-house"></i> Home</a>
-    <a href="fingroww_trading_intelligence_NSE.html" style="color:var(--accent-blue);font-weight:800;"><i class="fa-solid fa-chart-line"></i> Live NSE Trading Arena</a>
-    <a href="ai-auto-paper-trading.html" style="color:var(--accent-green);font-weight:800;"><i class="fa-solid fa-robot"></i> AI Auto Paper (₹1L Free)</a>
-    <a href="today-options.html" style="color:var(--accent-gold);font-weight:800;"><i class="fa-solid fa-bolt"></i> Today's Options Radar</a>
+    <a href="fingroww_trading_intelligence_NSE.html"><i class="fa-solid fa-chart-line"></i> Live NSE Trading Arena</a>
+    <a href="ai-auto-paper-trading.html"><i class="fa-solid fa-robot"></i> AI Auto Paper (₹1L Free)</a>
+    <a href="today-options.html"><i class="fa-solid fa-bolt"></i> Today's Options Radar</a>
     <!-- <a href="backtest.html"><i class="fa-solid fa-clock-rotate-left"></i> 5Y Strategy Backtest</a> -->
     <a href="options.html"><i class="fa-solid fa-layer-group"></i> Options Chain &amp; Greeks</a>
     <a href="trades.html"><i class="fa-solid fa-crosshairs"></i> Stock Radar (500+ Scanned)</a>
@@ -259,7 +274,7 @@
             <span class="hcc-dot green"></span>
           </div>
           <span style="font-size:12px;font-weight:700;color:var(--text-muted);">
-            <i class="fa-solid fa-radar" style="color:var(--accent-green);margin-right:4px;"></i> LIVE 15M FIBONACCI GOLDEN ZONE COCKPIT
+            <i class="fa-solid fa-satellite-dish" style="color:var(--accent-green);margin-right:4px;"></i> LIVE 15M FIBONACCI GOLDEN ZONE COCKPIT
           </span>
           <span class="up" style="font-size:12px;font-weight:800;">
             <i class="fa-solid fa-circle-check"></i> 98.2% Algo Confidence
@@ -472,13 +487,13 @@
         <!-- Top Control & Status Ribbon -->
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:20px; padding-bottom:16px; border-bottom:1px solid var(--border-subtle);">
           <div style="display:flex; align-items:center; gap:12px;">
-            <div style="width:42px; height:42px; border-radius:12px; background:linear-gradient(135deg,#0284c7,#2563eb); display:grid; place-items:center; color:#fff; font-size:19px; box-shadow:0 4px 16px rgba(2,132,199,0.3);">
-              <i class="fa-solid fa-chart-candlestick"></i>
+            <div style="width:42px; height:42px; border-radius:12px; background:#17243B; border:1px solid rgba(213, 166, 74, 0.45); display:grid; place-items:center; color:#FFFFFF; font-size:19px; box-shadow:0 4px 16px rgba(23, 36, 59, 0.3);">
+              <i class="fa-solid fa-chart-column"></i>
             </div>
             <div>
-              <div style="font-weight:900; font-size:1.15rem; color:var(--text-main); display:flex; align-items:center; gap:8px;">
+              <div style="font-weight: 800; font-size:1.15rem; color:var(--text-main); display:flex; align-items:center; gap:8px;">
                 <span>Live NSE Terminal Cockpit</span>
-                <span style="font-size:10px; padding:2px 8px; border-radius:12px; background:var(--accent-green-dim); color:var(--accent-green); font-weight:800; border:1px solid rgba(16,185,129,0.35);">
+                <span style="font-size:10px; padding:2px 8px; border-radius:12px; background:var(--accent-green-dim); color:var(--accent-green); font-weight:800; border:1px solid rgba(213, 166, 74, 0.35);">
                   <span class="fg-live-dot" style="display:inline-block; width:6px; height:6px; margin-right:4px;"></span>STREAMING
                 </span>
               </div>
@@ -507,12 +522,12 @@
               Visual bid-ask queues showing institutional order accumulation, liquidity walls, and real-time execution slippage filters.
             </p>
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; font-family:var(--font-mono); font-size:11px;">
-              <div style="background:var(--accent-green-dim); border:1px solid rgba(16,185,129,0.28); border-radius:var(--radius-sm); padding:8px;">
+              <div style="background:var(--accent-green-dim); border:1px solid rgba(213, 166, 74, 0.28); border-radius:var(--radius-sm); padding:8px;">
                 <div style="color:var(--text-dim); font-size:9.5px;">TOTAL BIDS</div>
                 <div style="color:var(--accent-green); font-weight:800; font-size:13px; margin-top:2px;" id="arenaTotalBids">1,42,850 Qty</div>
                 <div style="color:var(--text-dim); font-size:9px;">58.4% Dominance</div>
               </div>
-              <div style="background:var(--accent-red-dim); border:1px solid rgba(244,63,94,0.28); border-radius:var(--radius-sm); padding:8px;">
+              <div style="background:var(--accent-red-dim); border:1px solid rgba(100, 116, 139, 0.28); border-radius:var(--radius-sm); padding:8px;">
                 <div style="color:var(--text-dim); font-size:9.5px;">TOTAL ASKS</div>
                 <div style="color:var(--accent-red); font-weight:800; font-size:13px; margin-top:2px;" id="arenaTotalAsks">1,01,620 Qty</div>
                 <div style="color:var(--text-dim); font-size:9px;">41.6% Supply</div>
@@ -539,7 +554,7 @@
               </div>
               <div class="fg-arena-subrow">
                 <span>Confluence Score</span>
-                <span style="color:var(--accent-blue); font-family:var(--font-mono); font-weight:900;" id="arenaConfluenceScore">94 / 100</span>
+                <span style="color:var(--accent-blue); font-family:var(--font-mono); font-weight: 800;" id="arenaConfluenceScore">94 / 100</span>
               </div>
             </div>
           </div>
@@ -694,7 +709,7 @@
       <!-- Swarm Integration Hero Banner -->
       <div style="background:var(--bg-card);border:1px solid var(--border-card);border-radius:var(--radius-lg);padding:16px 22px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;margin-top:18px;">
         <div>
-          <div style="font-size:1.15rem;font-weight:900;color:var(--text-main);">Direct Live Broker Webhook & API Connectivity</div>
+          <div style="font-size:1.15rem;font-weight: 800;color:var(--text-main);">Direct Live Broker Webhook & API Connectivity</div>
           <div style="font-size:12.5px;color:var(--text-muted);margin-top:2px;" id="swarmTelemetryBadge">
             Connect your personal trading account with Zerodha Kite, Angel One, Upstox, or Dhan for automated execution.
           </div>
@@ -750,7 +765,7 @@
         <div class="fg-step-card">
           <div class="fg-step-watermark">03</div>
           <div style="width:42px;height:42px;border-radius:10px;background:var(--accent-gold-dim);color:var(--accent-gold);display:grid;place-items:center;font-size:18px;margin-bottom:14px;">
-            <i class="fa-solid fa-chart-candlestick"></i>
+            <i class="fa-solid fa-chart-column"></i>
           </div>
           <h3 style="font-size:1.15rem;font-weight:800;color:var(--text-main);margin-bottom:8px;">Technical Edge</h3>
           <p style="font-size:13px;color:var(--text-muted);line-height:1.6;">
@@ -802,8 +817,8 @@
             <button type="button" class="risk-btn fg-risk-btn" onclick="TradingCalculatorsController.setRiskPercentage(3.0, this)">Aggressive (3%)</button>
           </div>
 
-          <div style="font-size:12.5px;color:var(--text-muted);line-height:1.6;background:var(--bg-surface);padding:14px 16px;border-radius:var(--radius-md);border:1px solid rgba(16,185,129,0.3);">
-            <i class="fa-solid fa-shield-check" style="color:var(--accent-green);margin-right:6px;"></i>
+          <div style="font-size:12.5px;color:var(--text-muted);line-height:1.6;background:var(--bg-surface);padding:14px 16px;border-radius:var(--radius-md);border:1px solid rgba(213, 166, 74, 0.3);">
+            <i class="fa-solid fa-shield-halved" style="color:var(--accent-green);margin-right:6px;"></i>
             <strong>Disciplined Math:</strong> With a 1:3.2 Risk-to-Reward ratio, you only need a 40% win-rate to stay profitable. At our 78.6% model, capital compounds exponentially.
           </div>
         </div>
@@ -1015,7 +1030,7 @@
     <div style="width:54px;height:54px;border-radius:50%;background:var(--accent-green-dim);color:var(--accent-green);font-size:26px;display:grid;place-items:center;margin:0 auto 14px;">
       <i class="fa-solid fa-circle-check"></i>
     </div>
-    <h3 style="font-size:1.3rem;font-weight:900;color:var(--text-main);margin-bottom:6px;">Paper Trade Placed!</h3>
+    <h3 style="font-size:1.3rem;font-weight: 800;color:var(--text-main);margin-bottom:6px;">Paper Trade Placed!</h3>
     <p style="font-size:13px;color:var(--text-muted);margin-bottom:18px;" id="simModalDesc">
       Virtual order successfully executed in your ₹1,00,000 Paper Trading account.
     </p>
@@ -1060,16 +1075,10 @@
   <div class="container">
     <div class="footer-grid">
       <div class="footer-brand">
-        <a href="index.html" class="brand" style="margin-bottom:12px;">
-          <div class="brand-icon"><i class="fa-solid fa-arrow-trend-up"></i></div>
-          <div>
-            <div class="brand-name">Fin<span>Groww</span></div>
-            <div class="brand-meta">
-              <span class="live-feed-dot"></span>
-              <span class="brand-badge">Trading Intelligence</span>
-            </div>
-          </div>
-        </a>
+        <a href="index.html" class="brand" title="FinGroww Home">
+      <img src="/static/img/fingroww-logo-dark.png" alt="FinGroww" class="brand-logo-img brand-logo-dark">
+      <img src="/static/img/fingroww-logo.png" alt="FinGroww" class="brand-logo-img brand-logo-light">
+    </a>
         <p>
           India's institutional-grade quantitative AI trading intelligence platform, free risk-isolated paper trading terminal, and multi-agent autonomous algo swarm for NSE stocks and derivatives.
         </p>
@@ -1095,7 +1104,7 @@
           <li><a href="pricing.html"><i class="fa-solid fa-gem" style="font-size:11px;"></i> Subscriptions &amp; Plans</a></li>
           <li><a href="about.html"><i class="fa-solid fa-compass" style="font-size:11px;"></i> About FinGroww</a></li>
           <li><a href="contact.html"><i class="fa-solid fa-headset" style="font-size:11px;color:var(--accent-blue);"></i> Helpline: +91 79841 16859 (Akshay)</a></li>
-          <li><a href="https://wa.me/917984116859" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp" style="font-size:12px;color:#25d366;"></i> WhatsApp Support</a></li>
+          <li><a href="https://wa.me/917984116859" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp" style="font-size:12px;color:var(--accent-gold, #D5A64A);"></i> WhatsApp Support</a></li>
           <li><a href="disclaimer.html"><i class="fa-solid fa-file-contract" style="font-size:11px;"></i> Regulatory Compliance</a></li>
         </ul>
       </div>

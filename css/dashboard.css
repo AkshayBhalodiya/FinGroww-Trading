@@ -12,8 +12,8 @@
 
 /* Sidebar */
 .dash-sidebar {
-  background: var(--bg-surface, #0a1020);
-  border-right: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.11));
+  background: var(--bg-surface, #FFFFFF);
+  border-right: 1px solid var(--border-subtle, rgba(100, 116, 139, 0.11));
   padding: 20px 14px;
   display: flex;
   flex-direction: column;
@@ -53,8 +53,8 @@
   color: var(--text-main);
 }
 .dash-nav-btn.active {
-  background: var(--accent-green-dim, rgba(16, 185, 129, 0.12));
-  border-color: rgba(16, 185, 129, 0.35);
+  background: var(--accent-green-dim, rgba(213, 166, 74, 0.12));
+  border-color: rgba(213, 166, 74, 0.35);
   color: var(--accent-green);
   font-weight: 800;
 }
@@ -94,13 +94,14 @@
   border-bottom: 1px solid var(--border-subtle);
 }
 .dash-title {
-  font-size: 1.45rem;
-  font-weight: 900;
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: -0.025em;
   color: var(--text-main);
   margin: 0;
 }
 .dash-subtitle {
-  font-size: 12.5px;
+  font-size: 13px;
   color: var(--text-muted);
   margin-top: 3px;
 }
@@ -136,7 +137,7 @@
 }
 .dk-val {
   font-size: 1.5rem;
-  font-weight: 900;
+  font-weight: 800;
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   color: var(--text-main);
@@ -219,8 +220,8 @@
   margin-bottom: 8px;
 }
 .dash-notif-item.unread {
-  border-color: rgba(56, 189, 248, 0.45);
-  background: rgba(56, 189, 248, 0.06);
+  border-color: rgba(213, 166, 74, 0.45);
+  background: rgba(213, 166, 74, 0.06);
 }
 
 .dash-tab-panel { display: none; }

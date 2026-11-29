@@ -1,5 +1,5 @@
-// FinGroww PWA Service Worker v2.0 (Network-First for HTML/CSS/JS)
-const CACHE_NAME = 'fingroww-v2.0';
+// FinGroww PWA Service Worker v2.11 (Unified Hero CTA Border-Radius)
+const CACHE_NAME = 'fingroww-v2.32';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -10,6 +10,11 @@ const STATIC_ASSETS = [
   '/theme.css',
   '/theme.js',
   '/manifest.json',
+  '/favicon.ico',
+  '/favicon.png',
+  '/static/img/fingroww-favicon.png',
+  '/static/img/fingroww-logo.png',
+  '/static/img/fingroww-logo-dark.png',
   '/static/js/lightweight-charts.standalone.production.js'
 ];
 

@@ -1,11 +1,17 @@
 /**
  * FinGroww Super Admin & Admin Control Centre Controller
- * Complete User CRUD, Role Assignment (Admin/Super Admin), & Live Logged-In Sessions.
+ * Complete CRUD across Users/Admins, Sessions, Paper Accounts, Signals,
+ * Feature Flags, Subscription Plans, Broadcasts, Support Tickets, & Audit Trail.
  */
 const AdminController = (() => {
   let currentActor = null;
   let currentPage = 1;
+  let totalPages = 1;
   let cachedUsers = [];
+  let cachedFlags = [];
+  let cachedSignals = [];
+  let cachedPlans = [];
+  let cachedAuditLogs = [];
 
   function esc(str) {
     return String(str ?? "")
@@ -13,6 +19,25 @@ const AdminController = (() => {
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;");
+  }
+
+  function isSuperAdmin() {
+    return (currentActor?.role || "").toLowerCase() === "super_admin";
+  }
+
+  function actorRole() {
+    return (currentActor?.role || "trader").toLowerCase();
+  }
+
+  function toast(msg, kind = "info") {
+    if (typeof window.showToast === "function") {
+      window.showToast(msg, kind);
+    }
+  }
+
+  function closeModal(id) {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove("open");
   }
 
   async function init() {
@@ -25,7 +50,7 @@ const AdminController = (() => {
       const me = await FinGrowwAuth.request("/api/v2/users/me");
       currentActor = me.user;
       FinGrowwAuth.saveSession({ user: currentActor });
-      const role = (currentActor.role || "trader").toLowerCase();
+      const role = actorRole();
       const allowed = ["super_admin", "admin", "support", "analyst", "content_manager"];
       if (!allowed.includes(role)) {
         showAccessDenied(`Access Denied: Your role '${role}' does not have administrative permissions.`);
@@ -39,17 +64,26 @@ const AdminController = (() => {
       document.getElementById("adminActorBadge").textContent =
         `${currentActor.full_name} (${role.toUpperCase()})`;
 
-      // Lock super-only role options when actor isn't super_admin
-      const isSuper = role === "super_admin";
+      // Lock super-only controls when actor isn't super_admin
+      const isSuper = isSuperAdmin();
       document.querySelectorAll('#admInpRole option[data-super-only="1"]').forEach(opt => {
         opt.disabled = !isSuper;
       });
+      const purgeBtn = document.getElementById("admBtnPurgeAudit");
+      if (purgeBtn) purgeBtn.style.display = isSuper ? "inline-flex" : "none";
+      const newPlanBtn = document.getElementById("admBtnNewPlan");
+      if (newPlanBtn) newPlanBtn.style.display = isSuper ? "inline-flex" : "none";
 
       await Promise.all([
         loadStats(),
         loadFeatureFlags(),
-        loadUsers(),
+        loadRbacMatrix(),
+        loadUsers(1),
         loadSessions(),
+        loadSignals(),
+        loadPlans(),
+        loadPayments(),
+        loadBroadcasts(),
         loadTickets(),
         loadAuditLogs(),
       ]);
@@ -73,11 +107,15 @@ const AdminController = (() => {
     if (btnEl) {
       btnEl.classList.add("active");
     } else {
-      const sideBtn = document.querySelector(`.dash-sidebar .dash-nav-btn[data-tab="${tabId}"]`);
-      if (sideBtn) sideBtn.classList.add("active");
+      document.querySelectorAll(`.dash-nav-btn[data-tab="${tabId}"]`).forEach(b => b.classList.add("active"));
     }
     if (tabId === "sessions") loadSessions();
     if (tabId === "users") loadUsers(currentPage);
+    if (tabId === "signals") loadSignals();
+    if (tabId === "plans") Promise.all([loadPlans(), loadPayments()]);
+    if (tabId === "broadcasts") loadBroadcasts();
+    if (tabId === "tickets") loadTickets();
+    if (tabId === "audit") loadAuditLogs();
   }
 
   async function signOut() {
@@ -105,111 +143,202 @@ const AdminController = (() => {
     } catch (_) {}
   }
 
+  async function loadRbacMatrix() {
+    const box = document.getElementById("admRbacMatrixBox");
+    if (!box) return;
+    try {
+      const res = await FinGrowwAuth.request("/api/v2/admin/rbac-matrix");
+      const m = res.matrix || {};
+      box.innerHTML = Object.entries(m).map(([role, perms]) => `
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:9px 12px;background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:8px;margin-bottom:6px;flex-wrap:wrap;">
+          <span class="adm-badge ${role === 'super_admin' ? 'adm-badge-super' : role === 'admin' ? 'adm-badge-admin' : ['support','analyst','content_manager'].includes(role) ? 'adm-badge-staff' : 'adm-badge-trader'}">${esc(role.toUpperCase())}</span>
+          <div style="flex:1;display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end;">
+            ${(perms || []).map(p => `<span class="mono" style="font-size:10.5px;padding:2px 6px;border-radius:6px;background:var(--bg-card);border:1px solid var(--border-subtle);color:var(--text-muted);">${esc(p)}</span>`).join("")}
+          </div>
+        </div>
+      `).join("");
+    } catch (_) {
+      box.innerHTML = `<div style="color:var(--text-dim);">RBAC matrix unavailable for this role.</div>`;
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // FEATURE FLAGS FULL CRUD
+  // -------------------------------------------------------------------------
   async function loadFeatureFlags() {
+    const box = document.getElementById("admFlagsList");
+    if (!box) return;
     try {
       const res = await FinGrowwAuth.request("/api/v2/admin/feature-flags");
-      const box = document.getElementById("admFlagsList");
-      if (!box) return;
-      box.innerHTML = (res.flags || []).map(f => `
-        <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:8px;margin-bottom:8px;">
+      cachedFlags = res.flags || [];
+      if (!cachedFlags.length) {
+        box.innerHTML = `<div style="color:var(--text-dim);font-size:12px;">No feature flags configured.</div>`;
+        return;
+      }
+      const isSuper = isSuperAdmin();
+      box.innerHTML = cachedFlags.map(f => `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:8px;margin-bottom:8px;flex-wrap:wrap;">
           <div>
             <strong class="mono" style="font-size:12.5px;color:var(--text-main);">${esc(f.key)}</strong>
             <div style="font-size:11px;color:var(--text-dim);">${esc(f.description || '')}</div>
           </div>
-          <button type="button" class="btn btn-sm ${f.enabled ? 'btn-launch' : 'btn-outline'}" style="padding:4px 12px;font-size:11px;" onclick="AdminController.toggleFlag('${esc(f.key)}', ${!f.enabled})">
-            ${f.enabled ? 'ENABLED' : 'DISABLED'}
-          </button>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <button type="button" class="btn btn-sm ${f.enabled ? 'btn-launch' : 'btn-outline'}" style="padding:4px 12px;font-size:11px;" onclick="AdminController.toggleFlag('${esc(f.key)}', ${!f.enabled})">
+              ${f.enabled ? 'ENABLED' : 'DISABLED'}
+            </button>
+            <button type="button" class="btn btn-sm btn-outline" style="padding:4px 8px;font-size:11px;" onclick="AdminController.openFlagModal('${esc(f.key)}')" title="Edit Flag"><i class="fa-solid fa-pen"></i></button>
+            ${isSuper ? `<button type="button" class="btn btn-sm btn-outline" style="padding:4px 8px;font-size:11px;color:var(--accent-red);" onclick="AdminController.deleteFlag('${esc(f.key)}')" title="Delete Flag"><i class="fa-solid fa-trash"></i></button>` : ''}
+          </div>
         </div>
       `).join("");
-    } catch (_) {}
+    } catch (_) {
+      box.innerHTML = `<div style="color:var(--text-dim);font-size:12px;">Feature flag controls require Admin or Super Admin role.</div>`;
+    }
   }
 
-  async function toggleFlag(key, enabled) {
+  function openFlagModal(editKey = "") {
+    const existing = cachedFlags.find(f => f.key === editKey);
+    document.getElementById("admFlagModalTitle").textContent = existing ? `Edit Flag: ${existing.key}` : "Create Feature Flag";
+    document.getElementById("admFlagEditKey").value = existing ? existing.key : "";
+    const keyEl = document.getElementById("admFlagKey");
+    keyEl.value = existing ? existing.key : "";
+    keyEl.disabled = !!existing;
+    document.getElementById("admFlagDesc").value = existing ? (existing.description || "") : "";
+    document.getElementById("admFlagEnabled").checked = existing ? !!existing.enabled : true;
+    document.getElementById("admFlagModal").classList.add("open");
+  }
+
+  async function submitFlagForm(e) {
+    e.preventDefault();
+    const editKey = document.getElementById("admFlagEditKey").value.trim();
+    const key = document.getElementById("admFlagKey").value.trim();
+    const description = document.getElementById("admFlagDesc").value.trim();
+    const enabled = document.getElementById("admFlagEnabled").checked;
     try {
-      await FinGrowwAuth.request(`/api/v2/admin/feature-flags/${key}`, {
-        method: "PUT",
-        body: JSON.stringify({ enabled }),
-      });
+      if (editKey) {
+        await FinGrowwAuth.request(`/api/v2/admin/feature-flags/${encodeURIComponent(editKey)}`, {
+          method: "PUT",
+          body: JSON.stringify({ enabled, description }),
+        });
+        toast(`Feature flag '${editKey}' updated!`);
+      } else {
+        await FinGrowwAuth.request("/api/v2/admin/feature-flags", {
+          method: "POST",
+          body: JSON.stringify({ key, enabled, description }),
+        });
+        toast(`Feature flag '${key}' created!`);
+      }
+      closeModal("admFlagModal");
       await Promise.all([loadFeatureFlags(), loadAuditLogs()]);
-      if (window.showToast) window.showToast(`Flag '${key}' updated!`);
     } catch (err) {
       alert(err.message);
     }
   }
 
+  async function toggleFlag(key, enabled) {
+    try {
+      await FinGrowwAuth.request(`/api/v2/admin/feature-flags/${encodeURIComponent(key)}`, {
+        method: "PUT",
+        body: JSON.stringify({ enabled }),
+      });
+      await Promise.all([loadFeatureFlags(), loadAuditLogs()]);
+      toast(`Flag '${key}' ${enabled ? 'enabled' : 'disabled'}!`);
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+
+  async function deleteFlag(key) {
+    if (!confirm(`Delete feature flag '${key}'?`)) return;
+    try {
+      await FinGrowwAuth.request(`/api/v2/admin/feature-flags/${encodeURIComponent(key)}`, { method: "DELETE" });
+      toast(`Flag '${key}' deleted.`);
+      await Promise.all([loadFeatureFlags(), loadAuditLogs()]);
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // USERS & ADMINS FULL CRUD + PAGINATION
+  // -------------------------------------------------------------------------
   async function loadUsers(page = 1) {
-    currentPage = page;
+    currentPage = Math.max(1, page);
+    const pageSize = 20;
     const search = encodeURIComponent(document.getElementById("admUserSearch")?.value || "");
     const role = encodeURIComponent(document.getElementById("admRoleFilter")?.value || "");
     const status = encodeURIComponent(document.getElementById("admStatusFilter")?.value || "");
     try {
-      const res = await FinGrowwAuth.request(`/api/v2/admin/users?search=${search}&role=${role}&status=${status}&page=${page}&page_size=50`);
+      const res = await FinGrowwAuth.request(`/api/v2/admin/users?search=${search}&role=${role}&status=${status}&page=${currentPage}&page_size=${pageSize}`);
       const tbody = document.getElementById("admUsersTableBody");
       if (!tbody) return;
       cachedUsers = res.users || [];
+      const total = Number(res.total ?? cachedUsers.length);
+      totalPages = Math.max(1, Math.ceil(total / pageSize));
+
       const badgeEl = document.getElementById("admBadgeUsers");
-      if (badgeEl && !search && !role && !status) badgeEl.textContent = res.total ?? cachedUsers.length;
+      if (badgeEl && !search && !role && !status) badgeEl.textContent = total;
+
+      const infoEl = document.getElementById("admUsersPageInfo");
+      const indEl = document.getElementById("admUsersPageInd");
+      const prevBtn = document.getElementById("admUsersPrevBtn");
+      const nextBtn = document.getElementById("admUsersNextBtn");
+      if (infoEl) infoEl.textContent = `Showing ${cachedUsers.length} of ${total} user(s)`;
+      if (indEl) indEl.textContent = `${currentPage} / ${totalPages}`;
+      if (prevBtn) prevBtn.disabled = currentPage <= 1;
+      if (nextBtn) nextBtn.disabled = currentPage >= totalPages;
 
       if (!cachedUsers.length) {
         tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text-dim);">No users match your filters.</td></tr>`;
         return;
       }
 
-      const isSuperAdmin = (currentActor?.role || "").toLowerCase() === "super_admin";
+      const superUser = isSuperAdmin();
+      const canWrite = ["super_admin", "admin"].includes(actorRole());
       tbody.innerHTML = cachedUsers.map(u => {
         const isSusp = u.account_status === "suspended" || u.account_status === "banned";
         const isSelf = currentActor && u.user_id === currentActor.user_id;
-        const canDelete = !isSelf && (isSuperAdmin || !["super_admin", "admin"].includes((u.role || "").toLowerCase()));
-        const canEdit = isSuperAdmin || (u.role || "").toLowerCase() !== "super_admin";
+        const uRole = (u.role || "trader").toLowerCase();
+        const canDelete = !isSelf && (superUser || (canWrite && !["super_admin", "admin"].includes(uRole)));
+        const canEdit = superUser || (canWrite && uRole !== "super_admin");
+        const canSuspend = !isSelf && canWrite && (superUser || uRole !== "super_admin");
 
-        const roleBg =
-          u.role === "super_admin"
-            ? "background:rgba(168,85,247,0.16);border-color:rgba(168,85,247,0.45);color:var(--accent-purple);"
-            : u.role === "admin"
-              ? "background:rgba(245,158,11,0.16);border-color:rgba(245,158,11,0.45);color:var(--accent-gold);"
-              : "";
+        const roleCls =
+          uRole === "super_admin" ? "adm-badge-super"
+            : uRole === "admin" ? "adm-badge-admin"
+              : ["support", "analyst", "content_manager"].includes(uRole) ? "adm-badge-staff"
+                : "adm-badge-trader";
 
         return `
           <tr>
             <td>
               <strong style="color:var(--text-main);">${esc(u.full_name)}</strong>
-              ${isSelf ? '<span style="font-size:10px;color:var(--accent-blue);font-weight:800;margin-left:6px;">(YOU)</span>' : ''}
+              ${isSelf ? '<span class="adm-badge adm-badge-staff" style="margin-left:6px;">YOU</span>' : ''}
               <div style="font-size:11px;color:var(--text-dim);">${esc(u.email)} • <span class="mono">${esc(u.user_id)}</span></div>
               <div style="font-size:11px;color:var(--accent-blue);margin-top:2px;">
-                <i class="fa-solid fa-id-badge"></i> Trading Profile (Paper &amp; Real): <strong>${esc(u.trading_profile_name || u.full_name)}</strong>
+                <i class="fa-solid fa-id-badge"></i> Trading Profile: <strong>${esc(u.trading_profile_name || u.full_name)}</strong>
+                ${u.mobile_number ? `• ${esc(u.mobile_number)}` : ''}
               </div>
             </td>
+            <td class="td-center"><span class="adm-badge ${roleCls}">${esc(uRole)}</span></td>
             <td class="td-center">
-              <span class="fg-sec-badge" style="margin-bottom:0;${roleBg}">${esc(u.role)}</span>
-            </td>
-            <td class="td-center">
-              ${
-                u.is_online
-                  ? `<span class="adm-online-pill"><span class="fg-live-dot"></span> ONLINE (${u.active_sessions_count || 1})</span>`
-                  : `<span class="adm-offline-pill">OFFLINE</span>`
-              }
+              ${u.is_online
+                ? `<span class="adm-online-pill"><span class="fg-live-dot"></span> ONLINE (${u.active_sessions_count || 1})</span>`
+                : `<span class="adm-offline-pill">OFFLINE</span>`}
             </td>
             <td class="td-center mono" style="font-size:11.5px;">
               <div>${esc(u.subscription_plan)}</div>
               <div style="color:var(--accent-green);">₹${Number(u.paper_balance ?? 100000).toLocaleString("en-IN")}</div>
             </td>
             <td class="td-center">
-              <span class="fg-verdict-badge ${isSusp ? 'fg-verdict-sell' : 'fg-verdict-buy'}">${esc(u.account_status)}</span>
+              <span class="adm-badge ${isSusp ? 'adm-badge-red' : 'adm-badge-green'}">${esc(u.account_status)}</span>
             </td>
             <td class="td-center">
               <div class="adm-action-row">
-                <button type="button" class="btn btn-sm btn-outline" style="padding:4px 9px;font-size:11px;" onclick="AdminController.inspectUser('${esc(u.user_id)}')" title="Inspect details">
-                  <i class="fa-solid fa-eye"></i>
-                </button>
-                ${canEdit ? `<button type="button" class="btn btn-sm btn-outline" style="padding:4px 9px;font-size:11px;color:var(--accent-blue);" onclick="AdminController.openEditModal('${esc(u.user_id)}')" title="Edit user">
-                  <i class="fa-solid fa-pen"></i> Edit
-                </button>` : ''}
-                ${!isSelf ? `<button type="button" class="btn btn-sm btn-outline" style="padding:4px 9px;font-size:11px;color:${isSusp ? 'var(--accent-green)' : 'var(--accent-gold)'};" onclick="AdminController.setStatus('${esc(u.user_id)}', '${isSusp ? 'active' : 'suspended'}')">
-                  ${isSusp ? 'Activate' : 'Suspend'}
-                </button>` : ''}
-                ${canDelete ? `<button type="button" class="btn btn-sm btn-outline" style="padding:4px 9px;font-size:11px;color:var(--accent-red);border-color:rgba(244,63,94,0.35);" onclick="AdminController.deleteUser('${esc(u.user_id)}', '${esc(u.email)}')" title="Delete user">
-                  <i class="fa-solid fa-trash"></i>
-                </button>` : ''}
+                <button type="button" class="btn btn-sm btn-outline" style="padding:4px 9px;font-size:11px;" onclick="AdminController.inspectUser('${esc(u.user_id)}')" title="Inspect details"><i class="fa-solid fa-eye"></i></button>
+                ${canEdit ? `<button type="button" class="btn btn-sm btn-outline" style="padding:4px 9px;font-size:11px;color:var(--accent-blue);" onclick="AdminController.openEditModal('${esc(u.user_id)}')" title="Edit user"><i class="fa-solid fa-pen"></i> Edit</button>` : ''}
+                ${canSuspend ? `<button type="button" class="btn btn-sm btn-outline" style="padding:4px 9px;font-size:11px;color:${isSusp ? 'var(--accent-green)' : 'var(--accent-gold)'};" onclick="AdminController.setStatus('${esc(u.user_id)}', '${isSusp ? 'active' : 'suspended'}')">${isSusp ? 'Activate' : 'Suspend'}</button>` : ''}
+                ${canDelete ? `<button type="button" class="btn btn-sm btn-outline" style="padding:4px 9px;font-size:11px;color:var(--accent-red);" onclick="AdminController.deleteUser('${esc(u.user_id)}', '${esc(u.email)}')" title="Delete user"><i class="fa-solid fa-trash"></i></button>` : ''}
               </div>
             </td>
           </tr>
@@ -220,6 +349,228 @@ const AdminController = (() => {
     }
   }
 
+  function changeUsersPage(delta) {
+    const next = currentPage + delta;
+    if (next >= 1 && next <= totalPages) loadUsers(next);
+  }
+
+  function populateUserPlanOptions(selectedCode = "free") {
+    const sel = document.getElementById("admInpPlan");
+    if (!sel) return;
+    if (cachedPlans.length) {
+      sel.innerHTML = cachedPlans.map(p => `<option value="${esc(p.plan_code)}">${esc(p.name)} (₹${Number(p.price_inr || 0).toLocaleString("en-IN")})</option>`).join("");
+    }
+    if (selectedCode && [...sel.options].some(o => o.value === selectedCode)) {
+      sel.value = selectedCode;
+    }
+  }
+
+  function openCreateModal() {
+    document.getElementById("admModalTitle").textContent = "Create New User / Admin";
+    document.getElementById("admEditUserId").value = "";
+    document.getElementById("admInpFullName").value = "";
+    document.getElementById("admInpEmail").value = "";
+    document.getElementById("admInpEmail").disabled = false;
+    document.getElementById("admInpUsername").value = "";
+    document.getElementById("admInpTradingProfile").value = "";
+    document.getElementById("admInpMobile").value = "";
+    document.getElementById("admInpPassword").value = "";
+    document.getElementById("admInpPassword").required = true;
+    document.getElementById("admLblPassword").textContent = "Password (min 8 chars, letters + numbers) *";
+    document.getElementById("admInpRole").value = "trader";
+    populateUserPlanOptions("free");
+    document.getElementById("admStatusWrap").style.display = "none";
+    document.getElementById("admCapitalWrap").style.display = "block";
+    document.getElementById("admInpCapital").value = "100000";
+    document.getElementById("admInpVerified").checked = true;
+    document.getElementById("admFormError").style.display = "none";
+    document.getElementById("admSubmitBtn").textContent = "Create User Account";
+    document.getElementById("admUserModal").classList.add("open");
+  }
+
+  function openEditModal(uid) {
+    const u = cachedUsers.find(x => x.user_id === uid);
+    if (!u) return;
+    document.getElementById("admModalTitle").textContent = `Edit User: ${u.full_name}`;
+    document.getElementById("admEditUserId").value = u.user_id;
+    document.getElementById("admInpFullName").value = u.full_name || "";
+    document.getElementById("admInpEmail").value = u.email || "";
+    document.getElementById("admInpEmail").disabled = true;
+    document.getElementById("admInpUsername").value = u.username || "";
+    document.getElementById("admInpTradingProfile").value = u.trading_profile_name || u.full_name || "";
+    document.getElementById("admInpMobile").value = u.mobile_number || "";
+    document.getElementById("admInpPassword").value = "";
+    document.getElementById("admInpPassword").required = false;
+    document.getElementById("admLblPassword").textContent = "Reset Password (leave blank to keep unchanged)";
+    document.getElementById("admInpRole").value = u.role || "trader";
+    populateUserPlanOptions(u.subscription_plan || "free");
+    document.getElementById("admStatusWrap").style.display = "block";
+    document.getElementById("admInpStatus").value = u.account_status || "active";
+    document.getElementById("admCapitalWrap").style.display = "block";
+    document.getElementById("admInpCapital").value = Number(u.paper_capital ?? 100000);
+    document.getElementById("admInpVerified").checked = Boolean(u.is_email_verified);
+    document.getElementById("admFormError").style.display = "none";
+    document.getElementById("admSubmitBtn").textContent = "Save Changes";
+    document.getElementById("admUserModal").classList.add("open");
+  }
+
+  async function submitUserForm(e) {
+    e.preventDefault();
+    const errBox = document.getElementById("admFormError");
+    errBox.style.display = "none";
+
+    const editId = document.getElementById("admEditUserId").value.trim();
+    const fullName = document.getElementById("admInpFullName").value.trim();
+    const email = document.getElementById("admInpEmail").value.trim();
+    const username = document.getElementById("admInpUsername").value.trim();
+    const tradingProfile = document.getElementById("admInpTradingProfile").value.trim();
+    const mobile = document.getElementById("admInpMobile").value.trim();
+    const pw = document.getElementById("admInpPassword").value;
+    const role = document.getElementById("admInpRole").value;
+    const plan = document.getElementById("admInpPlan").value;
+    const capital = Number(document.getElementById("admInpCapital").value || 100000);
+    const verified = document.getElementById("admInpVerified").checked;
+
+    try {
+      if (!editId) {
+        const payload = {
+          full_name: fullName,
+          email,
+          password: pw,
+          role,
+          subscription_plan: plan,
+          virtual_capital: capital,
+          is_email_verified: verified,
+        };
+        if (username) payload.username = username;
+        if (tradingProfile) payload.trading_profile_name = tradingProfile;
+        if (mobile) payload.mobile_number = mobile;
+        await FinGrowwAuth.request("/api/v2/admin/users", {
+          method: "POST",
+          body: JSON.stringify(payload),
+        });
+        toast(`Created user ${email} (${role})!`);
+      } else {
+        const payload = {
+          full_name: fullName,
+          subscription_plan: plan,
+          account_status: document.getElementById("admInpStatus").value,
+          virtual_capital: capital,
+          is_email_verified: verified,
+          mobile_number: mobile,
+        };
+        const target = cachedUsers.find(x => x.user_id === editId);
+        if (isSuperAdmin() || (target && target.role === role)) {
+          payload.role = role;
+        }
+        if (username) payload.username = username;
+        if (tradingProfile) payload.trading_profile_name = tradingProfile;
+        if (pw.trim()) payload.new_password = pw;
+        await FinGrowwAuth.request(`/api/v2/admin/users/${encodeURIComponent(editId)}`, {
+          method: "PUT",
+          body: JSON.stringify(payload),
+        });
+        toast(`Updated user ${fullName}!`);
+      }
+      closeModal("admUserModal");
+      await Promise.all([loadUsers(currentPage), loadSessions(), loadStats(), loadAuditLogs()]);
+    } catch (err) {
+      errBox.textContent = err.message || "Operation failed.";
+      errBox.style.display = "block";
+    }
+  }
+
+  async function deleteUser(uid, email) {
+    if (!confirm(`PERMANENTLY DELETE user ${email} (${uid}) and all associated paper accounts & sessions? This cannot be undone.`)) return;
+    try {
+      await FinGrowwAuth.request(`/api/v2/admin/users/${encodeURIComponent(uid)}`, { method: "DELETE" });
+      toast(`Deleted user ${email}.`);
+      await Promise.all([loadUsers(currentPage), loadSessions(), loadStats(), loadAuditLogs()]);
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+
+  async function inspectUser(uid) {
+    const modal = document.getElementById("admInspectModal");
+    const body = document.getElementById("admInspectBody");
+    modal.classList.add("open");
+    body.innerHTML = `<div style="padding:20px;text-align:center;">Loading user portfolio &amp; session telemetry...</div>`;
+    try {
+      const res = await FinGrowwAuth.request(`/api/v2/admin/users/${encodeURIComponent(uid)}`);
+      const u = res.user;
+      const pas = res.paper_accounts || [];
+      const hist = res.login_history || [];
+      body.innerHTML = `
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:10px;padding:14px;margin-bottom:14px;">
+          <div><strong>Full Name:</strong> ${esc(u.full_name)}</div>
+          <div><strong>User ID:</strong> <span class="mono">${esc(u.user_id)}</span></div>
+          <div><strong>Email:</strong> ${esc(u.email)}</div>
+          <div><strong>Username:</strong> @${esc(u.username)}</div>
+          <div><strong>Role:</strong> <span class="adm-badge adm-badge-admin">${esc(u.role)}</span></div>
+          <div><strong>Plan:</strong> ${esc(u.subscription_plan)}</div>
+          <div><strong>Trading Profile:</strong> <strong style="color:var(--accent-blue);">${esc(u.trading_profile_name)}</strong></div>
+          <div><strong>Active Sessions:</strong> ${res.active_sessions ?? 0}
+            ${(res.active_sessions ?? 0) > 0 ? `<button type="button" class="btn btn-sm btn-outline" style="padding:2px 8px;font-size:10.5px;margin-left:6px;color:var(--accent-red);" onclick="AdminController.revokeAllUserSessions('${esc(u.user_id)}')">Revoke All</button>` : ''}
+          </div>
+        </div>
+        <h4 style="color:var(--text-main);font-size:13px;margin:10px 0 6px;">Paper Trading Accounts (${pas.length})</h4>
+        ${pas.map(pa => `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:8px;margin-bottom:6px;flex-wrap:wrap;">
+            <span><strong>${esc(pa.name)}</strong> (${esc(pa.account_id)})</span>
+            <span class="mono" style="color:var(--accent-green);">Avail: ₹${Number(pa.available_balance || 0).toLocaleString("en-IN")} / Cap: ₹${Number(pa.virtual_capital || 0).toLocaleString("en-IN")}</span>
+            <button type="button" class="btn btn-sm btn-outline" style="padding:3px 9px;font-size:10.5px;" onclick="AdminController.promptPaperReset('${esc(pa.account_id)}', ${Number(pa.virtual_capital || 100000)}, '${esc(u.user_id)}')">Adjust / Reset</button>
+          </div>
+        `).join("") || '<div style="color:var(--text-dim);">None provisioned yet.</div>'}
+        <h4 style="color:var(--text-main);font-size:13px;margin:12px 0 6px;">Recent Login Events</h4>
+        ${hist.slice(0, 5).map(h => `
+          <div style="display:flex;justify-content:space-between;padding:6px 10px;background:var(--bg-surface);border-radius:6px;margin-bottom:4px;font-size:11.5px;">
+            <span class="${h.status === 'SUCCESS' ? 'up' : 'down'}">${esc(h.status)}</span>
+            <span class="mono">${esc(h.ip_address)}</span>
+            <span>${h.logged_in_at ? new Date(h.logged_in_at).toLocaleString() : '-'}</span>
+          </div>
+        `).join("") || '<div style="color:var(--text-dim);">No login history yet.</div>'}
+      `;
+    } catch (err) {
+      body.innerHTML = `<div style="color:var(--accent-red);padding:12px;">${esc(err.message)}</div>`;
+    }
+  }
+
+  async function promptPaperReset(accountId, currentCap, uid) {
+    const valStr = prompt(`Enter new Paper Capital (₹) for ${accountId} (leave same to reset open positions & balance):`, String(currentCap));
+    if (valStr === null) return;
+    const cap = Number(valStr);
+    if (!Number.isFinite(cap) || cap < 1000) return alert("Enter a valid capital >= ₹1,000.");
+    const resetPos = confirm("Also clear open paper positions for this account?");
+    try {
+      await FinGrowwAuth.request(`/api/v2/admin/paper-accounts/${encodeURIComponent(accountId)}`, {
+        method: "PUT",
+        body: JSON.stringify({ virtual_capital: cap, available_balance: cap, reset_positions: resetPos }),
+      });
+      toast(`Paper account ${accountId} updated to ₹${cap.toLocaleString("en-IN")}.`);
+      await Promise.all([inspectUser(uid), loadUsers(currentPage), loadAuditLogs()]);
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+
+  async function setStatus(uid, newStatus) {
+    if (!confirm(`Change user ${uid} status to ${newStatus.toUpperCase()}?`)) return;
+    try {
+      await FinGrowwAuth.request(`/api/v2/admin/users/${encodeURIComponent(uid)}/status`, {
+        method: "PUT",
+        body: JSON.stringify({ account_status: newStatus, reason: "Updated via /admin" }),
+      });
+      toast(`User ${uid} marked ${newStatus}.`);
+      await Promise.all([loadUsers(currentPage), loadSessions(), loadStats(), loadAuditLogs()]);
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // SESSIONS
+  // -------------------------------------------------------------------------
   async function loadSessions() {
     try {
       const res = await FinGrowwAuth.request("/api/v2/admin/sessions");
@@ -245,17 +596,17 @@ const AdminController = (() => {
           <tr>
             <td>
               <strong style="color:var(--text-main);">${esc(s.full_name)}</strong>
-              ${isCurrent ? '<span style="font-size:10px;color:var(--accent-green);font-weight:800;margin-left:4px;">(CURRENT ADMIN)</span>' : ''}
+              ${isCurrent ? '<span class="adm-badge adm-badge-green" style="margin-left:4px;">CURRENT</span>' : ''}
               <div style="font-size:11px;color:var(--text-dim);">${esc(s.email)} • <span class="mono">${esc(s.session_id)}</span></div>
             </td>
             <td class="td-center mono" style="font-size:12px;color:var(--accent-blue);">${esc(s.trading_profile_name || s.username)}</td>
-            <td class="td-center"><span class="fg-sec-badge" style="margin-bottom:0;">${esc(s.role)} · ${esc(s.subscription_plan)}</span></td>
+            <td class="td-center"><span class="adm-badge adm-badge-staff">${esc(s.role)} · ${esc(s.subscription_plan)}</span></td>
             <td class="td-center mono" style="font-size:11.5px;">${esc(s.ip_address)}</td>
             <td class="td-center" style="font-size:11px;color:var(--text-dim);">${s.last_used_at ? new Date(s.last_used_at).toLocaleString() : '-'}</td>
             <td class="td-center">
-              <button type="button" class="btn btn-sm btn-outline" style="padding:4px 10px;font-size:11px;color:var(--accent-red);" onclick="AdminController.revokeSession('${esc(s.session_id)}')">
-                Force Logout
-              </button>
+              <div class="adm-action-row">
+                <button type="button" class="btn btn-sm btn-outline" style="padding:4px 10px;font-size:11px;color:var(--accent-red);" onclick="AdminController.revokeSession('${esc(s.session_id)}')">Force Logout</button>
+              </div>
             </td>
           </tr>
         `;
@@ -269,216 +620,392 @@ const AdminController = (() => {
     if (!confirm(`Revoke active JWT session ${sid}? That user will be logged out immediately.`)) return;
     try {
       await FinGrowwAuth.request(`/api/v2/admin/sessions/${encodeURIComponent(sid)}`, { method: "DELETE" });
-      if (window.showToast) window.showToast(`Session ${sid} revoked.`);
+      toast(`Session ${sid} revoked.`);
       await Promise.all([loadSessions(), loadUsers(currentPage), loadStats(), loadAuditLogs()]);
     } catch (err) {
       alert(err.message);
     }
   }
 
-  function openCreateModal() {
-    document.getElementById("admModalTitle").textContent = "Create New User / Admin";
-    document.getElementById("admEditUserId").value = "";
-    document.getElementById("admInpFullName").value = "";
-    document.getElementById("admInpEmail").value = "";
-    document.getElementById("admInpEmail").disabled = false;
-    document.getElementById("admInpUsername").value = "";
-    document.getElementById("admInpTradingProfile").value = "";
-    document.getElementById("admInpPassword").value = "";
-    document.getElementById("admInpPassword").required = true;
-    document.getElementById("admLblPassword").textContent = "Password (min 8 chars, letters + numbers) *";
-    document.getElementById("admInpRole").value = "trader";
-    document.getElementById("admInpPlan").value = "free";
-    document.getElementById("admStatusWrap").style.display = "none";
-    document.getElementById("admCapitalWrap").style.display = "block";
-    document.getElementById("admInpCapital").value = "100000";
-    document.getElementById("admFormError").style.display = "none";
-    document.getElementById("admSubmitBtn").textContent = "Create User Account";
-    document.getElementById("admUserModal").classList.add("open");
-  }
-
-  function openEditModal(uid) {
-    const u = cachedUsers.find(x => x.user_id === uid);
-    if (!u) return;
-    document.getElementById("admModalTitle").textContent = `Edit User: ${u.full_name}`;
-    document.getElementById("admEditUserId").value = u.user_id;
-    document.getElementById("admInpFullName").value = u.full_name || "";
-    document.getElementById("admInpEmail").value = u.email || "";
-    document.getElementById("admInpEmail").disabled = true;
-    document.getElementById("admInpUsername").value = u.username || "";
-    document.getElementById("admInpTradingProfile").value = u.trading_profile_name || u.full_name || "";
-    document.getElementById("admInpPassword").value = "";
-    document.getElementById("admInpPassword").required = false;
-    document.getElementById("admLblPassword").textContent = "Reset Password (leave blank to keep unchanged)";
-    document.getElementById("admInpRole").value = u.role || "trader";
-    document.getElementById("admInpPlan").value = u.subscription_plan || "free";
-    document.getElementById("admStatusWrap").style.display = "block";
-    document.getElementById("admInpStatus").value = u.account_status || "active";
-    document.getElementById("admCapitalWrap").style.display = "none";
-    document.getElementById("admFormError").style.display = "none";
-    document.getElementById("admSubmitBtn").textContent = "Save Changes";
-    document.getElementById("admUserModal").classList.add("open");
-  }
-
-  function closeUserModal() {
-    document.getElementById("admUserModal").classList.remove("open");
-  }
-
-  async function submitUserForm(e) {
-    e.preventDefault();
-    const errBox = document.getElementById("admFormError");
-    errBox.style.display = "none";
-
-    const editId = document.getElementById("admEditUserId").value.trim();
-    const fullName = document.getElementById("admInpFullName").value.trim();
-    const email = document.getElementById("admInpEmail").value.trim();
-    const username = document.getElementById("admInpUsername").value.trim();
-    const tradingProfile = document.getElementById("admInpTradingProfile").value.trim();
-    const pw = document.getElementById("admInpPassword").value;
-    const role = document.getElementById("admInpRole").value;
-    const plan = document.getElementById("admInpPlan").value;
-
+  async function revokeAllUserSessions(uid) {
+    if (!confirm(`Force logout ALL active sessions for user ${uid}?`)) return;
     try {
-      if (!editId) {
-        const payload = {
-          full_name: fullName,
-          email,
-          password: pw,
-          role,
-          subscription_plan: plan,
-          virtual_capital: Number(document.getElementById("admInpCapital").value || 100000),
-          is_email_verified: true,
-        };
-        if (username) payload.username = username;
-        if (tradingProfile) payload.trading_profile_name = tradingProfile;
-        await FinGrowwAuth.request("/api/v2/admin/users", {
-          method: "POST",
-          body: JSON.stringify(payload),
-        });
-        if (window.showToast) window.showToast(`Created user ${email} (${role})!`);
-      } else {
-        const payload = {
-          full_name: fullName,
-          role,
-          subscription_plan: plan,
-          account_status: document.getElementById("admInpStatus").value,
-        };
-        if (username) payload.username = username;
-        if (tradingProfile) payload.trading_profile_name = tradingProfile;
-        if (pw.trim()) payload.new_password = pw;
-        await FinGrowwAuth.request(`/api/v2/admin/users/${encodeURIComponent(editId)}`, {
-          method: "PUT",
-          body: JSON.stringify(payload),
-        });
-        if (window.showToast) window.showToast(`Updated user ${fullName}!`);
-      }
-      closeUserModal();
-      await Promise.all([loadUsers(currentPage), loadSessions(), loadStats(), loadAuditLogs()]);
-    } catch (err) {
-      errBox.textContent = err.message || "Operation failed.";
-      errBox.style.display = "block";
-    }
-  }
-
-  async function deleteUser(uid, email) {
-    if (!confirm(`PERMANENTLY DELETE user ${email} (${uid}) and all associated paper accounts & sessions? This cannot be undone.`)) return;
-    try {
-      await FinGrowwAuth.request(`/api/v2/admin/users/${encodeURIComponent(uid)}`, { method: "DELETE" });
-      if (window.showToast) window.showToast(`Deleted user ${email}.`);
-      await Promise.all([loadUsers(currentPage), loadSessions(), loadStats(), loadAuditLogs()]);
+      const res = await FinGrowwAuth.request(`/api/v2/admin/users/${encodeURIComponent(uid)}/sessions`, { method: "DELETE" });
+      toast(`Revoked ${res.revoked_count ?? 0} session(s) for ${uid}.`);
+      await Promise.all([inspectUser(uid), loadSessions(), loadUsers(currentPage), loadStats(), loadAuditLogs()]);
     } catch (err) {
       alert(err.message);
     }
   }
 
-  async function inspectUser(uid) {
-    const modal = document.getElementById("admInspectModal");
-    const body = document.getElementById("admInspectBody");
-    modal.classList.add("open");
-    body.innerHTML = `<div style="padding:20px;text-align:center;">Loading user portfolio &amp; session telemetry...</div>`;
+  // -------------------------------------------------------------------------
+  // CURATED SIGNALS FULL CRUD
+  // -------------------------------------------------------------------------
+  async function loadSignals() {
+    const tbody = document.getElementById("admSignalsBody");
+    if (!tbody) return;
+    const status = encodeURIComponent(document.getElementById("admSignalStatusFilter")?.value || "");
+    const symbol = encodeURIComponent(document.getElementById("admSignalSearch")?.value || "");
     try {
-      const res = await FinGrowwAuth.request(`/api/v2/admin/users/${encodeURIComponent(uid)}`);
-      const u = res.user;
-      const pas = res.paper_accounts || [];
-      const hist = res.login_history || [];
-      body.innerHTML = `
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:10px;padding:14px;margin-bottom:14px;">
-          <div><strong>Full Name:</strong> ${esc(u.full_name)}</div>
-          <div><strong>User ID:</strong> <span class="mono">${esc(u.user_id)}</span></div>
-          <div><strong>Email:</strong> ${esc(u.email)}</div>
-          <div><strong>Username:</strong> @${esc(u.username)}</div>
-          <div><strong>Role:</strong> <span class="fg-sec-badge" style="margin:0;">${esc(u.role)}</span></div>
-          <div><strong>Plan:</strong> ${esc(u.subscription_plan)}</div>
-          <div><strong>Paper &amp; Real Profile:</strong> <strong style="color:var(--accent-blue);">${esc(u.trading_profile_name)}</strong></div>
-          <div><strong>Active Sessions:</strong> ${res.active_sessions ?? 0}</div>
-        </div>
-        <h4 style="color:var(--text-main);font-size:13px;margin:10px 0 6px;">Paper Trading Accounts (${pas.length})</h4>
-        ${pas.map(pa => `
-          <div style="display:flex;justify-content:space-between;padding:8px 12px;background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:8px;margin-bottom:6px;">
-            <span><strong>${esc(pa.name)}</strong> (${esc(pa.account_id)})</span>
-            <span class="mono" style="color:var(--accent-green);">Avail: ₹${Number(pa.available_balance || 0).toLocaleString("en-IN")} / Cap: ₹${Number(pa.virtual_capital || 0).toLocaleString("en-IN")}</span>
-          </div>
-        `).join("") || '<div style="color:var(--text-dim);">None provisioned yet.</div>'}
-        <h4 style="color:var(--text-main);font-size:13px;margin:12px 0 6px;">Recent Login Events</h4>
-        ${hist.slice(0, 5).map(h => `
-          <div style="display:flex;justify-content:space-between;padding:6px 10px;background:var(--bg-surface);border-radius:6px;margin-bottom:4px;font-size:11.5px;">
-            <span class="${h.status === 'SUCCESS' ? 'up' : 'down'}">${esc(h.status)}</span>
-            <span class="mono">${esc(h.ip_address)}</span>
-            <span>${h.logged_in_at ? new Date(h.logged_in_at).toLocaleString() : '-'}</span>
-          </div>
-        `).join("") || '<div style="color:var(--text-dim);">No login history yet.</div>'}
-      `;
-    } catch (err) {
-      body.innerHTML = `<div style="color:var(--accent-red);padding:12px;">${esc(err.message)}</div>`;
-    }
-  }
-
-  function closeInspectModal() {
-    document.getElementById("admInspectModal").classList.remove("open");
-  }
-
-  async function setStatus(uid, newStatus) {
-    if (!confirm(`Change user ${uid} status to ${newStatus.toUpperCase()}?`)) return;
-    try {
-      await FinGrowwAuth.request(`/api/v2/admin/users/${uid}/status`, {
-        method: "PUT",
-        body: JSON.stringify({ account_status: newStatus, reason: "Updated via /admin" }),
-      });
-      await Promise.all([loadUsers(currentPage), loadSessions(), loadStats(), loadAuditLogs()]);
-    } catch (err) {
-      alert(err.message);
-    }
-  }
-
-  async function loadTickets() {
-    try {
-      const res = await FinGrowwAuth.request("/api/v2/admin/tickets");
-      const box = document.getElementById("admTicketsList");
-      if (!box) return;
-      const tickets = res.tickets || [];
-      if (!tickets.length) {
-        box.innerHTML = `<div class="dash-empty"><i class="fa-solid fa-headset"></i><div>No support tickets submitted yet.</div></div>`;
+      const res = await FinGrowwAuth.request(`/api/v2/admin/signals?status=${status}&symbol=${symbol}`);
+      cachedSignals = res.signals || [];
+      const b = document.getElementById("admBadgeSignals");
+      if (b) b.textContent = cachedSignals.length;
+      if (!cachedSignals.length) {
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text-dim);">No signals published yet. Click "+ Publish Signal" to create one.</td></tr>`;
         return;
       }
-      box.innerHTML = tickets.map(t => `
-        <div class="dash-panel" style="padding:14px 16px;margin-bottom:10px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-            <div>
-              <strong style="color:var(--text-main);">${esc(t.subject)}</strong>
-              <span style="font-size:11px;color:var(--text-dim);margin-left:8px;">${esc(t.ticket_id)} • ${esc(t.user_email)} • Priority: ${esc(t.priority.toUpperCase())}</span>
+      const canDel = ["super_admin", "admin"].includes(actorRole());
+      tbody.innerHTML = cachedSignals.map(s => {
+        const stCls = s.status === "WIN" ? "adm-badge-green" : s.status === "LOSS" ? "adm-badge-red" : s.status === "ACTIVE" ? "adm-badge-amber" : "adm-badge-trader";
+        const sideCls = s.side === "BUY" ? "adm-badge-green" : "adm-badge-red";
+        return `
+          <tr>
+            <td>
+              <strong style="color:var(--text-main);">${esc(s.symbol)}</strong>
+              <div style="font-size:11px;color:var(--text-dim);">${esc(s.strategy)} • <span class="mono">${esc(s.signal_id)}</span></div>
+            </td>
+            <td class="td-center"><span class="adm-badge ${sideCls}">${esc(s.side)}</span> <span class="mono" style="font-size:11px;">${esc(s.timeframe)}</span></td>
+            <td class="td-center mono" style="font-size:11.5px;">₹${Number(s.entry_price).toFixed(2)} | SL ₹${Number(s.stop_loss).toFixed(2)} | T1 ₹${Number(s.target_1).toFixed(2)}</td>
+            <td class="td-center mono">${s.confidence ?? 0}%</td>
+            <td class="td-center"><span class="adm-badge ${stCls}">${esc(s.status)}</span></td>
+            <td class="td-center">
+              <div class="adm-action-row">
+                <button type="button" class="btn btn-sm btn-outline" style="padding:4px 9px;font-size:11px;" onclick="AdminController.openSignalModal('${esc(s.signal_id)}')"><i class="fa-solid fa-pen"></i> Edit</button>
+                ${canDel ? `<button type="button" class="btn btn-sm btn-outline" style="padding:4px 9px;font-size:11px;color:var(--accent-red);" onclick="AdminController.deleteSignal('${esc(s.signal_id)}')"><i class="fa-solid fa-trash"></i></button>` : ''}
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    } catch (_) {
+      tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:20px;color:var(--text-dim);">Signals management requires Admin, Super Admin, or Analyst role.</td></tr>`;
+    }
+  }
+
+  function openSignalModal(sid = "") {
+    const existing = cachedSignals.find(x => x.signal_id === sid);
+    document.getElementById("admSignalModalTitle").textContent = existing ? `Edit Signal: ${existing.symbol}` : "Publish Signal";
+    document.getElementById("admEditSignalId").value = existing ? existing.signal_id : "";
+    document.getElementById("admSigSymbol").value = existing ? existing.symbol : "";
+    document.getElementById("admSigSide").value = existing ? existing.side : "BUY";
+    document.getElementById("admSigTf").value = existing ? existing.timeframe : "15m";
+    document.getElementById("admSigEntry").value = existing ? existing.entry_price : "";
+    document.getElementById("admSigSl").value = existing ? existing.stop_loss : "";
+    document.getElementById("admSigT1").value = existing ? existing.target_1 : "";
+    document.getElementById("admSigT2").value = existing && existing.target_2 ? existing.target_2 : "";
+    document.getElementById("admSigConf").value = existing ? (existing.confidence ?? 85) : 85;
+    document.getElementById("admSigStrategy").value = existing ? existing.strategy : "15m Fib Golden Zone";
+    document.getElementById("admSigStatus").value = existing ? existing.status : "ACTIVE";
+    document.getElementById("admSigNotes").value = existing ? (existing.notes || "") : "";
+    document.getElementById("admSignalModal").classList.add("open");
+  }
+
+  async function submitSignalForm(e) {
+    e.preventDefault();
+    const editId = document.getElementById("admEditSignalId").value.trim();
+    const t2Val = document.getElementById("admSigT2").value.trim();
+    const payload = {
+      symbol: document.getElementById("admSigSymbol").value.trim().toUpperCase(),
+      side: document.getElementById("admSigSide").value,
+      timeframe: document.getElementById("admSigTf").value,
+      entry_price: Number(document.getElementById("admSigEntry").value),
+      stop_loss: Number(document.getElementById("admSigSl").value),
+      target_1: Number(document.getElementById("admSigT1").value),
+      target_2: t2Val ? Number(t2Val) : null,
+      confidence: Number(document.getElementById("admSigConf").value || 80),
+      strategy: document.getElementById("admSigStrategy").value.trim(),
+      status: document.getElementById("admSigStatus").value,
+      notes: document.getElementById("admSigNotes").value.trim(),
+    };
+    try {
+      if (editId) {
+        await FinGrowwAuth.request(`/api/v2/admin/signals/${encodeURIComponent(editId)}`, { method: "PUT", body: JSON.stringify(payload) });
+        toast(`Signal ${payload.symbol} updated!`);
+      } else {
+        await FinGrowwAuth.request("/api/v2/admin/signals", { method: "POST", body: JSON.stringify(payload) });
+        toast(`Signal ${payload.symbol} published!`);
+      }
+      closeModal("admSignalModal");
+      await Promise.all([loadSignals(), loadAuditLogs()]);
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+
+  async function deleteSignal(sid) {
+    if (!confirm(`Delete signal ${sid}?`)) return;
+    try {
+      await FinGrowwAuth.request(`/api/v2/admin/signals/${encodeURIComponent(sid)}`, { method: "DELETE" });
+      toast(`Signal ${sid} deleted.`);
+      await Promise.all([loadSignals(), loadAuditLogs()]);
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // SUBSCRIPTION PLANS FULL CRUD & PAYMENTS
+  // -------------------------------------------------------------------------
+  async function loadPlans() {
+    const grid = document.getElementById("admPlansGrid");
+    if (!grid) return;
+    try {
+      const res = await FinGrowwAuth.request("/api/v2/admin/plans");
+      cachedPlans = res.plans || [];
+      populateUserPlanOptions();
+      const superUser = isSuperAdmin();
+      grid.innerHTML = cachedPlans.map(p => `
+        <div class="adm-plan-card">
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+              <strong style="color:var(--text-main);font-size:14.5px;">${esc(p.name)}</strong>
+              <span class="adm-badge ${p.is_active === false ? 'adm-badge-red' : 'adm-badge-green'}">${p.is_active === false ? 'INACTIVE' : 'ACTIVE'}</span>
             </div>
-            <span class="fg-verdict-badge ${t.status === 'resolved' ? 'fg-verdict-buy' : 'fg-verdict-hold'}">${esc(t.status.toUpperCase())}</span>
+            <div class="mono" style="font-size:1.35rem;font-weight:800;color:var(--accent-gold);margin-bottom:4px;">₹${Number(p.price_inr || 0).toLocaleString("en-IN")} <span style="font-size:11px;color:var(--text-dim);">/ ${esc(p.billing_cycle)}</span></div>
+            <div class="mono" style="font-size:11px;color:var(--text-dim);margin-bottom:8px;">Code: ${esc(p.plan_code)} • Max Paper Acc: ${p.max_paper_accounts ?? 1}</div>
+            <ul style="margin:0;padding-left:16px;font-size:11.5px;color:var(--text-muted);line-height:1.5;">
+              ${(p.features || []).slice(0, 4).map(f => `<li>${esc(f)}</li>`).join("")}
+            </ul>
           </div>
-          <div style="font-size:12px;color:var(--text-muted);margin-bottom:10px;">
-            ${(t.messages || []).map(m => `<div style="margin-bottom:4px;"><strong>${esc(m.sender_role)}:</strong> ${esc(m.body)}</div>`).join("")}
-          </div>
-          <div style="display:flex;gap:8px;">
-            <input type="text" id="reply_${esc(t.ticket_id)}" placeholder="Type admin reply..." style="flex:1;padding:6px 10px;background:var(--bg-surface);border:1px solid var(--border-card);color:var(--text-main);border-radius:6px;font-size:12px;">
-            <button type="button" class="btn btn-sm btn-launch" onclick="AdminController.replyTicket('${esc(t.ticket_id)}', 'resolved')">Reply &amp; Resolve</button>
+          <div style="display:flex;gap:8px;justify-content:flex-end;">
+            <button type="button" class="btn btn-sm btn-outline" style="padding:4px 10px;font-size:11px;" onclick="AdminController.openPlanModal('${esc(p.plan_code)}')"><i class="fa-solid fa-pen"></i> Edit</button>
+            ${superUser && p.plan_code !== 'free' ? `<button type="button" class="btn btn-sm btn-outline" style="padding:4px 10px;font-size:11px;color:var(--accent-red);" onclick="AdminController.deletePlan('${esc(p.plan_code)}')"><i class="fa-solid fa-trash"></i></button>` : ''}
           </div>
         </div>
-      `).join("");
+      `).join("") || `<div style="color:var(--text-dim);">No plans configured.</div>`;
+    } catch (_) {
+      grid.innerHTML = `<div style="color:var(--text-dim);font-size:12px;">Plans CRUD requires Admin or Super Admin role.</div>`;
+    }
+  }
+
+  function openPlanModal(editCode = "") {
+    const p = cachedPlans.find(x => x.plan_code === editCode);
+    document.getElementById("admPlanModalTitle").textContent = p ? `Edit Plan: ${p.name}` : "Create Subscription Plan";
+    document.getElementById("admEditPlanCode").value = p ? p.plan_code : "";
+    const codeEl = document.getElementById("admPlanCode");
+    codeEl.value = p ? p.plan_code : "";
+    codeEl.disabled = !!p;
+    document.getElementById("admPlanName").value = p ? p.name : "";
+    document.getElementById("admPlanPrice").value = p ? (p.price_inr ?? 0) : 1499;
+    document.getElementById("admPlanCycle").value = p ? (p.billing_cycle || "monthly") : "monthly";
+    document.getElementById("admPlanMaxAcc").value = p ? (p.max_paper_accounts ?? 5) : 10;
+    document.getElementById("admPlanActive").checked = p ? (p.is_active !== false) : true;
+    document.getElementById("admPlanFeatures").value = p && Array.isArray(p.features) ? p.features.join("\n") : "";
+    document.getElementById("admPlanModal").classList.add("open");
+  }
+
+  async function submitPlanForm(e) {
+    e.preventDefault();
+    const editCode = document.getElementById("admEditPlanCode").value.trim();
+    const features = document.getElementById("admPlanFeatures").value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    const body = {
+      name: document.getElementById("admPlanName").value.trim(),
+      price_inr: Number(document.getElementById("admPlanPrice").value || 0),
+      billing_cycle: document.getElementById("admPlanCycle").value,
+      max_paper_accounts: Number(document.getElementById("admPlanMaxAcc").value || 5),
+      features,
+      is_active: document.getElementById("admPlanActive").checked,
+    };
+    try {
+      if (editCode) {
+        await FinGrowwAuth.request(`/api/v2/admin/plans/${encodeURIComponent(editCode)}`, { method: "PUT", body: JSON.stringify(body) });
+        toast(`Plan '${editCode}' updated!`);
+      } else {
+        body.plan_code = document.getElementById("admPlanCode").value.trim();
+        await FinGrowwAuth.request("/api/v2/admin/plans", { method: "POST", body: JSON.stringify(body) });
+        toast(`Plan '${body.plan_code}' created!`);
+      }
+      closeModal("admPlanModal");
+      await Promise.all([loadPlans(), loadAuditLogs()]);
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+
+  async function deletePlan(code) {
+    if (!confirm(`Delete subscription plan '${code}'?`)) return;
+    try {
+      await FinGrowwAuth.request(`/api/v2/admin/plans/${encodeURIComponent(code)}`, { method: "DELETE" });
+      toast(`Plan '${code}' removed.`);
+      await Promise.all([loadPlans(), loadAuditLogs()]);
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+
+  async function loadPayments() {
+    const tbody = document.getElementById("admPaymentsBody");
+    if (!tbody) return;
+    const status = encodeURIComponent(document.getElementById("admPaymentFilter")?.value || "");
+    try {
+      const res = await FinGrowwAuth.request(`/api/v2/admin/payments?status=${status}&limit=60`);
+      const items = res.payments || [];
+      tbody.innerHTML = items.map(p => {
+        const cls = p.status === "SUCCEEDED" ? "adm-badge-green" : p.status === "FAILED" ? "adm-badge-red" : "adm-badge-amber";
+        return `
+          <tr>
+            <td class="mono" style="font-size:11.5px;">${esc(p.payment_id)}</td>
+            <td class="mono" style="font-size:11.5px;">${esc(p.user_id)}</td>
+            <td>${esc(p.plan_code || '-')}</td>
+            <td class="td-center mono">₹${Number(p.amount_inr || 0).toLocaleString("en-IN")}</td>
+            <td class="td-center"><span class="adm-badge ${cls}">${esc(p.status)}</span></td>
+            <td class="td-center" style="font-size:11px;color:var(--text-dim);">${p.paid_at || p.created_at ? new Date(p.paid_at || p.created_at).toLocaleString() : '-'}</td>
+          </tr>
+        `;
+      }).join("") || `<tr><td colspan="6" style="text-align:center;padding:20px;color:var(--text-dim);">No payment records found.</td></tr>`;
     } catch (_) {}
+  }
+
+  // -------------------------------------------------------------------------
+  // BROADCAST NOTIFICATIONS CRUD
+  // -------------------------------------------------------------------------
+  async function loadBroadcasts() {
+    const box = document.getElementById("admBroadcastsList");
+    if (!box) return;
+    try {
+      const res = await FinGrowwAuth.request("/api/v2/admin/broadcasts");
+      const items = res.broadcasts || [];
+      box.innerHTML = items.map(b => `
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:12px;background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:8px;margin-bottom:8px;flex-wrap:wrap;">
+          <div style="flex:1;min-width:220px;">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+              <strong style="color:var(--text-main);">${esc(b.title)}</strong>
+              <span class="adm-badge adm-badge-staff">${esc(b.category)}</span>
+              <span class="mono" style="font-size:11px;color:var(--text-dim);">Scope: ${esc(b.target_scope)} (${b.recipient_count} users)</span>
+            </div>
+            <div style="font-size:12px;color:var(--text-muted);">${esc(b.message)}</div>
+          </div>
+          <button type="button" class="btn btn-sm btn-outline" style="padding:4px 9px;font-size:11px;color:var(--accent-red);" onclick="AdminController.deleteBroadcast('${esc(b.broadcast_id)}')"><i class="fa-solid fa-trash"></i> Delete</button>
+        </div>
+      `).join("") || `<div style="color:var(--text-dim);font-size:12px;">No announcements sent yet.</div>`;
+    } catch (_) {}
+  }
+
+  async function sendBroadcast(e) {
+    e.preventDefault();
+    const title = document.getElementById("admBrdTitle").value.trim();
+    const category = document.getElementById("admBrdCategory").value;
+    const target_user_id = document.getElementById("admBrdTarget").value.trim() || null;
+    const message = document.getElementById("admBrdMessage").value.trim();
+    try {
+      const res = await FinGrowwAuth.request("/api/v2/admin/broadcasts", {
+        method: "POST",
+        body: JSON.stringify({ title, category, target_user_id, message }),
+      });
+      document.getElementById("admBrdTitle").value = "";
+      document.getElementById("admBrdTarget").value = "";
+      document.getElementById("admBrdMessage").value = "";
+      toast(`Broadcast sent to ${res.broadcast?.recipient_count ?? 1} user(s)!`);
+      await Promise.all([loadBroadcasts(), loadAuditLogs()]);
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+
+  async function deleteBroadcast(bid) {
+    if (!confirm(`Delete broadcast '${bid}' from user inboxes?`)) return;
+    try {
+      await FinGrowwAuth.request(`/api/v2/admin/broadcasts/${encodeURIComponent(bid)}`, { method: "DELETE" });
+      toast(`Broadcast ${bid} deleted.`);
+      await Promise.all([loadBroadcasts(), loadAuditLogs()]);
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // SUPPORT TICKETS FULL CRUD
+  // -------------------------------------------------------------------------
+  async function loadTickets() {
+    const box = document.getElementById("admTicketsList");
+    if (!box) return;
+    const st = encodeURIComponent(document.getElementById("admTicketStatusFilter")?.value || "");
+    try {
+      const res = await FinGrowwAuth.request(`/api/v2/admin/tickets?status=${st}`);
+      const tickets = res.tickets || [];
+      const b = document.getElementById("admBadgeTickets");
+      if (b && !st) b.textContent = tickets.filter(t => t.status !== "resolved").length;
+      if (!tickets.length) {
+        box.innerHTML = `<div class="dash-empty"><i class="fa-solid fa-headset"></i><div>No support tickets found.</div></div>`;
+        return;
+      }
+      const canDel = ["super_admin", "admin"].includes(actorRole());
+      box.innerHTML = tickets.map(t => {
+        const badgeCls = t.status === "resolved" ? "adm-badge-green" : t.status === "investigating" ? "adm-badge-amber" : "adm-badge-red";
+        return `
+          <div class="dash-panel" style="padding:14px 16px;margin-bottom:10px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap;">
+              <div>
+                <strong style="color:var(--text-main);">${esc(t.subject)}</strong>
+                <span style="font-size:11px;color:var(--text-dim);margin-left:8px;">${esc(t.ticket_id)} • ${esc(t.user_email)} • Priority: ${esc((t.priority || 'medium').toUpperCase())}</span>
+              </div>
+              <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                <span class="adm-badge ${badgeCls}">${esc((t.status || 'open').toUpperCase())}</span>
+                <select onchange="AdminController.updateTicketMeta('${esc(t.ticket_id)}', this.value, null)" style="padding:3px 8px;border-radius:6px;border:1px solid var(--border-card);background:var(--bg-input);color:var(--text-main);font-size:11px;">
+                  <option value="open" ${t.status==='open'?'selected':''}>open</option>
+                  <option value="investigating" ${t.status==='investigating'?'selected':''}>investigating</option>
+                  <option value="resolved" ${t.status==='resolved'?'selected':''}>resolved</option>
+                </select>
+                <select onchange="AdminController.updateTicketMeta('${esc(t.ticket_id)}', null, this.value)" style="padding:3px 8px;border-radius:6px;border:1px solid var(--border-card);background:var(--bg-input);color:var(--text-main);font-size:11px;">
+                  <option value="low" ${t.priority==='low'?'selected':''}>low</option>
+                  <option value="medium" ${t.priority==='medium'?'selected':''}>medium</option>
+                  <option value="urgent" ${t.priority==='urgent'?'selected':''}>urgent</option>
+                </select>
+                ${canDel ? `<button type="button" class="btn btn-sm btn-outline" style="padding:3px 8px;font-size:11px;color:var(--accent-red);" onclick="AdminController.deleteTicket('${esc(t.ticket_id)}')" title="Delete Ticket"><i class="fa-solid fa-trash"></i></button>` : ''}
+              </div>
+            </div>
+            <div style="font-size:12px;color:var(--text-muted);margin-bottom:10px;">
+              ${(t.messages || []).map(m => `<div style="margin-bottom:4px;"><strong>${esc(m.sender_role)}:</strong> ${esc(m.body)}</div>`).join("")}
+            </div>
+            <div style="display:flex;gap:8px;">
+              <input type="text" id="reply_${esc(t.ticket_id)}" placeholder="Type admin reply..." style="flex:1;padding:6px 10px;background:var(--bg-surface);border:1px solid var(--border-card);color:var(--text-main);border-radius:6px;font-size:12px;">
+              <button type="button" class="btn btn-sm btn-launch" onclick="AdminController.replyTicket('${esc(t.ticket_id)}', 'resolved')">Reply &amp; Resolve</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    } catch (_) {}
+  }
+
+  function openTicketModal() {
+    document.getElementById("admTktEmail").value = "";
+    document.getElementById("admTktSubject").value = "";
+    document.getElementById("admTktMessage").value = "";
+    document.getElementById("admTicketModal").classList.add("open");
+  }
+
+  async function submitTicketForm(e) {
+    e.preventDefault();
+    const payload = {
+      user_email: document.getElementById("admTktEmail").value.trim() || null,
+      priority: document.getElementById("admTktPriority").value,
+      category: document.getElementById("admTktCat").value,
+      status: document.getElementById("admTktStatus").value,
+      subject: document.getElementById("admTktSubject").value.trim(),
+      message: document.getElementById("admTktMessage").value.trim(),
+    };
+    try {
+      await FinGrowwAuth.request("/api/v2/admin/tickets", { method: "POST", body: JSON.stringify(payload) });
+      closeModal("admTicketModal");
+      toast("Support ticket created!");
+      await Promise.all([loadTickets(), loadStats(), loadAuditLogs()]);
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+
+  async function updateTicketMeta(tid, status, priority) {
+    const body = {};
+    if (status) body.status = status;
+    if (priority) body.priority = priority;
+    try {
+      await FinGrowwAuth.request(`/api/v2/admin/tickets/${encodeURIComponent(tid)}`, { method: "PUT", body: JSON.stringify(body) });
+      toast(`Ticket ${tid} updated.`);
+      await Promise.all([loadTickets(), loadStats(), loadAuditLogs()]);
+    } catch (err) {
+      alert(err.message);
+    }
   }
 
   async function replyTicket(tid, status) {
@@ -486,51 +1013,119 @@ const AdminController = (() => {
     const msg = inp ? inp.value.trim() : "";
     if (!msg) return alert("Enter a reply message.");
     try {
-      await FinGrowwAuth.request(`/api/v2/admin/tickets/${tid}/reply`, {
+      await FinGrowwAuth.request(`/api/v2/admin/tickets/${encodeURIComponent(tid)}/reply`, {
         method: "POST",
         body: JSON.stringify({ reply_message: msg, status }),
       });
+      toast(`Replied & marked ${status}.`);
       await Promise.all([loadTickets(), loadStats(), loadAuditLogs()]);
     } catch (err) {
       alert(err.message);
     }
   }
 
-  async function loadAuditLogs() {
+  async function deleteTicket(tid) {
+    if (!confirm(`Delete support ticket ${tid}?`)) return;
     try {
-      const res = await FinGrowwAuth.request("/api/v2/admin/audit-logs?limit=40");
-      const tbody = document.getElementById("admAuditBody");
-      if (!tbody) return;
-      const logs = res.logs || [];
-      tbody.innerHTML = logs.map(l => `
+      await FinGrowwAuth.request(`/api/v2/admin/tickets/${encodeURIComponent(tid)}`, { method: "DELETE" });
+      toast(`Ticket ${tid} deleted.`);
+      await Promise.all([loadTickets(), loadStats(), loadAuditLogs()]);
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // AUDIT LOGS + FILTER + EXPORT + PURGE
+  // -------------------------------------------------------------------------
+  async function loadAuditLogs() {
+    const tbody = document.getElementById("admAuditBody");
+    if (!tbody) return;
+    const action = encodeURIComponent(document.getElementById("admAuditActionFilter")?.value || "");
+    const actorId = encodeURIComponent(document.getElementById("admAuditActorFilter")?.value || "");
+    try {
+      const res = await FinGrowwAuth.request(`/api/v2/admin/audit-logs?action=${action}&actor_id=${actorId}&limit=80`);
+      cachedAuditLogs = res.logs || [];
+      tbody.innerHTML = cachedAuditLogs.map(l => `
         <tr>
           <td class="mono" style="font-size:11px;color:var(--text-dim);">${new Date(l.timestamp).toLocaleString()}</td>
           <td class="mono" style="font-size:11.5px;">${esc(l.actor_user_id)} (${esc(l.actor_role)})</td>
-          <td><span class="fg-sec-badge" style="margin-bottom:0;">${esc(l.action)}</span></td>
+          <td><span class="adm-badge adm-badge-staff">${esc(l.action)}</span></td>
           <td class="mono" style="font-size:11.5px;color:var(--text-muted);">${esc(l.resource)}</td>
           <td class="mono" style="font-size:11px;color:var(--text-dim);">${esc(l.ip_address)}</td>
         </tr>
-      `).join("") || `<tr><td colspan="5" style="text-align:center;padding:20px;color:var(--text-dim);">No audit entries yet.</td></tr>`;
+      `).join("") || `<tr><td colspan="5" style="text-align:center;padding:20px;color:var(--text-dim);">No audit entries found.</td></tr>`;
     } catch (_) {}
+  }
+
+  function exportAuditCsv() {
+    if (!cachedAuditLogs.length) return alert("No audit entries to export.");
+    const rows = [["timestamp", "actor_user_id", "actor_role", "action", "resource", "ip_address"]];
+    cachedAuditLogs.forEach(l => {
+      rows.push([l.timestamp || "", l.actor_user_id || "", l.actor_role || "", l.action || "", l.resource || "", l.ip_address || ""]);
+    });
+    const csv = rows.map(r => r.map(x => `"${String(x).replace(/"/g, '""')}"`).join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `fingroww-audit-logs-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+  }
+
+  async function purgeAuditLogs() {
+    if (!confirm("Super Admin Action: Clear existing audit entries? (A new purge log entry will be kept.)")) return;
+    try {
+      const res = await FinGrowwAuth.request("/api/v2/admin/audit-logs", { method: "DELETE" });
+      toast(`Purged ${res.purged_count ?? 0} audit entries.`);
+      await loadAuditLogs();
+    } catch (err) {
+      alert(err.message);
+    }
   }
 
   return {
     init,
     switchTab,
     signOut,
+    closeModal,
     loadUsers,
+    changeUsersPage,
     loadSessions,
     revokeSession,
+    revokeAllUserSessions,
+    loadFeatureFlags,
+    openFlagModal,
+    submitFlagForm,
     toggleFlag,
+    deleteFlag,
     openCreateModal,
     openEditModal,
-    closeUserModal,
     submitUserForm,
     deleteUser,
     inspectUser,
-    closeInspectModal,
+    promptPaperReset,
     setStatus,
+    loadSignals,
+    openSignalModal,
+    submitSignalForm,
+    deleteSignal,
+    loadPlans,
+    openPlanModal,
+    submitPlanForm,
+    deletePlan,
+    loadPayments,
+    loadBroadcasts,
+    sendBroadcast,
+    deleteBroadcast,
+    loadTickets,
+    openTicketModal,
+    submitTicketForm,
+    updateTicketMeta,
     replyTicket,
+    deleteTicket,
+    loadAuditLogs,
+    exportAuditCsv,
+    purgeAuditLogs,
   };
 })();
 

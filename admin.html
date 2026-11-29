@@ -3,8 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>FinGroww — Super Admin Control Centre</title>
-<meta name="theme-color" content="#020617">
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="icon" type="image/png" sizes="64x64" href="/favicon.png">
+<link rel="apple-touch-icon" href="/static/img/fingroww-favicon.png">
+<title>FinGroww — Super Admin &amp; Admin Control Centre</title>
+<meta name="theme-color" content="#F4F1EA">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 <link rel="stylesheet" href="theme.css">
 <link rel="stylesheet" href="css/homepage-components.css">
@@ -13,9 +16,9 @@
   .adm-modal-overlay {
     position: fixed;
     inset: 0;
-    background: var(--bg-modal-overlay, rgba(2, 6, 23, 0.86));
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
+    background: var(--bg-modal-overlay, rgba(23, 36, 59, 0.84));
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
     z-index: 10000;
     display: none;
     align-items: center;
@@ -24,15 +27,19 @@
   }
   .adm-modal-overlay.open { display: flex; }
   .adm-modal-card {
-    background: var(--bg-card-solid, #0f172a);
-    border: 1px solid var(--border-card-hover, rgba(56, 189, 248, 0.4));
-    border-radius: var(--radius-lg, 16px);
+    background: #FFFFFF;
+    border: 1px solid rgba(23, 36, 59, 0.18);
+    border-radius: var(--radius-lg, 14px);
     width: 100%;
-    max-width: 640px;
+    max-width: 680px;
     max-height: 90vh;
     overflow-y: auto;
     padding: 24px;
-    box-shadow: var(--shadow-floating);
+    box-shadow: none !important;
+  }
+  [data-theme="dark"] .adm-modal-card {
+    background: #17243B;
+    border-color: rgba(213, 166, 74, 0.45);
   }
   .adm-form-grid {
     display: grid;
@@ -48,15 +55,70 @@
     color: var(--text-dim);
     margin-bottom: 5px;
   }
-  .adm-field input, .adm-field select {
+  .adm-field input,
+  .adm-field select,
+  .adm-field textarea {
     width: 100%;
     padding: 9px 12px;
-    background: var(--bg-input);
+    background: var(--bg-input, #F4F1EA);
     border: 1px solid var(--border-card);
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-sm, 8px);
     color: var(--text-main);
     font-size: 13px;
+    font-family: inherit;
   }
+  [data-theme="dark"] .adm-field input,
+  [data-theme="dark"] .adm-field select,
+  [data-theme="dark"] .adm-field textarea {
+    background: rgba(244, 241, 234, 0.08);
+    color: #FFFFFF;
+    border-color: rgba(244, 241, 234, 0.20);
+  }
+  [data-theme="dark"] .adm-field option {
+    background: #17243B;
+    color: #FFFFFF;
+  }
+  .adm-check-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: var(--radius-sm, 8px);
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--text-main);
+    cursor: pointer;
+  }
+  .adm-check-row input { width: auto; }
+  .adm-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10.5px;
+    font-weight: 800;
+    padding: 3px 9px;
+    border-radius: var(--radius-pill, 9999px);
+    border: 1px solid transparent;
+    white-space: nowrap;
+  }
+  .adm-badge-super { background: rgba(124, 58, 237, 0.14); color: #5B21B6; border-color: rgba(124, 58, 237, 0.35); }
+  .adm-badge-admin { background: rgba(213, 166, 74, 0.20); color: #92400E; border-color: rgba(213, 166, 74, 0.45); }
+  .adm-badge-staff { background: rgba(2, 132, 199, 0.14); color: #0369A1; border-color: rgba(2, 132, 199, 0.35); }
+  .adm-badge-trader { background: rgba(100, 116, 139, 0.14); color: #475569; border-color: rgba(100, 116, 139, 0.30); }
+  .adm-badge-green { background: rgba(22, 163, 74, 0.14); color: #15803D; border-color: rgba(22, 163, 74, 0.40); }
+  .adm-badge-red { background: rgba(220, 38, 38, 0.12); color: #B91C1C; border-color: rgba(220, 38, 38, 0.40); }
+  .adm-badge-amber { background: rgba(213, 166, 74, 0.18); color: #92400E; border-color: rgba(213, 166, 74, 0.45); }
+
+  [data-theme="dark"] .adm-badge-super { background: rgba(167, 139, 250, 0.18); color: #C4B5FD; border-color: rgba(167, 139, 250, 0.45); }
+  [data-theme="dark"] .adm-badge-admin { background: rgba(213, 166, 74, 0.22); color: #FBBF24; border-color: rgba(213, 166, 74, 0.50); }
+  [data-theme="dark"] .adm-badge-staff { background: rgba(56, 189, 248, 0.16); color: #38BDF8; border-color: rgba(56, 189, 248, 0.40); }
+  [data-theme="dark"] .adm-badge-trader { background: rgba(148, 163, 184, 0.16); color: #CBD5E1; border-color: rgba(148, 163, 184, 0.30); }
+  [data-theme="dark"] .adm-badge-green { background: rgba(34, 197, 94, 0.18); color: #4ADE80; border-color: rgba(74, 222, 128, 0.45); }
+  [data-theme="dark"] .adm-badge-red { background: rgba(248, 113, 113, 0.18); color: #FCA5A5; border-color: rgba(248, 113, 113, 0.45); }
+  [data-theme="dark"] .adm-badge-amber { background: rgba(213, 166, 74, 0.20); color: #FBBF24; border-color: rgba(213, 166, 74, 0.48); }
+
   .adm-online-pill {
     display: inline-flex;
     align-items: center;
@@ -64,10 +126,15 @@
     font-size: 10.5px;
     font-weight: 800;
     padding: 3px 8px;
-    border-radius: 999px;
-    background: var(--accent-green-dim);
-    color: var(--accent-green);
-    border: 1px solid rgba(16, 185, 129, 0.35);
+    border-radius: var(--radius-pill, 9999px);
+    background: rgba(22, 163, 74, 0.14);
+    color: #15803D;
+    border: 1px solid rgba(22, 163, 74, 0.38);
+  }
+  [data-theme="dark"] .adm-online-pill {
+    background: rgba(34, 197, 94, 0.18);
+    color: #4ADE80;
+    border-color: rgba(74, 222, 128, 0.42);
   }
   .adm-offline-pill {
     display: inline-flex;
@@ -76,8 +143,8 @@
     font-size: 10.5px;
     font-weight: 700;
     padding: 3px 8px;
-    border-radius: 999px;
-    background: rgba(148, 163, 184, 0.12);
+    border-radius: var(--radius-pill, 9999px);
+    background: rgba(100, 116, 139, 0.12);
     color: var(--text-dim);
   }
   .adm-action-row {
@@ -85,6 +152,38 @@
     gap: 6px;
     justify-content: center;
     flex-wrap: wrap;
+  }
+  .adm-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 12px;
+    padding: 10px 14px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm, 8px);
+    font-size: 12px;
+  }
+  .adm-plans-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+  .adm-plan-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-card);
+    border-radius: var(--radius-md, 12px);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .dash-kpi-card, .dash-panel, .adm-plan-card, .adm-modal-card, .btn {
+    box-shadow: none !important;
   }
   @media (max-width: 640px) {
     .adm-form-grid { grid-template-columns: 1fr; }
@@ -94,91 +193,119 @@
 </style>
 </head>
 <body>
+<div id="fgPageLoader" class="fg-page-loader" role="status" aria-live="polite" aria-label="Loading FinGroww">
+  <div class="fg-loader-stage">
+    <div class="fg-loader-glow"></div>
+    <div class="fg-loader-ring-outer"></div>
+    <div class="fg-loader-ring-inner"></div>
+    <div class="fg-loader-icon-box">
+      <img src="/static/img/fingroww-favicon.png" alt="FinGroww">
+    </div>
+  </div>
+  <div class="fg-loader-meta">
+    <div class="fg-loader-brand">
+      <span>Fin<span class="fg-loader-brand-gold">Groww</span></span>
+      <span class="fg-loader-candles" aria-hidden="true"><i></i><i></i><i></i></span>
+    </div>
+    <div class="fg-loader-sub" id="fgPageLoaderLabel">Initializing Admin &amp; Super Admin Governance...</div>
+    <div class="fg-loader-progress" aria-hidden="true"></div>
+  </div>
+</div>
 
 <div class="fg-ambient-wrapper"><div class="fg-ambient-mesh"></div></div>
 
 <header class="site-header">
   <div class="container nav-wrap">
-    <a href="index.html" class="brand">
-      <div class="brand-icon"><i class="fa-solid fa-shield-halved"></i></div>
-      <div>
-        <div class="brand-name">Fin<span>Groww</span></div>
-        <div class="brand-meta">
-          <span class="live-feed-dot"></span>
-          <span class="brand-badge">Super Admin Control Centre</span>
-        </div>
-      </div>
+    <a href="index.html" class="brand" title="FinGroww Home">
+      <img src="/static/img/fingroww-logo-dark.png" alt="FinGroww" class="brand-logo-img brand-logo-dark">
+      <img src="/static/img/fingroww-logo.png" alt="FinGroww" class="brand-logo-img brand-logo-light">
     </a>
     <div class="nav-actions">
       <span class="fg-sec-badge" id="adminActorBadge" style="margin-bottom:0;">ADMIN CONSOLE</span>
       <button type="button" class="theme-toggle-btn" onclick="toggleTheme()" title="Switch Light/Dark Theme">
         <span class="theme-icon">☀️</span>
       </button>
-      <a href="ai-auto-paper-trading.html" class="btn btn-sm btn-launch"><i class="fa-solid fa-robot"></i> Paper &amp; Real Terminal</a>
-      <a href="auth.html" class="btn btn-sm btn-outline"><i class="fa-solid fa-user-shield"></i> Account</a>
+      <a href="ai-auto-paper-trading.html" class="btn btn-sm btn-launch"><i class="fa-solid fa-robot"></i> <span>Paper &amp; Real Terminal</span></a>
+      <a href="dashboard.html" class="btn btn-sm btn-outline"><i class="fa-solid fa-gauge-high"></i> <span>Dashboard</span></a>
       <button type="button" class="btn btn-sm btn-outline" style="color:var(--accent-red);" onclick="AdminController.signOut()" title="Sign Out">
-        <i class="fa-solid fa-right-from-bracket"></i> Sign Out
+        <i class="fa-solid fa-right-from-bracket"></i> <span>Sign Out</span>
       </button>
     </div>
   </div>
 </header>
 
 <!-- Unauthorized / RBAC Guard Screen -->
-<div id="adminDeniedCard" style="max-width:520px;margin:80px auto;padding:28px;background:var(--bg-card);border:1px solid rgba(244,63,94,0.4);border-radius:var(--radius-lg);text-align:center;position:relative;z-index:2;">
+<div id="adminDeniedCard" style="max-width:520px;margin:80px auto;padding:28px;background:var(--bg-card);border:1px solid rgba(100, 116, 139, 0.4);border-radius:var(--radius-lg);text-align:center;position:relative;z-index:2;">
   <div style="width:54px;height:54px;border-radius:50%;background:var(--accent-red-dim);color:var(--accent-red);font-size:24px;display:grid;place-items:center;margin:0 auto 14px;">
     <i class="fa-solid fa-lock"></i>
   </div>
-  <h2 style="font-size:1.35rem;font-weight:900;color:var(--text-main);margin-bottom:8px;">Restricted Control Centre</h2>
+  <h2 style="font-size:1.35rem;font-weight:800;color:var(--text-main);margin-bottom:8px;">Restricted Control Centre</h2>
   <p id="adminDeniedMsg" style="font-size:13px;color:var(--text-muted);margin-bottom:18px;">Verifying administrative RBAC privileges...</p>
   <div style="display:flex;gap:10px;justify-content:center;">
-    <a href="auth.html?next=admin.html" class="btn btn-sm btn-launch">Sign In as Super Admin</a>
+    <a href="auth.html?next=admin.html" class="btn btn-sm btn-launch">Sign In as Admin / Super Admin</a>
     <a href="index.html" class="btn btn-sm btn-outline">Return Home</a>
   </div>
 </div>
 
 <!-- Mobile Tab Bar -->
-<div class="dash-mobile-bar" id="adminMobileBar" style="display:none;">
-  <button type="button" class="dash-nav-btn active" onclick="AdminController.switchTab('overview', this)">Analytics</button>
-  <button type="button" class="dash-nav-btn" onclick="AdminController.switchTab('users', this)">Users CRUD</button>
-  <button type="button" class="dash-nav-btn" onclick="AdminController.switchTab('sessions', this)">Logged-In Users</button>
-  <button type="button" class="dash-nav-btn" onclick="AdminController.switchTab('tickets', this)">Tickets</button>
-  <button type="button" class="dash-nav-btn" onclick="AdminController.switchTab('audit', this)">Audit</button>
+<div class="dash-mobile-bar" id="adminMobileBar" style="display:none;overflow-x:auto;">
+  <button type="button" class="dash-nav-btn active" data-tab="overview" onclick="AdminController.switchTab('overview', this)">Analytics</button>
+  <button type="button" class="dash-nav-btn" data-tab="users" onclick="AdminController.switchTab('users', this)">Users CRUD</button>
+  <button type="button" class="dash-nav-btn" data-tab="sessions" onclick="AdminController.switchTab('sessions', this)">Sessions</button>
+  <button type="button" class="dash-nav-btn" data-tab="signals" onclick="AdminController.switchTab('signals', this)">Signals CRUD</button>
+  <button type="button" class="dash-nav-btn" data-tab="plans" onclick="AdminController.switchTab('plans', this)">Plans &amp; Billing</button>
+  <button type="button" class="dash-nav-btn" data-tab="broadcasts" onclick="AdminController.switchTab('broadcasts', this)">Broadcasts</button>
+  <button type="button" class="dash-nav-btn" data-tab="tickets" onclick="AdminController.switchTab('tickets', this)">Tickets</button>
+  <button type="button" class="dash-nav-btn" data-tab="audit" onclick="AdminController.switchTab('audit', this)">Audit</button>
 </div>
 
 <!-- Authenticated Admin Workspace -->
 <div class="dash-layout" id="adminWorkspace" style="display:none;">
   <aside class="dash-sidebar">
-    <div class="dash-nav-group-title">Super Admin Governance</div>
+    <div class="dash-nav-group-title">Admin &amp; Super Admin CRUD</div>
     <button type="button" class="dash-nav-btn active" data-tab="overview" onclick="AdminController.switchTab('overview', this)">
-      <span class="dash-nav-left"><i class="fa-solid fa-chart-pie" style="color:var(--accent-green);"></i> Platform Analytics</span>
+      <span class="dash-nav-left"><i class="fa-solid fa-chart-pie" style="color:var(--accent-green);"></i> Overview &amp; Flags</span>
     </button>
     <button type="button" class="dash-nav-btn" data-tab="users" onclick="AdminController.switchTab('users', this)">
       <span class="dash-nav-left"><i class="fa-solid fa-users-gear" style="color:var(--accent-blue);"></i> Users &amp; Admins CRUD</span>
       <span class="dash-nav-badge" id="admBadgeUsers">0</span>
     </button>
     <button type="button" class="dash-nav-btn" data-tab="sessions" onclick="AdminController.switchTab('sessions', this)">
-      <span class="dash-nav-left"><i class="fa-solid fa-signal" style="color:var(--accent-green);"></i> Logged-In Users</span>
+      <span class="dash-nav-left"><i class="fa-solid fa-signal" style="color:var(--accent-green);"></i> Live Sessions</span>
       <span class="dash-nav-badge" id="admBadgeOnline">0</span>
     </button>
+    <button type="button" class="dash-nav-btn" data-tab="signals" onclick="AdminController.switchTab('signals', this)">
+      <span class="dash-nav-left"><i class="fa-solid fa-bullseye" style="color:var(--accent-gold);"></i> Signals CRUD</span>
+      <span class="dash-nav-badge" id="admBadgeSignals">0</span>
+    </button>
+    <button type="button" class="dash-nav-btn" data-tab="plans" onclick="AdminController.switchTab('plans', this)">
+      <span class="dash-nav-left"><i class="fa-solid fa-crown" style="color:var(--accent-gold);"></i> Plans &amp; Payments</span>
+    </button>
+    <button type="button" class="dash-nav-btn" data-tab="broadcasts" onclick="AdminController.switchTab('broadcasts', this)">
+      <span class="dash-nav-left"><i class="fa-solid fa-bullhorn" style="color:var(--accent-blue);"></i> Broadcasts CRUD</span>
+    </button>
     <button type="button" class="dash-nav-btn" data-tab="tickets" onclick="AdminController.switchTab('tickets', this)">
-      <span class="dash-nav-left"><i class="fa-solid fa-headset" style="color:var(--accent-gold);"></i> Support Desk</span>
+      <span class="dash-nav-left"><i class="fa-solid fa-headset" style="color:var(--accent-gold);"></i> Support Desk CRUD</span>
+      <span class="dash-nav-badge" id="admBadgeTickets">0</span>
     </button>
     <button type="button" class="dash-nav-btn" data-tab="audit" onclick="AdminController.switchTab('audit', this)">
-      <span class="dash-nav-left"><i class="fa-solid fa-clipboard-list" style="color:var(--accent-purple);"></i> Audit Logs</span>
+      <span class="dash-nav-left"><i class="fa-solid fa-clipboard-list" style="color:var(--accent-purple);"></i> Audit Trail</span>
     </button>
   </aside>
 
   <main class="dash-main" id="main-content">
-    <!-- TAB 1: ANALYTICS & HEALTH -->
+    <!-- TAB 1: ANALYTICS, FEATURE FLAGS CRUD & RBAC MATRIX -->
     <section class="dash-tab-panel active" id="tab-overview">
       <div class="dash-topbar">
         <div>
-          <h1 class="dash-title">Platform Overview &amp; System Governance</h1>
-          <div class="dash-subtitle" id="admHealthMeta">Checking database &amp; service telemetry...</div>
+          <h1 class="dash-title">Platform Overview &amp; Governance</h1>
+          <div class="dash-subtitle" id="admHealthMeta">Checking system telemetry...</div>
         </div>
-        <button type="button" class="btn btn-sm btn-launch" onclick="AdminController.openCreateModal()">
-          <i class="fa-solid fa-user-plus"></i> Create User / Admin
-        </button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-sm btn-outline" onclick="AdminController.openSignalModal()"><i class="fa-solid fa-plus"></i> Signal</button>
+          <button type="button" class="btn btn-sm btn-outline" onclick="AdminController.switchTab('broadcasts')"><i class="fa-solid fa-bullhorn"></i> Broadcast</button>
+          <button type="button" class="btn btn-sm btn-launch" onclick="AdminController.openCreateModal()"><i class="fa-solid fa-user-plus"></i> Create User / Admin</button>
+        </div>
       </div>
 
       <div class="dash-kpi-grid">
@@ -204,11 +331,19 @@
         </div>
       </div>
 
-      <div class="dash-panel">
+      <div class="dash-panel" style="margin-bottom:18px;">
         <div class="dash-panel-head">
-          <div class="dash-panel-title"><i class="fa-solid fa-toggle-on" style="color:var(--accent-green);"></i> Live Feature Flags</div>
+          <div class="dash-panel-title"><i class="fa-solid fa-toggle-on" style="color:var(--accent-green);"></i> Feature Flags Management (CRUD)</div>
+          <button type="button" class="btn btn-sm btn-launch" onclick="AdminController.openFlagModal()"><i class="fa-solid fa-plus"></i> New Flag</button>
         </div>
         <div id="admFlagsList"></div>
+      </div>
+
+      <div class="dash-panel">
+        <div class="dash-panel-head">
+          <div class="dash-panel-title"><i class="fa-solid fa-user-shield" style="color:var(--accent-gold);"></i> RBAC Permissions Matrix (Super Admin vs Admin vs Staff)</div>
+        </div>
+        <div id="admRbacMatrixBox" style="font-size:12px;"></div>
       </div>
     </section>
 
@@ -217,7 +352,7 @@
       <div class="dash-topbar">
         <div>
           <h1 class="dash-title">User &amp; Admin Directory (Full CRUD)</h1>
-          <div class="dash-subtitle">Create Admins or Traders, edit unified Paper/Real trading profiles, manage roles, suspend or delete accounts.</div>
+          <div class="dash-subtitle">Create Admins or Traders, edit unified Paper/Real trading profiles, adjust paper capital, manage roles, suspend or delete accounts.</div>
         </div>
         <button type="button" class="btn btn-sm btn-launch" onclick="AdminController.openCreateModal()">
           <i class="fa-solid fa-user-plus"></i> Create User / Admin
@@ -235,6 +370,7 @@
             <option value="pro_trader">Pro Trader</option>
             <option value="support">Support</option>
             <option value="analyst">Analyst</option>
+            <option value="content_manager">Content Manager</option>
           </select>
           <select id="admStatusFilter" onchange="AdminController.loadUsers(1)">
             <option value="">All Statuses</option>
@@ -258,6 +394,14 @@
             </thead>
             <tbody id="admUsersTableBody"></tbody>
           </table>
+        </div>
+        <div class="adm-pagination" id="admUsersPagination">
+          <span id="admUsersPageInfo">Showing 0 users</span>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <button type="button" class="btn btn-sm btn-outline" id="admUsersPrevBtn" onclick="AdminController.changeUsersPage(-1)">&laquo; Prev</button>
+            <span id="admUsersPageInd" class="mono" style="font-weight:700;">1 / 1</span>
+            <button type="button" class="btn btn-sm btn-outline" id="admUsersNextBtn" onclick="AdminController.changeUsersPage(1)">Next &raquo;</button>
+          </div>
         </div>
       </div>
     </section>
@@ -293,26 +437,181 @@
       </div>
     </section>
 
-    <!-- TAB 4: SUPPORT DESK -->
+    <!-- TAB 4: SIGNALS CRUD -->
+    <section class="dash-tab-panel" id="tab-signals">
+      <div class="dash-topbar">
+        <div>
+          <h1 class="dash-title">Curated Institutional Signals (Full CRUD)</h1>
+          <div class="dash-subtitle">Publish, update outcomes (ACTIVE / WIN / LOSS), or delete FinGroww signals across NSE instruments.</div>
+        </div>
+        <button type="button" class="btn btn-sm btn-launch" onclick="AdminController.openSignalModal()">
+          <i class="fa-solid fa-plus"></i> Publish Signal
+        </button>
+      </div>
+
+      <div class="dash-panel">
+        <div class="dash-inline-form">
+          <input type="text" id="admSignalSearch" placeholder="Filter by symbol (e.g. RELIANCE, NIFTY)..." style="flex:1;min-width:200px;" oninput="AdminController.loadSignals()">
+          <select id="admSignalStatusFilter" onchange="AdminController.loadSignals()">
+            <option value="">All Outcomes</option>
+            <option value="ACTIVE">ACTIVE</option>
+            <option value="WIN">WIN</option>
+            <option value="LOSS">LOSS</option>
+            <option value="CANCELLED">CANCELLED</option>
+          </select>
+        </div>
+        <div class="table-responsive">
+          <table class="paper-table">
+            <thead>
+              <tr>
+                <th>Signal / Symbol</th>
+                <th class="th-center">Side / TF</th>
+                <th class="th-center">Entry / SL / Targets</th>
+                <th class="th-center">Confidence</th>
+                <th class="th-center">Status</th>
+                <th class="th-center">CRUD Actions</th>
+              </tr>
+            </thead>
+            <tbody id="admSignalsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: SUBSCRIPTION PLANS CRUD & PAYMENTS -->
+    <section class="dash-tab-panel" id="tab-plans">
+      <div class="dash-topbar">
+        <div>
+          <h1 class="dash-title">Subscription Plans (CRUD) &amp; Payments Ledger</h1>
+          <div class="dash-subtitle">Configure pricing tiers (Super Admin creates/deletes plans; Admins adjust pricing/features) and inspect payments.</div>
+        </div>
+        <button type="button" class="btn btn-sm btn-launch" id="admBtnNewPlan" onclick="AdminController.openPlanModal()">
+          <i class="fa-solid fa-plus"></i> Create Plan
+        </button>
+      </div>
+
+      <div class="adm-plans-grid" id="admPlansGrid"></div>
+
+      <div class="dash-panel">
+        <div class="dash-panel-head">
+          <div class="dash-panel-title"><i class="fa-solid fa-receipt" style="color:var(--accent-gold);"></i> Payments History</div>
+          <select id="admPaymentFilter" onchange="AdminController.loadPayments()" style="padding:5px 10px;border-radius:8px;border:1px solid var(--border-card);background:var(--bg-input);color:var(--text-main);font-size:12px;">
+            <option value="">All Statuses</option>
+            <option value="SUCCEEDED">SUCCEEDED</option>
+            <option value="PENDING">PENDING</option>
+            <option value="FAILED">FAILED</option>
+          </select>
+        </div>
+        <div class="table-responsive">
+          <table class="paper-table">
+            <thead>
+              <tr>
+                <th>Payment ID</th>
+                <th>User ID</th>
+                <th>Plan</th>
+                <th class="th-center">Amount (₹)</th>
+                <th class="th-center">Status</th>
+                <th class="th-center">Date</th>
+              </tr>
+            </thead>
+            <tbody id="admPaymentsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 6: BROADCAST NOTIFICATIONS CRUD -->
+    <section class="dash-tab-panel" id="tab-broadcasts">
+      <div class="dash-topbar">
+        <div>
+          <h1 class="dash-title">System Announcements &amp; Broadcasts (CRUD)</h1>
+          <div class="dash-subtitle">Send targeted alerts or platform-wide announcements to all FinGroww traders.</div>
+        </div>
+      </div>
+
+      <div class="dash-panel" style="margin-bottom:18px;">
+        <div class="dash-panel-head">
+          <div class="dash-panel-title"><i class="fa-solid fa-paper-plane" style="color:var(--accent-blue);"></i> Send Broadcast / Notification</div>
+        </div>
+        <form onsubmit="AdminController.sendBroadcast(event)">
+          <div class="adm-form-grid">
+            <div class="adm-field">
+              <label for="admBrdTitle">Announcement Title *</label>
+              <input type="text" id="admBrdTitle" required placeholder="e.g. NSE Expiry Volatility Advisory">
+            </div>
+            <div class="adm-field">
+              <label for="admBrdCategory">Category</label>
+              <select id="admBrdCategory">
+                <option value="announcement">Announcement</option>
+                <option value="trading_alert">Trading Alert</option>
+                <option value="system">System Maintenance</option>
+                <option value="billing">Billing Notice</option>
+                <option value="support">Support Update</option>
+              </select>
+            </div>
+            <div class="adm-field">
+              <label for="admBrdTarget">Target User ID (optional — blank sends to ALL)</label>
+              <input type="text" id="admBrdTarget" placeholder="All Active Users">
+            </div>
+            <div class="adm-field">
+              <label for="admBrdMessage">Message *</label>
+              <input type="text" id="admBrdMessage" required placeholder="Write clear message for users...">
+            </div>
+          </div>
+          <div style="display:flex;justify-content:flex-end;margin-top:12px;">
+            <button type="submit" class="btn btn-sm btn-launch"><i class="fa-solid fa-bullhorn"></i> Send Broadcast</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="dash-panel">
+        <div class="dash-panel-head">
+          <div class="dash-panel-title"><i class="fa-solid fa-bell"></i> Sent Broadcast History</div>
+        </div>
+        <div id="admBroadcastsList"></div>
+      </div>
+    </section>
+
+    <!-- TAB 7: SUPPORT DESK FULL CRUD -->
     <section class="dash-tab-panel" id="tab-tickets">
       <div class="dash-topbar">
         <div>
-          <h1 class="dash-title">Support Tickets Desk</h1>
-          <div class="dash-subtitle">Respond to trader inquiries and resolve billing or technical issues.</div>
+          <h1 class="dash-title">Support Tickets Desk (Full CRUD)</h1>
+          <div class="dash-subtitle">Create tickets, update status/priority, reply to traders, or remove spam tickets.</div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <select id="admTicketStatusFilter" onchange="AdminController.loadTickets()" style="padding:7px 12px;border-radius:8px;border:1px solid var(--border-card);background:var(--bg-input);color:var(--text-main);font-size:12px;">
+            <option value="">All Tickets</option>
+            <option value="open">Open</option>
+            <option value="investigating">Investigating</option>
+            <option value="resolved">Resolved</option>
+          </select>
+          <button type="button" class="btn btn-sm btn-launch" onclick="AdminController.openTicketModal()">
+            <i class="fa-solid fa-plus"></i> New Ticket
+          </button>
         </div>
       </div>
       <div id="admTicketsList"></div>
     </section>
 
-    <!-- TAB 5: AUDIT LOGS -->
+    <!-- TAB 8: AUDIT LOGS -->
     <section class="dash-tab-panel" id="tab-audit">
       <div class="dash-topbar">
         <div>
           <h1 class="dash-title">Immutable Security Audit Trail</h1>
-          <div class="dash-subtitle">Tracks all registrations, logins, administrative overrides, CRUD changes, and flag modifications.</div>
+          <div class="dash-subtitle">Filter, export CSV, and inspect every administrative CRUD action across FinGroww.</div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-sm btn-outline" onclick="AdminController.exportAuditCsv()"><i class="fa-solid fa-file-csv"></i> Export CSV</button>
+          <button type="button" class="btn btn-sm btn-outline" id="admBtnPurgeAudit" style="display:none;color:var(--accent-red);" onclick="AdminController.purgeAuditLogs()"><i class="fa-solid fa-trash-can"></i> Purge Trail</button>
         </div>
       </div>
       <div class="dash-panel">
+        <div class="dash-inline-form">
+          <input type="text" id="admAuditActionFilter" placeholder="Filter Action (e.g. ADMIN_USER_CREATE, LOGIN, FEATURE_FLAG_TOGGLE)..." style="flex:1;min-width:220px;" oninput="AdminController.loadAuditLogs()">
+          <input type="text" id="admAuditActorFilter" placeholder="Filter Actor USR ID..." style="width:180px;" oninput="AdminController.loadAuditLogs()">
+          <button type="button" class="btn btn-sm btn-outline" onclick="AdminController.loadAuditLogs()"><i class="fa-solid fa-rotate"></i></button>
+        </div>
         <div class="table-responsive">
           <table class="paper-table">
             <thead>
@@ -336,8 +635,8 @@
 <div class="adm-modal-overlay" id="admUserModal" role="dialog" aria-modal="true" aria-labelledby="admModalTitle">
   <div class="adm-modal-card">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
-      <h2 id="admModalTitle" style="font-size:1.15rem;font-weight:900;color:var(--text-main);">Create User / Admin</h2>
-      <button type="button" class="btn btn-sm btn-outline" onclick="AdminController.closeUserModal()" aria-label="Close modal">
+      <h2 id="admModalTitle" style="font-size:1.15rem;font-weight:800;color:var(--text-main);">Create User / Admin</h2>
+      <button type="button" class="btn btn-sm btn-outline" onclick="AdminController.closeModal('admUserModal')" aria-label="Close modal">
         <i class="fa-solid fa-xmark"></i>
       </button>
     </div>
@@ -357,8 +656,12 @@
           <input type="text" id="admInpUsername" placeholder="auto-generated if empty">
         </div>
         <div class="adm-field">
-          <label for="admInpTradingProfile">Paper &amp; Real Trading Profile Name</label>
+          <label for="admInpTradingProfile">Paper &amp; Real Trading Profile</label>
           <input type="text" id="admInpTradingProfile" placeholder="Same as display name by default">
+        </div>
+        <div class="adm-field">
+          <label for="admInpMobile">Mobile Number</label>
+          <input type="text" id="admInpMobile" placeholder="+91 9876543210">
         </div>
         <div class="adm-field">
           <label for="admInpPassword" id="admLblPassword">Password (min 8 chars, letters + numbers) *</label>
@@ -372,8 +675,8 @@
             <option value="support">Support Staff</option>
             <option value="analyst">Quant Analyst</option>
             <option value="content_manager">Content Manager</option>
-            <option value="admin" data-super-only="1">Admin</option>
-            <option value="super_admin" data-super-only="1">Super Admin</option>
+            <option value="admin" data-super-only="1">Admin (Super Admin Only)</option>
+            <option value="super_admin" data-super-only="1">Super Admin (Super Admin Only)</option>
           </select>
         </div>
         <div class="adm-field">
@@ -393,15 +696,20 @@
           </select>
         </div>
         <div class="adm-field" id="admCapitalWrap">
-          <label for="admInpCapital">Initial Paper Capital (₹)</label>
-          <input type="number" id="admInpCapital" value="100000" min="1000" step="10000">
+          <label for="admInpCapital">Paper Capital (₹)</label>
+          <input type="number" id="admInpCapital" value="100000" min="1000" step="5000">
         </div>
       </div>
+
+      <label class="adm-check-row" style="margin-top:12px;">
+        <input type="checkbox" id="admInpVerified" checked>
+        <span>Email Verified (User can log in immediately without OTP wait)</span>
+      </label>
 
       <div id="admFormError" style="display:none;margin-top:12px;padding:8px 12px;border-radius:8px;background:var(--accent-red-dim);color:var(--accent-red);font-size:12px;font-weight:700;"></div>
 
       <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:20px;">
-        <button type="button" class="btn btn-sm btn-outline" onclick="AdminController.closeUserModal()">Cancel</button>
+        <button type="button" class="btn btn-sm btn-outline" onclick="AdminController.closeModal('admUserModal')">Cancel</button>
         <button type="submit" class="btn btn-sm btn-launch" id="admSubmitBtn">Save User</button>
       </div>
     </form>
@@ -412,12 +720,129 @@
 <div class="adm-modal-overlay" id="admInspectModal" role="dialog" aria-modal="true" aria-labelledby="admInspectTitle">
   <div class="adm-modal-card">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-      <h2 id="admInspectTitle" style="font-size:1.15rem;font-weight:900;color:var(--text-main);">User &amp; Trading Account Inspector</h2>
-      <button type="button" class="btn btn-sm btn-outline" onclick="AdminController.closeInspectModal()" aria-label="Close inspector">
+      <h2 id="admInspectTitle" style="font-size:1.15rem;font-weight:800;color:var(--text-main);">User &amp; Trading Account Inspector</h2>
+      <button type="button" class="btn btn-sm btn-outline" onclick="AdminController.closeModal('admInspectModal')" aria-label="Close inspector">
         <i class="fa-solid fa-xmark"></i>
       </button>
     </div>
     <div id="admInspectBody" style="font-size:12.5px;color:var(--text-muted);line-height:1.6;">Loading details...</div>
+  </div>
+</div>
+
+<!-- Create / Edit Feature Flag Modal -->
+<div class="adm-modal-overlay" id="admFlagModal" role="dialog" aria-modal="true">
+  <div class="adm-modal-card" style="max-width:480px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+      <h2 id="admFlagModalTitle" style="font-size:1.15rem;font-weight:800;color:var(--text-main);">Create Feature Flag</h2>
+      <button type="button" class="btn btn-sm btn-outline" onclick="AdminController.closeModal('admFlagModal')"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <form onsubmit="AdminController.submitFlagForm(event)">
+      <input type="hidden" id="admFlagEditKey" value="">
+      <div class="adm-field" style="margin-bottom:12px;">
+        <label for="admFlagKey">Flag Key (lowercase_underscore) *</label>
+        <input type="text" id="admFlagKey" required placeholder="e.g. enable_options_scanner">
+      </div>
+      <div class="adm-field" style="margin-bottom:12px;">
+        <label for="admFlagDesc">Description</label>
+        <input type="text" id="admFlagDesc" placeholder="What does this toggle control?">
+      </div>
+      <label class="adm-check-row" style="margin-bottom:16px;">
+        <input type="checkbox" id="admFlagEnabled" checked>
+        <span>Enabled</span>
+      </label>
+      <div style="display:flex;justify-content:flex-end;gap:10px;">
+        <button type="button" class="btn btn-sm btn-outline" onclick="AdminController.closeModal('admFlagModal')">Cancel</button>
+        <button type="submit" class="btn btn-sm btn-launch">Save Flag</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Create / Edit Signal Modal -->
+<div class="adm-modal-overlay" id="admSignalModal" role="dialog" aria-modal="true">
+  <div class="adm-modal-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+      <h2 id="admSignalModalTitle" style="font-size:1.15rem;font-weight:800;color:var(--text-main);">Publish Signal</h2>
+      <button type="button" class="btn btn-sm btn-outline" onclick="AdminController.closeModal('admSignalModal')"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <form onsubmit="AdminController.submitSignalForm(event)">
+      <input type="hidden" id="admEditSignalId" value="">
+      <div class="adm-form-grid">
+        <div class="adm-field"><label for="admSigSymbol">Symbol *</label><input type="text" id="admSigSymbol" required placeholder="e.g. RELIANCE"></div>
+        <div class="adm-field"><label for="admSigSide">Side</label><select id="admSigSide"><option value="BUY">BUY</option><option value="SELL">SELL</option></select></div>
+        <div class="adm-field"><label for="admSigTf">Timeframe</label><select id="admSigTf"><option value="15m">15m</option><option value="5m">5m</option><option value="1h">1h</option><option value="1d">1d</option><option value="1m">1m</option></select></div>
+        <div class="adm-field"><label for="admSigEntry">Entry Price (₹) *</label><input type="number" step="0.05" id="admSigEntry" required placeholder="1375.50"></div>
+        <div class="adm-field"><label for="admSigSl">Stop Loss (₹) *</label><input type="number" step="0.05" id="admSigSl" required placeholder="1352.00"></div>
+        <div class="adm-field"><label for="admSigT1">Target 1 (₹) *</label><input type="number" step="0.05" id="admSigT1" required placeholder="1415.00"></div>
+        <div class="adm-field"><label for="admSigT2">Target 2 (₹)</label><input type="number" step="0.05" id="admSigT2" placeholder="1450.00"></div>
+        <div class="adm-field"><label for="admSigConf">Confidence (%)</label><input type="number" min="0" max="100" id="admSigConf" value="85"></div>
+        <div class="adm-field"><label for="admSigStrategy">Strategy</label><input type="text" id="admSigStrategy" value="15m Fib Golden Zone"></div>
+        <div class="adm-field"><label for="admSigStatus">Status / Outcome</label><select id="admSigStatus"><option value="ACTIVE">ACTIVE</option><option value="WIN">WIN</option><option value="LOSS">LOSS</option><option value="CANCELLED">CANCELLED</option></select></div>
+      </div>
+      <div class="adm-field" style="margin-top:12px;">
+        <label for="admSigNotes">Thesis / Notes</label>
+        <textarea id="admSigNotes" rows="2" placeholder="Institutional volume confirmation &amp; VWAP support..."></textarea>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px;">
+        <button type="button" class="btn btn-sm btn-outline" onclick="AdminController.closeModal('admSignalModal')">Cancel</button>
+        <button type="submit" class="btn btn-sm btn-launch">Save Signal</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Create / Edit Plan Modal -->
+<div class="adm-modal-overlay" id="admPlanModal" role="dialog" aria-modal="true">
+  <div class="adm-modal-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+      <h2 id="admPlanModalTitle" style="font-size:1.15rem;font-weight:800;color:var(--text-main);">Create Subscription Plan</h2>
+      <button type="button" class="btn btn-sm btn-outline" onclick="AdminController.closeModal('admPlanModal')"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <form onsubmit="AdminController.submitPlanForm(event)">
+      <input type="hidden" id="admEditPlanCode" value="">
+      <div class="adm-form-grid">
+        <div class="adm-field"><label for="admPlanCode">Plan Code *</label><input type="text" id="admPlanCode" required placeholder="e.g. institutional_desk"></div>
+        <div class="adm-field"><label for="admPlanName">Display Name *</label><input type="text" id="admPlanName" required placeholder="e.g. Institutional Desk"></div>
+        <div class="adm-field"><label for="admPlanPrice">Price (₹) *</label><input type="number" step="1" min="0" id="admPlanPrice" value="1499"></div>
+        <div class="adm-field"><label for="admPlanCycle">Billing Cycle</label><select id="admPlanCycle"><option value="monthly">monthly</option><option value="quarterly">quarterly</option><option value="annual">annual</option><option value="forever">forever</option></select></div>
+        <div class="adm-field"><label for="admPlanMaxAcc">Max Paper Accounts</label><input type="number" min="1" max="100" id="admPlanMaxAcc" value="10"></div>
+        <div class="adm-field" style="display:flex;align-items:flex-end;">
+          <label class="adm-check-row" style="width:100%;"><input type="checkbox" id="admPlanActive" checked><span>Plan Active</span></label>
+        </div>
+      </div>
+      <div class="adm-field" style="margin-top:12px;">
+        <label for="admPlanFeatures">Features (one per line)</label>
+        <textarea id="admPlanFeatures" rows="3" placeholder="4-Agent Algo Swarm&#10;Live Webhook Execution"></textarea>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px;">
+        <button type="button" class="btn btn-sm btn-outline" onclick="AdminController.closeModal('admPlanModal')">Cancel</button>
+        <button type="submit" class="btn btn-sm btn-launch">Save Plan</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Create Support Ticket Modal -->
+<div class="adm-modal-overlay" id="admTicketModal" role="dialog" aria-modal="true">
+  <div class="adm-modal-card" style="max-width:520px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+      <h2 style="font-size:1.15rem;font-weight:800;color:var(--text-main);">Create Support Ticket</h2>
+      <button type="button" class="btn btn-sm btn-outline" onclick="AdminController.closeModal('admTicketModal')"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <form onsubmit="AdminController.submitTicketForm(event)">
+      <div class="adm-form-grid">
+        <div class="adm-field"><label for="admTktEmail">User Email (optional)</label><input type="email" id="admTktEmail" placeholder="trader@fingroww.tech"></div>
+        <div class="adm-field"><label for="admTktPriority">Priority</label><select id="admTktPriority"><option value="medium">medium</option><option value="low">low</option><option value="urgent">urgent</option></select></div>
+        <div class="adm-field"><label for="admTktCat">Category</label><select id="admTktCat"><option value="account">account</option><option value="paper_trading">paper_trading</option><option value="billing">billing</option><option value="bug_report">bug_report</option><option value="other">other</option></select></div>
+        <div class="adm-field"><label for="admTktStatus">Initial Status</label><select id="admTktStatus"><option value="open">open</option><option value="investigating">investigating</option><option value="resolved">resolved</option></select></div>
+      </div>
+      <div class="adm-field" style="margin-top:12px;"><label for="admTktSubject">Subject *</label><input type="text" id="admTktSubject" required placeholder="Brief ticket summary"></div>
+      <div class="adm-field" style="margin-top:12px;"><label for="admTktMessage">Message *</label><textarea id="admTktMessage" rows="3" required placeholder="Detailed issue description..."></textarea></div>
+      <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px;">
+        <button type="button" class="btn btn-sm btn-outline" onclick="AdminController.closeModal('admTicketModal')">Cancel</button>
+        <button type="submit" class="btn btn-sm btn-launch">Create Ticket</button>
+      </div>
+    </form>
   </div>
 </div>
 

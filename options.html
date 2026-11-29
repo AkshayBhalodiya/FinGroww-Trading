@@ -1,10 +1,13 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="icon" type="image/png" sizes="64x64" href="/favicon.png">
+<link rel="apple-touch-icon" href="/static/img/fingroww-favicon.png">
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#030712">
+<meta name="theme-color" content="#F4F1EA">
 <title>NSE Option Chain Live Analytics & Strike Recommender — FinGroww</title>
 <meta name="description" content="Advanced NSE Option Chain analytics, PCR sentiment, Implied Volatility (IV), and automated Strike Price, Target & Stop-Loss recommendations for Nifty, Bank Nifty, and Stock Options.">
 <meta name="keywords" content="nse option chain live analysis, put call ratio pcr tracker, implied volatility iv scanner, option strike price recommender, nifty options delta theta greeks, bank nifty option chain india">
@@ -51,7 +54,7 @@
 <style>
 /* Page-Specific Styles for Options Intelligence */
 .options-hero {
-  padding: 32px 0 20px;
+  padding: 44px 0 24px;
   position: relative;
 }
 .options-hero-grid {
@@ -64,20 +67,21 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 14px;
-  background: rgba(168, 85, 247, 0.12);
-  border: 1px solid rgba(168, 85, 247, 0.35);
+  padding: 5px 15px;
+  background: var(--accent-blue-dim);
+  border: 1px solid rgba(213, 166, 74, 0.35);
   border-radius: var(--radius-pill, 9999px);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 800;
-  color: #c084fc;
-  margin-bottom: 12px;
-  backdrop-filter: blur(8px);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--accent-blue);
+  margin-bottom: 16px;
 }
 
 /* Control Deck for Symbol & Expiry Selection */
 .opts-deck {
-  background: var(--bg-card, rgba(15, 23, 42, 0.8));
+  background: var(--bg-card, rgba(23, 36, 59, 0.8));
   border: 1px solid var(--border-card, rgba(255, 255, 255, 0.1));
   border-radius: var(--radius-lg, 16px);
   padding: 24px;
@@ -87,11 +91,11 @@
   gap: 18px;
   align-items: flex-end;
   backdrop-filter: blur(16px);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 10px 30px rgba(23, 36, 59, 0.25);
   transition: border-color 0.3s ease;
 }
 .opts-deck:hover {
-  border-color: rgba(56, 189, 248, 0.3);
+  border-color: rgba(213, 166, 74, 0.3);
 }
 
 .opts-ctrl {
@@ -102,17 +106,17 @@
 .opts-ctrl label {
   font-size: 11px;
   font-weight: 800;
-  color: var(--text-dim, #94a3b8);
+  color: var(--text-dim, #64748B);
   text-transform: uppercase;
   letter-spacing: 0.08em;
 }
 .opts-select, .opts-input {
   width: 100%;
-  background: var(--bg-input, #0f172a);
+  background: var(--bg-input, #17243B);
   border: 1px solid var(--border-card, rgba(255, 255, 255, 0.14));
   border-radius: var(--radius-sm, 8px);
   padding: 11px 14px;
-  color: var(--text-main, #f8fafc);
+  color: var(--text-main, #FFFFFF);
   font-family: inherit;
   font-variant-numeric: tabular-nums;
   font-size: 14px;
@@ -121,8 +125,8 @@
   cursor: pointer;
 }
 .opts-select:focus, .opts-input:focus {
-  border-color: var(--accent-blue, #38bdf8);
-  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
+  border-color: var(--accent-blue, #D5A64A);
+  box-shadow: 0 0 0 3px rgba(213, 166, 74, 0.2);
 }
 
 .opts-chips-bar {
@@ -141,22 +145,22 @@
   border-radius: 9999px;
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.12);
-  color: var(--text-muted, #94a3b8);
+  color: var(--text-muted, #64748B);
   cursor: pointer;
   transition: all 0.2s ease;
 }
 .chip:hover {
-  background: rgba(56, 189, 248, 0.15);
-  border-color: rgba(56, 189, 248, 0.4);
-  color: #38bdf8;
+  background: rgba(213, 166, 74, 0.15);
+  border-color: rgba(213, 166, 74, 0.4);
+  color: var(--accent-gold-ink, #17243B);
   transform: translateY(-1px);
 }
 .chip.active {
-  background: linear-gradient(135deg, rgba(56, 189, 248, 0.25), rgba(168, 85, 247, 0.25));
-  border-color: #38bdf8;
-  color: #fff;
+  background: #17243B;
+  border-color: #D5A64A;
+  color: #FFFFFF;
   font-weight: 800;
-  box-shadow: 0 0 12px rgba(56, 189, 248, 0.3);
+  box-shadow: 0 0 12px rgba(213, 166, 74, 0.3);
 }
 
 /* Signal Boss Banner - Highlight Card */
@@ -183,8 +187,8 @@
 }
 
 .sig-recommend-box {
-  background: rgba(16, 185, 129, 0.08);
-  border: 1px solid rgba(16, 185, 129, 0.35);
+  background: rgba(213, 166, 74, 0.08);
+  border: 1px solid rgba(213, 166, 74, 0.35);
   border-radius: var(--radius-lg, 16px);
   padding: 24px;
   height: 100%;
@@ -194,12 +198,12 @@
   transition: all 0.3s ease;
 }
 .sig-recommend-box.bearish {
-  background: rgba(244, 63, 94, 0.08);
-  border-color: rgba(244, 63, 94, 0.35);
+  background: rgba(100, 116, 139, 0.08);
+  border-color: rgba(100, 116, 139, 0.35);
 }
 .sig-recommend-box.neutral {
-  background: rgba(245, 158, 11, 0.08);
-  border-color: rgba(245, 158, 11, 0.35);
+  background: rgba(213, 166, 74, 0.08);
+  border-color: rgba(213, 166, 74, 0.35);
 }
 
 .sig-tag {
@@ -207,20 +211,20 @@
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.1em;
-  color: #10b981;
+  color: var(--accent-gold-ink, #17243B);
   margin-bottom: 8px;
   display: flex;
   align-items: center;
   gap: 6px;
 }
-.sig-recommend-box.bearish .sig-tag { color: #f43f5e; }
-.sig-recommend-box.neutral .sig-tag { color: #f59e0b; }
+.sig-recommend-box.bearish .sig-tag { color: var(--text-dim); }
+.sig-recommend-box.neutral .sig-tag { color: var(--accent-gold-ink, #17243B); }
 
 .sig-strike-title {
   font-size: clamp(1.3rem, 2.4vw, 1.75rem);
-  font-weight: 900;
-  font-family: var(--font-mono, 'JetBrains Mono', monospace);
-  color: #f8fafc;
+  font-weight: 800;
+  font-family: var(--font-mono, var(--font-mono));
+  color: var(--text-main);
   line-height: 1.2;
   margin-bottom: 12px;
   word-break: break-word;
@@ -236,9 +240,9 @@
 }
 .sig-entry-price {
   font-size: 2.2rem;
-  font-weight: 900;
-  font-family: var(--font-mono, 'JetBrains Mono', monospace);
-  color: #38bdf8;
+  font-weight: 800;
+  font-family: var(--font-mono, var(--font-mono));
+  color: var(--accent-gold-ink, #17243B);
   letter-spacing: -0.02em;
 }
 
@@ -253,7 +257,7 @@
 }
 
 .ts-card {
-  background: rgba(15, 23, 42, 0.6);
+  background: rgba(23, 36, 59, 0.6);
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 10px;
   padding: 12px 10px;
@@ -264,12 +268,12 @@
   transform: translateY(-2px);
   border-color: rgba(255, 255, 255, 0.2);
 }
-.ts-card .lbl { font-size: 10px; color: #94a3b8; text-transform: uppercase; font-weight: 700; }
-.ts-card .val { font-size: 16px; font-weight: 800; font-family: var(--font-mono, 'JetBrains Mono', monospace); margin-top: 4px; }
-.ts-card.tgt1 .val { color: #10b981; }
-.ts-card.tgt2 .val { color: #10b981; }
-.ts-card.tgt3 .val { color: #f59e0b; }
-.ts-card.sl .val { color: #f43f5e; }
+.ts-card .lbl { font-size: 10px; color: var(--text-dim); text-transform: uppercase; font-weight: 700; }
+.ts-card .val { font-size: 16px; font-weight: 800; font-family: var(--font-mono, var(--font-mono)); margin-top: 4px; }
+.ts-card.tgt1 .val { color: var(--accent-gold-ink, #17243B); }
+.ts-card.tgt2 .val { color: var(--accent-gold-ink, #17243B); }
+.ts-card.tgt3 .val { color: var(--accent-gold-ink, #17243B); }
+.ts-card.sl .val { color: var(--text-dim); }
 
 .greeks-deck {
   display: grid;
@@ -288,24 +292,24 @@
 }
 
 .greek-stat {
-  background: rgba(15, 23, 42, 0.6);
+  background: rgba(23, 36, 59, 0.6);
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: var(--radius-md, 12px);
   padding: 16px;
   backdrop-filter: blur(10px);
 }
-.greek-stat .lbl { font-size: 10px; color: #94a3b8; text-transform: uppercase; font-weight: 700; }
-.greek-stat .val { font-size: 1.3rem; font-weight: 800; font-family: var(--font-mono, 'JetBrains Mono', monospace); margin-top: 4px; color: #38bdf8; }
+.greek-stat .lbl { font-size: 10px; color: var(--text-dim); text-transform: uppercase; font-weight: 700; }
+.greek-stat .val { font-size: 1.3rem; font-weight: 800; font-family: var(--font-mono, var(--font-mono)); margin-top: 4px; color: var(--accent-gold-ink, #17243B); }
 
 /* Option Chain Table Styling */
 .chain-container {
-  background: var(--bg-card, rgba(15, 23, 42, 0.8));
+  background: var(--bg-card, rgba(23, 36, 59, 0.8));
   border: 1px solid var(--border-card, rgba(255, 255, 255, 0.1));
   border-radius: var(--radius-xl, 20px);
   padding: 24px;
   margin-bottom: 40px;
   backdrop-filter: blur(16px);
-  box-shadow: 0 15px 35px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 15px 35px rgba(23, 36, 59, 0.3);
 }
 
 .chain-header {
@@ -320,8 +324,8 @@
 .chain-table-wrap {
   overflow-x: auto;
   border-radius: var(--radius-md, 12px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(10, 15, 29, 0.95);
+  border: 1px solid var(--border-card);
+  background: var(--bg-card);
 }
 
 table.chain-table {
@@ -340,35 +344,35 @@ table.chain-table th {
   text-transform: uppercase;
   letter-spacing: 0.08em;
   font-weight: 800;
-  color: #94a3b8;
+  color: var(--text-dim);
 }
 table.chain-table tbody tr {
   transition: background-color 0.15s ease;
 }
 table.chain-table tbody tr:hover {
-  background: rgba(56, 189, 248, 0.04) !important;
+  background: rgba(213, 166, 74, 0.04) !important;
 }
 
 .strike-row-atm {
-  background: rgba(245, 158, 11, 0.16) !important;
-  border-top: 1px solid #f59e0b !important;
-  border-bottom: 1px solid #f59e0b !important;
-  font-weight: 900;
+  background: rgba(213, 166, 74, 0.16) !important;
+  border-top: 1px solid #D5A64A !important;
+  border-bottom: 1px solid #D5A64A !important;
+  font-weight: 800;
 }
 .strike-badge-atm {
   display: inline-block;
   font-size: 9px;
   padding: 2px 6px;
   border-radius: 4px;
-  background: #f59e0b;
-  color: #000;
-  font-weight: 900;
+  background: #D5A64A;
+  color: #FFFFFF;
+  font-weight: 800;
   margin-left: 6px;
 }
 
 /* Strategy Calculator Card */
 .calc-card {
-  background: var(--bg-card, rgba(15, 23, 42, 0.8));
+  background: var(--bg-card, rgba(23, 36, 59, 0.8));
   border: 1px solid var(--border-card, rgba(255, 255, 255, 0.1));
   border-radius: var(--radius-xl, 20px);
   padding: 28px;
@@ -383,18 +387,18 @@ table.chain-table tbody tr:hover {
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.12);
-  color: #94a3b8;
+  color: var(--text-dim);
   cursor: pointer;
   transition: all 0.2s ease;
 }
 .filter-btn:hover {
-  background: rgba(56, 189, 248, 0.15);
-  color: #38bdf8;
+  background: rgba(213, 166, 74, 0.15);
+  color: var(--accent-gold-ink, #17243B);
 }
 .filter-btn.active {
-  background: #38bdf8;
-  color: #0f172a;
-  border-color: #38bdf8;
+  background: #D5A64A;
+  color: #FFFFFF;
+  border-color: #D5A64A;
   font-weight: 800;
 }
 
@@ -406,21 +410,21 @@ table.chain-table tbody tr:hover {
 .symbol-search-box input {
   padding-right: 36px;
   font-weight: 800;
-  color: #38bdf8;
+  color: var(--accent-gold-ink, #17243B);
 }
 .symbol-dropdown-btn {
   position: absolute;
   right: 10px;
   background: transparent;
   border: none;
-  color: #94a3b8;
+  color: var(--text-dim);
   cursor: pointer;
   padding: 6px;
   font-size: 12px;
   transition: transform 0.2s ease, color 0.2s ease;
 }
 .symbol-dropdown-btn:hover {
-  color: #38bdf8;
+  color: var(--accent-gold-ink, #17243B);
 }
 .symbol-suggest-menu {
   position: absolute;
@@ -429,13 +433,13 @@ table.chain-table tbody tr:hover {
   right: 0;
   z-index: 120;
   margin-top: 6px;
-  background: rgba(15, 23, 42, 0.96);
-  border: 1px solid rgba(56, 189, 248, 0.3);
+  background: rgba(23, 36, 59, 0.96);
+  border: 1px solid rgba(213, 166, 74, 0.3);
   border-radius: 12px;
   max-height: 280px;
   overflow-y: auto;
   backdrop-filter: blur(20px);
-  box-shadow: 0 15px 35px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 15px 35px rgba(23, 36, 59, 0.5);
   display: none;
 }
 .symbol-suggest-item {
@@ -451,12 +455,12 @@ table.chain-table tbody tr:hover {
   border-bottom: none;
 }
 .symbol-suggest-item:hover, .symbol-suggest-item.active {
-  background: rgba(56, 189, 248, 0.15);
+  background: rgba(213, 166, 74, 0.15);
 }
 .symbol-suggest-item .sym-name {
-  font-family: var(--font-mono, 'JetBrains Mono', monospace);
+  font-family: var(--font-mono, var(--font-mono));
   font-weight: 800;
-  color: #f8fafc;
+  color: var(--text-main);
   font-size: 13px;
 }
 .symbol-suggest-item .sym-badge {
@@ -467,48 +471,66 @@ table.chain-table tbody tr:hover {
   text-transform: uppercase;
 }
 .symbol-suggest-item .sym-badge.index {
-  background: rgba(168, 85, 247, 0.2);
-  color: #c084fc;
-  border: 1px solid rgba(168, 85, 247, 0.4);
+  background: rgba(23, 36, 59, 0.2);
+  color: var(--accent-gold-ink, #17243B);
+  border: 1px solid rgba(23, 36, 59, 0.4);
 }
 .symbol-suggest-item .sym-badge.stock {
-  background: rgba(56, 189, 248, 0.2);
-  color: #38bdf8;
-  border: 1px solid rgba(56, 189, 248, 0.4);
+  background: rgba(213, 166, 74, 0.2);
+  color: var(--accent-gold-ink, #17243B);
+  border: 1px solid rgba(213, 166, 74, 0.4);
 }
 [data-theme="light"] .ts-card,
 [data-theme="light"] .greek-stat {
   background: rgba(255, 255, 255, 0.92);
-  border-color: rgba(15, 23, 42, 0.1);
+  border-color: rgba(23, 36, 59, 0.1);
 }
 [data-theme="light"] .ts-card .lbl,
 [data-theme="light"] .greek-stat .lbl {
-  color: #475569;
+  color: var(--text-dim);
 }
 [data-theme="light"] .chain-container {
   background: rgba(255, 255, 255, 0.96);
-  border-color: rgba(15, 23, 42, 0.1);
-  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.08);
+  border-color: rgba(23, 36, 59, 0.1);
+  box-shadow: 0 12px 30px rgba(23, 36, 59, 0.08);
 }
 [data-theme="light"] .chain-table-wrap {
   background: #ffffff;
-  border-color: rgba(15, 23, 42, 0.12);
+  border-color: rgba(23, 36, 59, 0.12);
 }
 [data-theme="light"] table.chain-table th,
 [data-theme="light"] table.chain-table td {
-  border-bottom-color: rgba(15, 23, 42, 0.08);
+  border-bottom-color: rgba(23, 36, 59, 0.08);
 }
 [data-theme="light"] .symbol-suggest-menu {
   background: #ffffff;
-  border-color: rgba(15, 23, 42, 0.14);
-  box-shadow: 0 15px 35px rgba(15, 23, 42, 0.12);
+  border-color: rgba(23, 36, 59, 0.14);
+  box-shadow: 0 15px 35px rgba(23, 36, 59, 0.12);
 }
 [data-theme="light"] .symbol-suggest-item .sym-name {
-  color: #0f172a;
+  color: #17243B;
 }
 </style>
 </head>
 <body>
+<div id="fgPageLoader" class="fg-page-loader" role="status" aria-live="polite" aria-label="Loading FinGroww">
+  <div class="fg-loader-stage">
+    <div class="fg-loader-glow"></div>
+    <div class="fg-loader-ring-outer"></div>
+    <div class="fg-loader-ring-inner"></div>
+    <div class="fg-loader-icon-box">
+      <img src="/static/img/fingroww-favicon.png" alt="FinGroww">
+    </div>
+  </div>
+  <div class="fg-loader-meta">
+    <div class="fg-loader-brand">
+      <span>Fin<span class="fg-loader-brand-gold">Groww</span></span>
+      <span class="fg-loader-candles" aria-hidden="true"><i></i><i></i><i></i></span>
+    </div>
+    <div class="fg-loader-sub" id="fgPageLoaderLabel">Initializing Trading Intelligence...</div>
+    <div class="fg-loader-progress" aria-hidden="true"></div>
+  </div>
+</div>
 
 <!-- Ambient Grid Background -->
 <div class="bg-ambient-grid"></div>
@@ -537,21 +559,15 @@ table.chain-table tbody tr:hover {
 <header class="site-header" id="mainHeader">
   <div class="container nav-wrap">
     <a href="index.html" class="brand" title="FinGroww Home">
-      <div class="brand-icon"><i class="fa-solid fa-arrow-trend-up"></i></div>
-      <div>
-        <div class="brand-name">Fin<span>Groww</span></div>
-        <div class="brand-meta">
-          <span class="live-feed-dot"></span>
-          <span class="brand-badge">Trading Intelligence</span>
-        </div>
-      </div>
+      <img src="/static/img/fingroww-logo-dark.png" alt="FinGroww" class="brand-logo-img brand-logo-dark">
+      <img src="/static/img/fingroww-logo.png" alt="FinGroww" class="brand-logo-img brand-logo-light">
     </a>
 
     <ul class="nav-links">
       <li><a href="index.html"><i class="fa-solid fa-house" style="font-size:11px;"></i> Home</a></li>
-      <li><a href="fingroww_trading_intelligence_NSE.html" style="color:var(--accent-blue);font-weight:700;" title="Live NSE Trading Arena"><i class="fa-solid fa-chart-line" style="font-size:11px;"></i> Live Arena</a></li>
-      <li><a href="ai-auto-paper-trading.html" style="color:var(--accent-green);font-weight:800;" title="Free AI Paper Trading"><i class="fa-solid fa-robot" style="font-size:11px;"></i> AI Paper <span class="nav-pill-free">₹1L FREE</span></a></li>
-      <li><a href="today-options.html" style="color:var(--accent-gold);font-weight:700;" title="Today's 15m Options Radar"><i class="fa-solid fa-bolt" style="font-size:11px;"></i> Today's Options</a></li>
+      <li><a href="fingroww_trading_intelligence_NSE.html" title="Live NSE Trading Arena"><i class="fa-solid fa-chart-line" style="font-size:11px;"></i> Live Arena</a></li>
+      <li><a href="ai-auto-paper-trading.html" title="Free AI Paper Trading"><i class="fa-solid fa-robot" style="font-size:11px;"></i> AI Paper <span class="nav-pill-free">₹1L FREE</span></a></li>
+      <li><a href="today-options.html" title="Today's 15m Options Radar"><i class="fa-solid fa-bolt" style="font-size:11px;"></i> Today's Options</a></li>
       <!-- <li><a href="backtest.html" title="5-Year Backtest Engine"><i class="fa-solid fa-clock-rotate-left" style="font-size:11px;"></i> 5Y Backtest</a></li> -->
       <li><a href="options.html" class="active" title="Options Chain &amp; Greeks"><i class="fa-solid fa-layer-group" style="font-size:11px;"></i> Options Chain</a></li>
       <li><a href="trades.html" title="Stock Radar Scanner"><i class="fa-solid fa-crosshairs" style="font-size:11px;"></i> Stock Radar</a></li>
@@ -581,9 +597,9 @@ table.chain-table tbody tr:hover {
 <div id="mobileDrawer" class="mobile-drawer" aria-hidden="true">
   <div class="mobile-nav-list">
     <a href="index.html"><i class="fa-solid fa-house"></i> Home</a>
-    <a href="fingroww_trading_intelligence_NSE.html" style="color:var(--accent-blue);font-weight:800;"><i class="fa-solid fa-chart-line"></i> Live NSE Trading Arena</a>
-    <a href="ai-auto-paper-trading.html" style="color:var(--accent-green);font-weight:800;"><i class="fa-solid fa-robot"></i> AI Auto Paper (₹1L Free)</a>
-    <a href="today-options.html" style="color:var(--accent-gold);font-weight:800;"><i class="fa-solid fa-bolt"></i> Today's Options Radar</a>
+    <a href="fingroww_trading_intelligence_NSE.html"><i class="fa-solid fa-chart-line"></i> Live NSE Trading Arena</a>
+    <a href="ai-auto-paper-trading.html"><i class="fa-solid fa-robot"></i> AI Auto Paper (₹1L Free)</a>
+    <a href="today-options.html"><i class="fa-solid fa-bolt"></i> Today's Options Radar</a>
     <!-- <a href="backtest.html"><i class="fa-solid fa-clock-rotate-left"></i> 5Y Strategy Backtest</a> -->
     <a href="options.html" class="active"><i class="fa-solid fa-layer-group"></i> Options Chain &amp; Greeks</a>
     <a href="trades.html"><i class="fa-solid fa-crosshairs"></i> Stock Radar (500+ Scanned)</a>
@@ -618,10 +634,10 @@ table.chain-table tbody tr:hover {
           <i class="fa-solid fa-wand-magic-sparkles"></i>
           <span>Automated Options Signal & Strike Recommender Engine</span>
         </div>
-        <h1 style="font-size:clamp(2.1rem, 4vw, 3.2rem); font-weight:900; line-height:1.15; margin-bottom:12px">
-          Live Options Intelligence & Strike Target Signals
+        <h1 style="font-size:clamp(2.1rem, 4.2vw, 3.15rem); font-weight:800; letter-spacing:-0.03em; line-height:1.12; margin-bottom:14px">
+          Live Options Intelligence &amp; Strike Target Signals
         </h1>
-        <p style="color:var(--text-muted); font-size:1.1rem; max-width:760px; line-height:1.6">
+        <p style="color:var(--text-muted); font-size:1.02rem; max-width:760px; line-height:1.6">
           Real-time NSE Option Chain parsing, Put-Call Ratio (PCR) sentiment analysis, Implied Volatility (IV), Option Greeks (Δ, Γ, Θ), and exact <b>Strike Price</b>, <b>Entry</b>, <b>Target 1-3</b>, and <b>Stop Loss</b> calculations.
         </p>
       </div>
@@ -690,18 +706,18 @@ table.chain-table tbody tr:hover {
           </div>
 
           <!-- Lifecycle Execution Timestamps HUD -->
-          <div style="background:var(--bg-hud, rgba(15,23,42,0.6)); border:1px solid var(--border-subtle); border-radius:10px; padding:10px 14px; margin:14px 0; font-size:12px; display:grid; grid-template-columns: repeat(3, 1fr); gap:10px; text-align:center">
+          <div style="background:var(--bg-hud, rgba(23, 36, 59, 0.6)); border:1px solid var(--border-subtle); border-radius:10px; padding:10px 14px; margin:14px 0; font-size:12px; display:grid; grid-template-columns: repeat(3, 1fr); gap:10px; text-align:center">
             <div>
-              <div style="font-size:10px; font-weight:800; color:var(--text-dim); text-transform:uppercase"><i class="fa-solid fa-clock" style="color:#fbbf24"></i> Setup Formed</div>
+              <div style="font-size:10px; font-weight:800; color:var(--text-dim); text-transform:uppercase"><i class="fa-solid fa-clock" style="color: var(--accent-gold-ink, #17243B)"></i> Setup Formed</div>
               <div style="font-size:0.95rem; font-weight:800; color:var(--text-main); font-family:var(--font-mono); margin-top:2px" id="sigFormedTime">09:35 AM</div>
             </div>
             <div>
-              <div style="font-size:10px; font-weight:800; color:var(--text-dim); text-transform:uppercase"><i class="fa-solid fa-bolt" style="color:#10b981"></i> Entry Trigger</div>
-              <div style="font-size:0.95rem; font-weight:800; color:#34d399; font-family:var(--font-mono); margin-top:2px" id="sigEntryTime">09:48 AM</div>
+              <div style="font-size:10px; font-weight:800; color:var(--text-dim); text-transform:uppercase"><i class="fa-solid fa-bolt" style="color: var(--accent-gold-ink, #17243B)"></i> Entry Trigger</div>
+              <div style="font-size:0.95rem; font-weight:800; color: var(--accent-gold-ink, #17243B); font-family:var(--font-mono); margin-top:2px" id="sigEntryTime">09:48 AM</div>
             </div>
             <div>
-              <div style="font-size:10px; font-weight:800; color:var(--text-dim); text-transform:uppercase"><i class="fa-solid fa-flag-checkered" style="color:#c084fc"></i> Target Hit / Exit</div>
-              <div style="font-size:0.95rem; font-weight:800; color:#c084fc; font-family:var(--font-mono); margin-top:2px" id="sigExitTime">10:22 AM (Target 2 Hit)</div>
+              <div style="font-size:10px; font-weight:800; color:var(--text-dim); text-transform:uppercase"><i class="fa-solid fa-flag-checkered" style="color: var(--accent-gold-ink, #17243B)"></i> Target Hit / Exit</div>
+              <div style="font-size:0.95rem; font-weight:800; color: var(--accent-gold-ink, #17243B); font-family:var(--font-mono); margin-top:2px" id="sigExitTime">10:22 AM (Target 2 Hit)</div>
             </div>
           </div>
 
@@ -727,17 +743,17 @@ table.chain-table tbody tr:hover {
 
           <!-- Multi-Indicator Confluence Checklist Chips -->
           <div style="margin-top:14px; display:flex; flex-wrap:wrap; gap:6px" id="sigConfluenceChips">
-            <span class="rule-chip"><i class="fa-solid fa-check" style="color:#10b981"></i> Fib 0.618 Golden Zone</span>
-            <span class="rule-chip"><i class="fa-solid fa-check" style="color:#10b981"></i> VWAP Bullish Hold</span>
-            <span class="rule-chip"><i class="fa-solid fa-check" style="color:#10b981"></i> Supertrend Green Flip</span>
-            <span class="rule-chip"><i class="fa-solid fa-check" style="color:#10b981"></i> CPR Central Support</span>
-            <span class="rule-chip"><i class="fa-solid fa-check" style="color:#10b981"></i> Volume Surge 2.4x</span>
-            <span class="rule-chip"><i class="fa-solid fa-check" style="color:#10b981"></i> RSI 64.2 Momentum</span>
+            <span class="rule-chip"><i class="fa-solid fa-check" style="color: var(--accent-gold-ink, #17243B)"></i> Fib 0.618 Golden Zone</span>
+            <span class="rule-chip"><i class="fa-solid fa-check" style="color: var(--accent-gold-ink, #17243B)"></i> VWAP Bullish Hold</span>
+            <span class="rule-chip"><i class="fa-solid fa-check" style="color: var(--accent-gold-ink, #17243B)"></i> Supertrend Green Flip</span>
+            <span class="rule-chip"><i class="fa-solid fa-check" style="color: var(--accent-gold-ink, #17243B)"></i> CPR Central Support</span>
+            <span class="rule-chip"><i class="fa-solid fa-check" style="color: var(--accent-gold-ink, #17243B)"></i> Volume Surge 2.4x</span>
+            <span class="rule-chip"><i class="fa-solid fa-check" style="color: var(--accent-gold-ink, #17243B)"></i> RSI 64.2 Momentum</span>
           </div>
 
           <!-- 1-Click Paper Trade Execution Button -->
           <div style="margin-top:16px;">
-            <button type="button" id="btnExecutePaperFromOptions" onclick="execute1ClickFromOptions(this)" style="width:100%; background:linear-gradient(135deg, #059669, #10b981); color:#fff; border:none; border-radius:10px; padding:12px 18px; font-weight:800; font-size:13px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px; box-shadow:0 4px 14px rgba(16,185,129,0.3); transition:all 0.2s">
+            <button type="button" id="btnExecutePaperFromOptions" onclick="execute1ClickFromOptions(this)" style="width:100%; background:#D5A64A; color: #FFFFFF; border:none; border-radius:10px; padding:12px 18px; font-weight:800; font-size:13px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px; box-shadow:0 4px 14px rgba(213, 166, 74, 0.3); transition:all 0.2s">
               <i class="fa-solid fa-bolt"></i>
               <span>⚡ Execute 1-Click Paper Trade for Recommended Strike</span>
             </button>
@@ -787,18 +803,18 @@ table.chain-table tbody tr:hover {
 
     <div class="chain-table-wrap">
       <table class="chain-table">
-        <thead style="position:sticky; top:0; background:#0a0f1d; z-index:5">
+        <thead style="position:sticky; top:0; background:var(--bg-card-solid, #17243B); z-index:5">
           <tr>
-            <th colspan="4" style="background:rgba(16,185,129,0.12); color:var(--accent-green)">CALL OPTIONS (CE)</th>
-            <th style="background:rgba(245,158,11,0.15); color:var(--accent-gold)">STRIKE PRICE</th>
-            <th colspan="4" style="background:rgba(244,63,94,0.12); color:var(--accent-red)">PUT OPTIONS (PE)</th>
+            <th colspan="4" style="background:rgba(213, 166, 74, 0.12); color:var(--accent-green)">CALL OPTIONS (CE)</th>
+            <th style="background:rgba(213, 166, 74, 0.15); color:var(--accent-gold)">STRIKE PRICE</th>
+            <th colspan="4" style="background:rgba(100, 116, 139, 0.12); color:var(--accent-red)">PUT OPTIONS (PE)</th>
           </tr>
           <tr>
             <th style="text-align:right">Volume</th>
             <th style="text-align:right">Open Int (OI)</th>
             <th style="text-align:right">CE LTP (Chg)</th>
             <th>CE Action</th>
-            <th style="background:rgba(245,158,11,0.08); color:var(--accent-gold)">Strike Price</th>
+            <th style="background:rgba(213, 166, 74, 0.08); color:var(--accent-gold)">Strike Price</th>
             <th>PE Action</th>
             <th style="text-align:left">PE LTP (Chg)</th>
             <th style="text-align:left">Open Int (OI)</th>
@@ -845,16 +861,10 @@ table.chain-table tbody tr:hover {
   <div class="container">
     <div class="footer-grid">
       <div class="footer-brand">
-        <a href="index.html" class="brand" style="margin-bottom:12px;">
-          <div class="brand-icon"><i class="fa-solid fa-arrow-trend-up"></i></div>
-          <div>
-            <div class="brand-name">Fin<span>Groww</span></div>
-            <div class="brand-meta">
-              <span class="live-feed-dot"></span>
-              <span class="brand-badge">Trading Intelligence</span>
-            </div>
-          </div>
-        </a>
+        <a href="index.html" class="brand" title="FinGroww Home">
+      <img src="/static/img/fingroww-logo-dark.png" alt="FinGroww" class="brand-logo-img brand-logo-dark">
+      <img src="/static/img/fingroww-logo.png" alt="FinGroww" class="brand-logo-img brand-logo-light">
+    </a>
         <p>
           India's institutional-grade quantitative AI trading intelligence platform, free risk-isolated paper trading terminal, and multi-agent autonomous algo swarm for NSE stocks and derivatives.
         </p>
@@ -880,7 +890,7 @@ table.chain-table tbody tr:hover {
           <li><a href="pricing.html"><i class="fa-solid fa-gem" style="font-size:11px;"></i> Subscriptions &amp; Plans</a></li>
           <li><a href="about.html"><i class="fa-solid fa-compass" style="font-size:11px;"></i> About FinGroww</a></li>
           <li><a href="contact.html"><i class="fa-solid fa-headset" style="font-size:11px;color:var(--accent-blue);"></i> Helpline: +91 79841 16859 (Akshay)</a></li>
-          <li><a href="https://wa.me/917984116859" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp" style="font-size:12px;color:#25d366;"></i> WhatsApp Support</a></li>
+          <li><a href="https://wa.me/917984116859" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp" style="font-size:12px;color:var(--accent-gold, #D5A64A);"></i> WhatsApp Support</a></li>
           <li><a href="disclaimer.html"><i class="fa-solid fa-file-contract" style="font-size:11px;"></i> Regulatory Compliance</a></li>
         </ul>
       </div>
@@ -1467,12 +1477,12 @@ function renderSignalRecommendation(data) {
   // Multi-Indicator Confluence Chips
   if ($("sigConfluenceChips")) {
     $("sigConfluenceChips").innerHTML = `
-      <span class="rule-chip"><i class="fa-solid fa-check" style="color:#10b981"></i> Fib 0.618 Golden Zone</span>
-      <span class="rule-chip"><i class="fa-solid fa-check" style="color:#10b981"></i> ${isBullish ? 'Above Intraday VWAP' : 'Below Intraday VWAP'}</span>
-      <span class="rule-chip"><i class="fa-solid fa-check" style="color:#10b981"></i> ${isBullish ? 'Supertrend Green Flip' : 'Supertrend Red Flip'}</span>
-      <span class="rule-chip"><i class="fa-solid fa-check" style="color:#10b981"></i> CPR Central Support</span>
-      <span class="rule-chip"><i class="fa-solid fa-check" style="color:#10b981"></i> Volume Surge 2.4x</span>
-      <span class="rule-chip"><i class="fa-solid fa-check" style="color:#10b981"></i> ${isBullish ? 'RSI 64.2 Bullish' : 'RSI 38.5 Bearish'}</span>
+      <span class="rule-chip"><i class="fa-solid fa-check" style="color: var(--accent-gold-ink, #17243B)"></i> Fib 0.618 Golden Zone</span>
+      <span class="rule-chip"><i class="fa-solid fa-check" style="color: var(--accent-gold-ink, #17243B)"></i> ${isBullish ? 'Above Intraday VWAP' : 'Below Intraday VWAP'}</span>
+      <span class="rule-chip"><i class="fa-solid fa-check" style="color: var(--accent-gold-ink, #17243B)"></i> ${isBullish ? 'Supertrend Green Flip' : 'Supertrend Red Flip'}</span>
+      <span class="rule-chip"><i class="fa-solid fa-check" style="color: var(--accent-gold-ink, #17243B)"></i> CPR Central Support</span>
+      <span class="rule-chip"><i class="fa-solid fa-check" style="color: var(--accent-gold-ink, #17243B)"></i> Volume Surge 2.4x</span>
+      <span class="rule-chip"><i class="fa-solid fa-check" style="color: var(--accent-gold-ink, #17243B)"></i> ${isBullish ? 'RSI 64.2 Bullish' : 'RSI 38.5 Bearish'}</span>
     `;
   }
 
@@ -1510,8 +1520,8 @@ function renderChainTable(data) {
     const isItmCe = row.strikePrice < data.spotPrice;
     const isItmPe = row.strikePrice > data.spotPrice;
 
-    const bgCe = isItmCe ? "background:rgba(16,185,129,0.05);" : "";
-    const bgPe = isItmPe ? "background:rgba(244,63,94,0.05);" : "";
+    const bgCe = isItmCe ? "background:rgba(213, 166, 74, 0.05);" : "";
+    const bgPe = isItmPe ? "background:rgba(100, 116, 139, 0.05);" : "";
     const rowClass = isAtm ? 'class="strike-row-atm"' : "";
 
     const ceChgCol = row.CE.change >= 0 ? "var(--accent-green)" : "var(--accent-red)";
@@ -1523,7 +1533,7 @@ function renderChainTable(data) {
         <td style="${bgCe}text-align:right; font-family:var(--font-mono);">${(row.CE.oi || 0).toLocaleString()}</td>
         <td style="${bgCe}text-align:right; font-family:var(--font-mono);"><b style="color:var(--accent-blue)">₹${round(row.CE.ltp)}</b> <span style="font-size:10px; color:${ceChgCol}">(${row.CE.change >= 0 ? '+' : ''}${round(row.CE.change)})</span></td>
         <td style="${bgCe}">
-          <button type="button" class="btn btn-sm" style="padding:2px 8px; font-size:10px; background:rgba(16,185,129,0.15); color:var(--accent-green); border:1px solid rgba(16,185,129,0.3)" onclick="pickStrikeOption('${escHtml(data.symbol)}', ${row.strikePrice}, 'CE', ${row.CE.ltp})">BUY CE</button>
+          <button type="button" class="btn btn-sm" style="padding:2px 8px; font-size:10px; background:rgba(213, 166, 74, 0.15); color:var(--accent-green); border:1px solid rgba(213, 166, 74, 0.3)" onclick="pickStrikeOption('${escHtml(data.symbol)}', ${row.strikePrice}, 'CE', ${row.CE.ltp})">BUY CE</button>
         </td>
         
         <td style="font-family:var(--font-mono); font-size:13px; font-weight:800; color:${isAtm ? 'var(--accent-gold)' : 'var(--text-main)'}">
@@ -1531,7 +1541,7 @@ function renderChainTable(data) {
         </td>
 
         <td style="${bgPe}">
-          <button type="button" class="btn btn-sm" style="padding:2px 8px; font-size:10px; background:rgba(244,63,94,0.15); color:var(--accent-red); border:1px solid rgba(244,63,94,0.3)" onclick="pickStrikeOption('${escHtml(data.symbol)}', ${row.strikePrice}, 'PE', ${row.PE.ltp})">BUY PE</button>
+          <button type="button" class="btn btn-sm" style="padding:2px 8px; font-size:10px; background:rgba(100, 116, 139, 0.15); color:var(--accent-red); border:1px solid rgba(100, 116, 139, 0.3)" onclick="pickStrikeOption('${escHtml(data.symbol)}', ${row.strikePrice}, 'PE', ${row.PE.ltp})">BUY PE</button>
         </td>
         <td style="${bgPe}text-align:left; font-family:var(--font-mono);"><b style="color:var(--accent-blue)">₹${round(row.PE.ltp)}</b> <span style="font-size:10px; color:${peChgCol}">(${row.PE.change >= 0 ? '+' : ''}${round(row.PE.change)})</span></td>
         <td style="${bgPe}text-align:left; font-family:var(--font-mono);">${(row.PE.oi || 0).toLocaleString()}</td>
@@ -1596,7 +1606,7 @@ function showOptionsToast(msg) {
     document.body.appendChild(container);
   }
   const toast = document.createElement('div');
-  toast.style.cssText = 'pointer-events:auto;background:rgba(15,23,42,0.95);color:#f8fafc;padding:12px 18px;border-radius:12px;border:1px solid rgba(59,130,246,0.3);box-shadow:0 10px 25px rgba(0,0,0,0.5);font-size:13px;font-weight:700;display:flex;align-items:center;gap:10px;backdrop-filter:blur(10px);';
+  toast.style.cssText = 'pointer-events:auto;background:rgba(23, 36, 59, 0.95);color:#FFFFFF;padding:12px 18px;border-radius:12px;border:1px solid rgba(23, 36, 59, 0.3);box-shadow:0 10px 25px rgba(23, 36, 59, 0.5);font-size:13px;font-weight:700;display:flex;align-items:center;gap:10px;backdrop-filter:blur(10px);';
   toast.innerHTML = msg;
   container.appendChild(toast);
   setTimeout(() => {
@@ -1640,9 +1650,9 @@ async function execute1ClickFromOptions(btnEl) {
     if (data.ok) {
       if (btnEl) {
         btnEl.innerHTML = '<i class="fa-solid fa-check"></i> Paper Order Filled!';
-        btnEl.style.background = 'linear-gradient(135deg, #10b981, #047857)';
+        btnEl.style.background = '#17243B'; btnEl.style.color = '#FFFFFF';
       }
-      showOptionsToast(`⚡ Paper trade filled: ${strikeTitle} @ ₹${entryPrice.toFixed(2)}! <a href="ai-auto-paper-trading.html" style="color:#fbbf24;font-weight:800;margin-left:8px;text-decoration:underline;">View in Paper Terminal →</a>`);
+      showOptionsToast(`⚡ Paper trade filled: ${strikeTitle} @ ₹${entryPrice.toFixed(2)}! <a href="ai-auto-paper-trading.html" style="color:#D5A64A;font-weight:800;margin-left:8px;text-decoration:underline;">View in Paper Terminal →</a>`);
       setTimeout(() => {
         if (btnEl) {
           btnEl.innerHTML = originalText;

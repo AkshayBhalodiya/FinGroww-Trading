@@ -7,11 +7,20 @@ from flask import Blueprint, jsonify, request
 from pydantic import ValidationError
 
 from backend.schemas import (
+    AdminBroadcastCreateRequest,
     AdminCreateUserRequest,
+    AdminPaperAccountUpdateRequest,
+    AdminPlanCreateRequest,
+    AdminPlanUpdateRequest,
+    AdminSignalCreateRequest,
+    AdminSignalUpdateRequest,
     AdminSubscriptionUpdateRequest,
+    AdminTicketCreateRequest,
+    AdminTicketUpdateRequest,
     AdminUserRoleUpdateRequest,
     AdminUserStatusUpdateRequest,
     AdminUserUpdateRequest,
+    FeatureFlagCreateRequest,
     FeatureFlagUpdateRequest,
     SupportTicketCreateRequest,
     SupportTicketReplyRequest,
@@ -132,6 +141,31 @@ def v2_admin_revoke_session(user, session_id):
         return jsonify({"ok": False, "error": exc.message}), exc.status_code
 
 
+@admin_v2_bp.delete("/api/v2/admin/users/<target_user_id>/sessions")
+@require_perm("users:suspend")
+def v2_admin_revoke_all_user_sessions(user, target_user_id):
+    try:
+        return jsonify(admin_service.revoke_all_user_sessions(user, target_user_id, _client_ip()))
+    except admin_service.AdminServiceError as exc:
+        return jsonify({"ok": False, "error": exc.message}), exc.status_code
+
+
+@admin_v2_bp.put("/api/v2/admin/paper-accounts/<account_id>")
+@require_perm("users:write")
+def v2_admin_update_paper_account(user, account_id):
+    try:
+        payload = AdminPaperAccountUpdateRequest.model_validate(request.get_json(silent=True) or {})
+        return jsonify(
+            admin_service.admin_update_paper_account(
+                user, account_id, payload.model_dump(exclude_unset=True), _client_ip()
+            )
+        )
+    except ValidationError as exc:
+        return _validation_error_response(exc)
+    except admin_service.AdminServiceError as exc:
+        return jsonify({"ok": False, "error": exc.message}), exc.status_code
+
+
 @admin_v2_bp.put("/api/v2/admin/users/<target_user_id>/status")
 @require_perm("users:suspend")
 def v2_admin_update_status(user, target_user_id):
@@ -182,8 +216,15 @@ def v2_admin_audit_logs(user):
     logs = admin_service.list_audit_logs(
         action_filter=request.args.get("action", ""),
         limit=min(200, int(request.args.get("limit", 50))),
+        actor_filter=request.args.get("actor_id", ""),
     )
     return jsonify({"ok": True, "count": len(logs), "logs": logs})
+
+
+@admin_v2_bp.delete("/api/v2/admin/audit-logs")
+@require_any_role("super_admin")
+def v2_admin_purge_audit_logs(user):
+    return jsonify(admin_service.purge_audit_logs(user, _client_ip()))
 
 
 @admin_v2_bp.get("/api/v2/admin/feature-flags")
@@ -192,14 +233,35 @@ def v2_admin_get_flags(user):
     return jsonify({"ok": True, "flags": admin_service.get_feature_flags()})
 
 
+@admin_v2_bp.post("/api/v2/admin/feature-flags")
+@require_any_role("super_admin", "admin")
+def v2_admin_create_flag(user):
+    try:
+        payload = FeatureFlagCreateRequest.model_validate(request.get_json(silent=True) or {})
+        return jsonify(admin_service.create_feature_flag(user, payload.model_dump(), _client_ip())), 201
+    except ValidationError as exc:
+        return _validation_error_response(exc)
+    except admin_service.AdminServiceError as exc:
+        return jsonify({"ok": False, "error": exc.message}), exc.status_code
+
+
 @admin_v2_bp.put("/api/v2/admin/feature-flags/<key>")
 @require_any_role("super_admin", "admin")
 def v2_admin_toggle_flag(user, key):
     try:
         payload = FeatureFlagUpdateRequest.model_validate(request.get_json(silent=True) or {})
-        return jsonify(admin_service.toggle_feature_flag(user, key, payload.enabled, _client_ip()))
+        return jsonify(admin_service.toggle_feature_flag(user, key, payload.enabled, _client_ip(), description=payload.description))
     except ValidationError as exc:
         return _validation_error_response(exc)
+    except admin_service.AdminServiceError as exc:
+        return jsonify({"ok": False, "error": exc.message}), exc.status_code
+
+
+@admin_v2_bp.delete("/api/v2/admin/feature-flags/<key>")
+@require_any_role("super_admin")
+def v2_admin_delete_flag(user, key):
+    try:
+        return jsonify(admin_service.delete_feature_flag(user, key, _client_ip()))
     except admin_service.AdminServiceError as exc:
         return jsonify({"ok": False, "error": exc.message}), exc.status_code
 
@@ -209,6 +271,28 @@ def v2_admin_toggle_flag(user, key):
 def v2_admin_list_tickets(user):
     tickets = admin_service.admin_list_tickets(status_filter=request.args.get("status", ""))
     return jsonify({"ok": True, "count": len(tickets), "tickets": tickets})
+
+
+@admin_v2_bp.post("/api/v2/admin/tickets")
+@require_perm("tickets:manage")
+def v2_admin_create_ticket(user):
+    try:
+        payload = AdminTicketCreateRequest.model_validate(request.get_json(silent=True) or {})
+        return jsonify(admin_service.admin_create_ticket(user, payload.model_dump(), _client_ip())), 201
+    except ValidationError as exc:
+        return _validation_error_response(exc)
+
+
+@admin_v2_bp.put("/api/v2/admin/tickets/<ticket_id>")
+@require_perm("tickets:manage")
+def v2_admin_update_ticket(user, ticket_id):
+    try:
+        payload = AdminTicketUpdateRequest.model_validate(request.get_json(silent=True) or {})
+        return jsonify(admin_service.admin_update_ticket(user, ticket_id, payload.model_dump(exclude_unset=True), _client_ip()))
+    except ValidationError as exc:
+        return _validation_error_response(exc)
+    except admin_service.AdminServiceError as exc:
+        return jsonify({"ok": False, "error": exc.message}), exc.status_code
 
 
 @admin_v2_bp.post("/api/v2/admin/tickets/<ticket_id>/reply")
@@ -223,6 +307,140 @@ def v2_admin_reply_ticket(user, ticket_id):
         return _validation_error_response(exc)
     except admin_service.AdminServiceError as exc:
         return jsonify({"ok": False, "error": exc.message}), exc.status_code
+
+
+@admin_v2_bp.delete("/api/v2/admin/tickets/<ticket_id>")
+@require_any_role("super_admin", "admin")
+def v2_admin_delete_ticket(user, ticket_id):
+    try:
+        return jsonify(admin_service.admin_delete_ticket(user, ticket_id, _client_ip()))
+    except admin_service.AdminServiceError as exc:
+        return jsonify({"ok": False, "error": exc.message}), exc.status_code
+
+
+@admin_v2_bp.get("/api/v2/admin/signals")
+@require_any_role("super_admin", "admin", "analyst")
+def v2_admin_list_signals(user):
+    items = admin_service.list_admin_signals(
+        status_filter=request.args.get("status", ""),
+        symbol_filter=request.args.get("symbol", ""),
+    )
+    return jsonify({"ok": True, "count": len(items), "signals": items})
+
+
+@admin_v2_bp.post("/api/v2/admin/signals")
+@require_any_role("super_admin", "admin", "analyst")
+def v2_admin_create_signal(user):
+    try:
+        payload = AdminSignalCreateRequest.model_validate(request.get_json(silent=True) or {})
+        return jsonify(admin_service.create_admin_signal(user, payload.model_dump(), _client_ip())), 201
+    except ValidationError as exc:
+        return _validation_error_response(exc)
+
+
+@admin_v2_bp.put("/api/v2/admin/signals/<signal_id>")
+@require_any_role("super_admin", "admin", "analyst")
+def v2_admin_update_signal(user, signal_id):
+    try:
+        payload = AdminSignalUpdateRequest.model_validate(request.get_json(silent=True) or {})
+        return jsonify(admin_service.update_admin_signal(user, signal_id, payload.model_dump(exclude_unset=True), _client_ip()))
+    except ValidationError as exc:
+        return _validation_error_response(exc)
+    except admin_service.AdminServiceError as exc:
+        return jsonify({"ok": False, "error": exc.message}), exc.status_code
+
+
+@admin_v2_bp.delete("/api/v2/admin/signals/<signal_id>")
+@require_any_role("super_admin", "admin")
+def v2_admin_delete_signal(user, signal_id):
+    try:
+        return jsonify(admin_service.delete_admin_signal(user, signal_id, _client_ip()))
+    except admin_service.AdminServiceError as exc:
+        return jsonify({"ok": False, "error": exc.message}), exc.status_code
+
+
+@admin_v2_bp.get("/api/v2/admin/plans")
+@require_any_role("super_admin", "admin")
+def v2_admin_list_plans(user):
+    plans = admin_service.list_admin_plans()
+    return jsonify({"ok": True, "count": len(plans), "plans": plans})
+
+
+@admin_v2_bp.post("/api/v2/admin/plans")
+@require_any_role("super_admin")
+def v2_admin_create_plan(user):
+    try:
+        payload = AdminPlanCreateRequest.model_validate(request.get_json(silent=True) or {})
+        return jsonify(admin_service.create_admin_plan(user, payload.model_dump(), _client_ip())), 201
+    except ValidationError as exc:
+        return _validation_error_response(exc)
+    except admin_service.AdminServiceError as exc:
+        return jsonify({"ok": False, "error": exc.message}), exc.status_code
+
+
+@admin_v2_bp.put("/api/v2/admin/plans/<plan_code>")
+@require_any_role("super_admin", "admin")
+def v2_admin_update_plan(user, plan_code):
+    try:
+        payload = AdminPlanUpdateRequest.model_validate(request.get_json(silent=True) or {})
+        return jsonify(admin_service.update_admin_plan(user, plan_code, payload.model_dump(exclude_unset=True), _client_ip()))
+    except ValidationError as exc:
+        return _validation_error_response(exc)
+    except admin_service.AdminServiceError as exc:
+        return jsonify({"ok": False, "error": exc.message}), exc.status_code
+
+
+@admin_v2_bp.delete("/api/v2/admin/plans/<plan_code>")
+@require_any_role("super_admin")
+def v2_admin_delete_plan(user, plan_code):
+    try:
+        return jsonify(admin_service.delete_admin_plan(user, plan_code, _client_ip()))
+    except admin_service.AdminServiceError as exc:
+        return jsonify({"ok": False, "error": exc.message}), exc.status_code
+
+
+@admin_v2_bp.get("/api/v2/admin/payments")
+@require_perm("revenue:read")
+def v2_admin_list_payments(user):
+    items = admin_service.list_admin_payments(
+        status_filter=request.args.get("status", ""),
+        limit=min(200, int(request.args.get("limit", 50))),
+    )
+    return jsonify({"ok": True, "count": len(items), "payments": items})
+
+
+@admin_v2_bp.get("/api/v2/admin/broadcasts")
+@require_any_role("super_admin", "admin")
+def v2_admin_list_broadcasts(user):
+    items = admin_service.list_admin_broadcasts(limit=min(100, int(request.args.get("limit", 40))))
+    return jsonify({"ok": True, "count": len(items), "broadcasts": items})
+
+
+@admin_v2_bp.post("/api/v2/admin/broadcasts")
+@require_any_role("super_admin", "admin")
+def v2_admin_send_broadcast(user):
+    try:
+        payload = AdminBroadcastCreateRequest.model_validate(request.get_json(silent=True) or {})
+        return jsonify(admin_service.send_admin_broadcast(user, payload.model_dump(), _client_ip())), 201
+    except ValidationError as exc:
+        return _validation_error_response(exc)
+    except admin_service.AdminServiceError as exc:
+        return jsonify({"ok": False, "error": exc.message}), exc.status_code
+
+
+@admin_v2_bp.delete("/api/v2/admin/broadcasts/<broadcast_id>")
+@require_any_role("super_admin", "admin")
+def v2_admin_delete_broadcast(user, broadcast_id):
+    try:
+        return jsonify(admin_service.delete_admin_broadcast(user, broadcast_id, _client_ip()))
+    except admin_service.AdminServiceError as exc:
+        return jsonify({"ok": False, "error": exc.message}), exc.status_code
+
+
+@admin_v2_bp.get("/api/v2/admin/rbac-matrix")
+@require_any_role("super_admin", "admin", "support", "analyst", "content_manager")
+def v2_admin_rbac_matrix(user):
+    return jsonify({"ok": True, "actor_role": user.get("role", "trader"), "matrix": admin_service.get_rbac_matrix()})
 
 
 @admin_v2_bp.get("/api/v2/support/tickets")

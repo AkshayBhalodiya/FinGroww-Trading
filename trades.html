@@ -1,10 +1,13 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="icon" type="image/png" sizes="64x64" href="/favicon.png">
+<link rel="apple-touch-icon" href="/static/img/fingroww-favicon.png">
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#030712">
+<meta name="theme-color" content="#F4F1EA">
 <title>Stock & Options Confluence Radar — FinGroww 500+ Scanned Setups</title>
 <meta name="description" content="Real-time algorithmic scanner monitoring 500+ NSE stocks and index derivatives for multi-timeframe confluence, breakout volume, and high risk-reward swing setups.">
 <meta name="keywords" content="stock radar india, nse intraday breakout scanner, 500 stock confluence scanner, swing trading setups nse, high risk reward stock signals, possible profitable trades">
@@ -46,7 +49,7 @@
 <style>
 /* Page Banner */
 .page-hero {
-  padding: 50px 0 40px;
+  padding: 44px 0 32px;
   border-bottom: 1px solid var(--border-subtle);
 }
 .page-hero-grid {
@@ -56,18 +59,18 @@
   align-items: center;
 }
 .hero-tag {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 4px 12px; border-radius: 999px;
-  background: var(--accent-blue-dim); border: 1px solid rgba(56, 189, 248, 0.3);
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 5px 15px; border-radius: var(--radius-pill);
+  background: var(--accent-blue-dim); border: 1px solid rgba(213, 166, 74, 0.35);
   color: var(--accent-blue); font-size: 11px; font-weight: 800;
-  text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 14px;
+  text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 16px;
 }
 .page-title {
-  font-size: clamp(2rem, 4vw, 2.8rem);
-  font-weight: 900; letter-spacing: -0.02em; line-height: 1.2; margin-bottom: 12px;
+  font-size: clamp(2.1rem, 4.2vw, 3.15rem);
+  font-weight: 800; letter-spacing: -0.03em; line-height: 1.12; margin-bottom: 14px;
   color: var(--text-main);
 }
-.page-desc { font-size: 1.05rem; color: var(--text-muted); line-height: 1.6; }
+.page-desc { font-size: 1.02rem; color: var(--text-muted); line-height: 1.6; }
 
 .live-metrics-panel {
   background: var(--bg-card);
@@ -86,7 +89,7 @@
   padding: 14px;
 }
 .lmp-box .lbl { font-size: 11px; color: var(--text-dim); text-transform: uppercase; font-weight: 700; }
-.lmp-box .val { font-size: 1.7rem; font-weight: 900; margin-top: 4px; line-height: 1; color: var(--text-main); }
+.lmp-box .val { font-size: 1.7rem; font-weight: 800; margin-top: 4px; line-height: 1; color: var(--text-main); }
 
 /* Radar Controls Bar */
 .radar-controls {
@@ -106,9 +109,9 @@
 }
 .radar-tab:hover { color: var(--text-main); border-color: var(--border-active); }
 .radar-tab.active {
-  background: linear-gradient(135deg, #0284c7, #2563eb);
+  background: #17243B;
   color: #fff; border-color: transparent;
-  box-shadow: 0 4px 15px rgba(37, 99, 235, 0.35);
+  box-shadow: 0 4px 15px rgba(23, 36, 59, 0.35);
 }
 
 .search-box { position: relative; min-width: 260px; }
@@ -137,44 +140,67 @@
 .trade-card {
   background: var(--bg-card);
   border: 1px solid var(--border-card);
+  border-top: 3px solid #D5A64A;
   border-radius: var(--radius-lg);
-  padding: 24px;
+  padding: 20px 20px 18px;
   display: flex;
   flex-direction: column;
+  box-shadow: var(--shadow-sm);
   transition: var(--transition);
 }
+.trade-card.is-sell {
+  border-top-color: #64748B;
+}
 .trade-card:hover {
-  transform: translateY(-4px);
-  border-color: var(--border-active);
+  transform: translateY(-3px);
+  border-color: #D5A64A;
   box-shadow: var(--shadow-card);
 }
+.tc-meta-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--accent-blue);
+  margin-bottom: 6px;
+}
 .tc-top {
-  display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 16px;
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 14px;
 }
-.tc-sym { font-size: 1.3rem; font-weight: 800; color: var(--text-main); }
-.tc-sub { font-size: 11px; color: var(--text-dim); }
+.tc-sym { font-size: 1.2rem; font-weight: 800; color: var(--text-main); letter-spacing: -0.02em; }
+.tc-sub { font-size: 11.5px; color: var(--text-dim); margin-top: 2px; }
 .tc-badge {
-  padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 800; text-transform: uppercase;
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 4px 10px; border-radius: var(--radius-pill); font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; white-space: nowrap; flex-shrink: 0;
 }
-.badge-buy { background: var(--accent-green-dim); border: 1px solid rgba(16, 185, 129, 0.4); color: var(--accent-green); }
-.badge-sell { background: var(--accent-red-dim); border: 1px solid rgba(244, 63, 94, 0.4); color: var(--accent-red); }
-.badge-breakout { background: var(--accent-blue-dim); border: 1px solid rgba(56, 189, 248, 0.4); color: var(--accent-blue); }
-.badge-squeeze { background: var(--accent-purple-dim); border: 1px solid rgba(168, 85, 247, 0.4); color: var(--accent-purple); }
+.badge-buy { background: #D5A64A; border: 1px solid #D5A64A; color: #FFFFFF; }
+.badge-sell { background: #64748B; border: 1px solid #64748B; color: #FFFFFF; }
+.badge-breakout { background: var(--accent-blue-dim); border: 1px solid rgba(213, 166, 74, 0.4); color: var(--accent-blue); }
+.badge-squeeze { background: var(--accent-purple-dim); border: 1px solid rgba(23, 36, 59, 0.4); color: var(--accent-purple); }
 
 .tc-grid-levels {
-  display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;
-  background: var(--bg-surface); border: 1px solid var(--border-subtle);
-  border-radius: 10px; padding: 12px 10px; margin-bottom: 16px;
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;
+  margin-bottom: 14px;
 }
-.tc-lvl { text-align: center; }
-.tc-lvl .l-name { font-size: 10px; color: var(--text-dim); text-transform: uppercase; }
-.tc-lvl .l-val { font-size: 13px; font-weight: 700; margin-top: 2px; }
+.tc-lvl {
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  padding: 8px 10px;
+  text-align: left;
+}
+.tc-lvl .l-name { font-size: 9.5px; font-weight: 700; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.05em; }
+.tc-lvl .l-val { font-size: 13px; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 .tc-confluence-box {
-  background: var(--bg-surface);
+  background: var(--bg-input);
   border: 1px solid var(--border-subtle);
-  padding: 11px 14px; border-radius: var(--radius-sm);
-  font-size: 12px; color: var(--text-muted); line-height: 1.5; margin-bottom: 18px;
+  border-left: 3px solid #D5A64A;
+  padding: 10px 12px; border-radius: 0 8px 8px 0;
+  font-size: 12px; color: var(--text-muted); line-height: 1.55; margin-bottom: 16px;
 }
 .tc-confluence-box strong { color: var(--text-main); }
 
@@ -246,6 +272,24 @@ tr:hover td { background: var(--bg-card-hover); }
 }
 </style>
 <body>
+<div id="fgPageLoader" class="fg-page-loader" role="status" aria-live="polite" aria-label="Loading FinGroww">
+  <div class="fg-loader-stage">
+    <div class="fg-loader-glow"></div>
+    <div class="fg-loader-ring-outer"></div>
+    <div class="fg-loader-ring-inner"></div>
+    <div class="fg-loader-icon-box">
+      <img src="/static/img/fingroww-favicon.png" alt="FinGroww">
+    </div>
+  </div>
+  <div class="fg-loader-meta">
+    <div class="fg-loader-brand">
+      <span>Fin<span class="fg-loader-brand-gold">Groww</span></span>
+      <span class="fg-loader-candles" aria-hidden="true"><i></i><i></i><i></i></span>
+    </div>
+    <div class="fg-loader-sub" id="fgPageLoaderLabel">Initializing Trading Intelligence...</div>
+    <div class="fg-loader-progress" aria-hidden="true"></div>
+  </div>
+</div>
 <div class="bg-ambient-grid"></div>
 
 <!-- Real-time Live Price & Signal Ticker -->
@@ -271,21 +315,15 @@ tr:hover td { background: var(--bg-card-hover); }
 <header class="site-header" id="mainHeader">
   <div class="container nav-wrap">
     <a href="index.html" class="brand" title="FinGroww Home">
-      <div class="brand-icon"><i class="fa-solid fa-arrow-trend-up"></i></div>
-      <div>
-        <div class="brand-name">Fin<span>Groww</span></div>
-        <div class="brand-meta">
-          <span class="live-feed-dot"></span>
-          <span class="brand-badge">Trading Intelligence</span>
-        </div>
-      </div>
+      <img src="/static/img/fingroww-logo-dark.png" alt="FinGroww" class="brand-logo-img brand-logo-dark">
+      <img src="/static/img/fingroww-logo.png" alt="FinGroww" class="brand-logo-img brand-logo-light">
     </a>
 
     <ul class="nav-links">
       <li><a href="index.html"><i class="fa-solid fa-house" style="font-size:11px;"></i> Home</a></li>
-      <li><a href="fingroww_trading_intelligence_NSE.html" style="color:var(--accent-blue);font-weight:700;" title="Live NSE Trading Arena"><i class="fa-solid fa-chart-line" style="font-size:11px;"></i> Live Arena</a></li>
-      <li><a href="ai-auto-paper-trading.html" style="color:var(--accent-green);font-weight:800;" title="Free AI Paper Trading"><i class="fa-solid fa-robot" style="font-size:11px;"></i> AI Paper <span class="nav-pill-free">₹1L FREE</span></a></li>
-      <li><a href="today-options.html" style="color:var(--accent-gold);font-weight:700;" title="Today's 15m Options Radar"><i class="fa-solid fa-bolt" style="font-size:11px;"></i> Today's Options</a></li>
+      <li><a href="fingroww_trading_intelligence_NSE.html" title="Live NSE Trading Arena"><i class="fa-solid fa-chart-line" style="font-size:11px;"></i> Live Arena</a></li>
+      <li><a href="ai-auto-paper-trading.html" title="Free AI Paper Trading"><i class="fa-solid fa-robot" style="font-size:11px;"></i> AI Paper <span class="nav-pill-free">₹1L FREE</span></a></li>
+      <li><a href="today-options.html" title="Today's 15m Options Radar"><i class="fa-solid fa-bolt" style="font-size:11px;"></i> Today's Options</a></li>
       <!-- <li><a href="backtest.html" title="5-Year Backtest Engine"><i class="fa-solid fa-clock-rotate-left" style="font-size:11px;"></i> 5Y Backtest</a></li> -->
       <li><a href="options.html" title="Options Chain &amp; Greeks"><i class="fa-solid fa-layer-group" style="font-size:11px;"></i> Options Chain</a></li>
       <li><a href="trades.html" class="active" title="Stock Radar Scanner"><i class="fa-solid fa-crosshairs" style="font-size:11px;"></i> Stock Radar</a></li>
@@ -315,9 +353,9 @@ tr:hover td { background: var(--bg-card-hover); }
 <div id="mobileDrawer" class="mobile-drawer" aria-hidden="true">
   <div class="mobile-nav-list">
     <a href="index.html"><i class="fa-solid fa-house"></i> Home</a>
-    <a href="fingroww_trading_intelligence_NSE.html" style="color:var(--accent-blue);font-weight:800;"><i class="fa-solid fa-chart-line"></i> Live NSE Trading Arena</a>
-    <a href="ai-auto-paper-trading.html" style="color:var(--accent-green);font-weight:800;"><i class="fa-solid fa-robot"></i> AI Auto Paper (₹1L Free)</a>
-    <a href="today-options.html" style="color:var(--accent-gold);font-weight:800;"><i class="fa-solid fa-bolt"></i> Today's Options Radar</a>
+    <a href="fingroww_trading_intelligence_NSE.html"><i class="fa-solid fa-chart-line"></i> Live NSE Trading Arena</a>
+    <a href="ai-auto-paper-trading.html"><i class="fa-solid fa-robot"></i> AI Auto Paper (₹1L Free)</a>
+    <a href="today-options.html"><i class="fa-solid fa-bolt"></i> Today's Options Radar</a>
     <!-- <a href="backtest.html"><i class="fa-solid fa-clock-rotate-left"></i> 5Y Strategy Backtest</a> -->
     <a href="options.html"><i class="fa-solid fa-layer-group"></i> Options Chain &amp; Greeks</a>
     <a href="trades.html" class="active"><i class="fa-solid fa-crosshairs"></i> Stock Radar (500+ Scanned)</a>
@@ -381,7 +419,7 @@ tr:hover td { background: var(--bg-card-hover); }
     <div class="radar-controls">
       <div class="filter-group">
         <button type="button" class="radar-tab active" onclick="filterRadar('all', this)">All Setups (8)</button>
-        <button type="button" class="radar-tab" onclick="filterRadar('skills11', this)" style="background:rgba(2,132,199,.15);border-color:var(--accent-blue);color:#38bdf8;font-weight:800"><i class="fa-solid fa-bolt"></i> ⚡ 11-Skill Setups</button>
+        <button type="button" class="radar-tab" onclick="filterRadar('skills11', this)" style="background:rgba(23, 36, 59, .15);border-color:var(--accent-blue);color: var(--accent-gold-ink, #17243B);font-weight:800"><i class="fa-solid fa-bolt"></i> ⚡ 11-Skill Setups</button>
         <button type="button" class="radar-tab" onclick="filterRadar('index', this)">Nifty & Bank Nifty</button>
         <button type="button" class="radar-tab" onclick="filterRadar('options', this)">Options Scalp</button>
         <button type="button" class="radar-tab" onclick="filterRadar('stocks', this)">NSE Equities</button>
@@ -400,7 +438,7 @@ tr:hover td { background: var(--bg-card-hover); }
     <div class="trades-grid" id="tradesGrid">
       <div id="tradesLoadingSpinner" style="grid-column: 1 / -1; text-align: center; padding: 60px 20px; color: var(--text-dim);">
         <i class="fa-solid fa-circle-notch fa-spin" style="font-size: 28px; color: var(--accent-blue); margin-bottom: 12px; display: block;"></i>
-        <div style="font-size: 15px; font-weight: 700; color: var(--text-main);">Syncing Active Trades from MongoDB & 11-Skill Engine...</div>
+        <div style="font-size: 15px; font-weight: 700; color: var(--text-main);">Syncing Active Trades from 11-Skill Engine...</div>
         <div style="font-size: 12px; margin-top: 4px;">Live NSE tick confirmation & 15:15 IST lifecycle check in progress</div>
       </div>
     </div>
@@ -421,9 +459,9 @@ tr:hover td { background: var(--bg-card-hover); }
   <section class="audit-section">
     <div class="container">
       <div style="margin-bottom:24px;">
-        <span class="hero-tag" style="background:var(--accent-green-dim);color:var(--accent-green);border-color:rgba(16,185,129,0.3)">100% Verifiable Data</span>
-        <h2 style="font-size:1.8rem;font-weight:900;color:var(--text-main);">Recent Signal Performance Audit</h2>
-        <p style="color:var(--text-muted);font-size:14px;">Every trade generated by FinGroww is tracked and audited against live candle highs & lows.</p>
+        <span class="hero-tag" style="background:var(--accent-green-dim);color:var(--accent-green);border-color:rgba(213, 166, 74, 0.3)">100% Verifiable Data</span>
+        <h2 class="fg-section-title" style="margin-bottom:6px;">Recent Signal Performance Audit</h2>
+        <p class="fg-section-sub">Every trade generated by FinGroww is tracked and audited against live candle highs & lows.</p>
       </div>
 
       <div class="table-wrap">
@@ -443,7 +481,7 @@ tr:hover td { background: var(--bg-card-hover); }
           <tbody id="auditTableBody">
             <tr>
               <td colspan="8" style="text-align: center; padding: 30px; color: var(--text-dim);">
-                <i class="fa-solid fa-circle-notch fa-spin" style="color: var(--accent-green); margin-right: 8px;"></i> Loading Verified Trade Audit from Database...
+                <i class="fa-solid fa-circle-notch fa-spin" style="color: var(--accent-green); margin-right: 8px;"></i> Loading Verified Trade Audit...
               </td>
             </tr>
           </tbody>
@@ -458,16 +496,10 @@ tr:hover td { background: var(--bg-card-hover); }
   <div class="container">
     <div class="footer-grid">
       <div class="footer-brand">
-        <a href="index.html" class="brand" style="margin-bottom:12px;">
-          <div class="brand-icon"><i class="fa-solid fa-arrow-trend-up"></i></div>
-          <div>
-            <div class="brand-name">Fin<span>Groww</span></div>
-            <div class="brand-meta">
-              <span class="live-feed-dot"></span>
-              <span class="brand-badge">Trading Intelligence</span>
-            </div>
-          </div>
-        </a>
+        <a href="index.html" class="brand" title="FinGroww Home">
+      <img src="/static/img/fingroww-logo-dark.png" alt="FinGroww" class="brand-logo-img brand-logo-dark">
+      <img src="/static/img/fingroww-logo.png" alt="FinGroww" class="brand-logo-img brand-logo-light">
+    </a>
         <p>
           India's institutional-grade quantitative AI trading intelligence platform, free risk-isolated paper trading terminal, and multi-agent autonomous algo swarm for NSE stocks and derivatives.
         </p>
@@ -493,7 +525,7 @@ tr:hover td { background: var(--bg-card-hover); }
           <li><a href="pricing.html"><i class="fa-solid fa-gem" style="font-size:11px;"></i> Subscriptions &amp; Plans</a></li>
           <li><a href="about.html"><i class="fa-solid fa-compass" style="font-size:11px;"></i> About FinGroww</a></li>
           <li><a href="contact.html"><i class="fa-solid fa-headset" style="font-size:11px;color:var(--accent-blue);"></i> Helpline: +91 79841 16859 (Akshay)</a></li>
-          <li><a href="https://wa.me/917984116859" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp" style="font-size:12px;color:#25d366;"></i> WhatsApp Support</a></li>
+          <li><a href="https://wa.me/917984116859" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp" style="font-size:12px;color:var(--accent-gold, #D5A64A);"></i> WhatsApp Support</a></li>
           <li><a href="disclaimer.html"><i class="fa-solid fa-file-contract" style="font-size:11px;"></i> Regulatory Compliance</a></li>
         </ul>
       </div>
@@ -634,32 +666,32 @@ async function fetchDbSignalsForTrades() {
       const subTitle = s.name ? `${s.name} • ${setupTitle}` : `${s.timeframe || "15m"} Quantitative Setup`;
 
       return `
-        <div class="trade-card" data-cat="${cat}" data-sym="${s.symbol}" style="border: 1px solid rgba(2,132,199,0.35); background: linear-gradient(180deg, rgba(2,132,199,0.04), var(--bg-card)); position: relative;">
-          <div style="position: absolute; top: -10px; right: 20px; font-size: 10px; padding: 2px 10px; border-radius: 999px; background: #0c4a6e; border: 1px solid #38bdf8; color: #bae6fd; font-weight: 800; display: flex; align-items: center; gap: 4px;">
-            <i class="fa-solid fa-bolt" style="font-size: 9px;"></i> 11-Skill Active Setup
+        <div class="trade-card ${isBuy ? 'is-buy' : 'is-sell'}" data-cat="${cat}" data-sym="${s.symbol}">
+          <div class="tc-meta-eyebrow">
+            <i class="fa-solid fa-bolt"></i> 11-Skill Active Setup
           </div>
           <div class="tc-top">
-            <div>
+            <div style="min-width:0;">
               <div class="tc-sym mono">${s.symbol}</div>
-              <div class="tc-sub">${subTitle} • ${rvolStr}</div>
+              <div class="tc-sub">${subTitle} &bull; ${rvolStr}</div>
             </div>
-            <span class="tc-badge ${badgeClass}">${badgeText}</span>
+            <span class="tc-badge ${badgeClass}"><i class="fa-solid ${isBuy ? 'fa-arrow-up' : 'fa-arrow-down'}"></i> ${badgeText}</span>
           </div>
 
           <div class="tc-grid-levels mono">
-            <div class="tc-lvl"><div class="l-name">Entry</div><div class="l-val up">₹${Number(s.entry_price).toFixed(2)}</div></div>
+            <div class="tc-lvl"><div class="l-name">Entry Price</div><div class="l-val up">₹${Number(s.entry_price).toFixed(2)}</div></div>
             <div class="tc-lvl"><div class="l-name">Stop (OR-Mid)</div><div class="l-val down">₹${Number(s.stop_loss).toFixed(2)}</div></div>
             <div class="tc-lvl"><div class="l-name">Target 1 (1R)</div><div class="l-val up">₹${Number(s.target_1).toFixed(2)}</div></div>
             <div class="tc-lvl"><div class="l-name">Target 2 (2R)</div><div class="l-val" style="color:var(--accent-gold)">₹${Number(s.target_2).toFixed(2)}</div></div>
           </div>
 
           <div class="tc-confluence-box">
-            <strong>11-Skill Confluence:</strong> ${s.setup_desc || s.confluence || 'Multi-timeframe confluence + Supertrend alignment'} • 15:15 IST Square-off Guard.
+            <strong>11-Skill Confluence:</strong> ${s.setup_desc || s.confluence || 'Multi-timeframe confluence + Supertrend alignment'} &bull; 15:15 IST Square-off Guard.
           </div>
 
           <div class="tc-footer">
-            <span class="tc-win-acc" style="color:var(--accent-green);">🎯 ${s.confidence_score || 88}% Confidence</span>
-            <a href="fingroww_trading_intelligence_NSE.html?tab=skills11&symbol=${encodeURIComponent(s.symbol)}" class="tc-btn">Simulate in 11-Skill Suite →</a>
+            <span class="tc-win-acc" style="color:var(--accent-green);"><i class="fa-solid fa-bullseye"></i> ${s.confidence_score || 88}% Confidence</span>
+            <a href="fingroww_trading_intelligence_NSE.html?tab=skills11&symbol=${encodeURIComponent(s.symbol)}" class="tc-btn">Simulate in 11-Skill Suite &rarr;</a>
           </div>
         </div>
       `;

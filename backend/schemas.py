@@ -251,7 +251,7 @@ class AdminCreateUserRequest(BaseModel):
     trading_profile_name: Optional[str] = Field(default=None, min_length=2, max_length=60)
     mobile_number: Optional[str] = Field(default=None, max_length=20)
     role: Literal["super_admin", "admin", "support", "analyst", "content_manager", "pro_trader", "trader"] = "trader"
-    subscription_plan: Literal["free", "pro_algo_swarm", "enterprise"] = "free"
+    subscription_plan: str = Field(default="free", min_length=2, max_length=40)
     virtual_capital: float = Field(default=100000.0, ge=1000.0, le=100000000.0)
     is_email_verified: bool = True
 
@@ -278,7 +278,8 @@ class AdminUserUpdateRequest(BaseModel):
     mobile_number: Optional[str] = Field(default=None, max_length=20)
     role: Optional[Literal["super_admin", "admin", "support", "analyst", "content_manager", "pro_trader", "trader"]] = None
     account_status: Optional[Literal["active", "suspended", "banned"]] = None
-    subscription_plan: Optional[Literal["free", "pro_algo_swarm", "enterprise"]] = None
+    subscription_plan: Optional[str] = Field(default=None, min_length=2, max_length=40)
+    virtual_capital: Optional[float] = Field(default=None, ge=1000.0, le=100000000.0)
     is_email_verified: Optional[bool] = None
     new_password: Optional[str] = Field(default=None, max_length=128)
 
@@ -293,12 +294,27 @@ class AdminUserUpdateRequest(BaseModel):
 
 
 class AdminSubscriptionUpdateRequest(BaseModel):
-    plan_code: Literal["free", "pro_algo_swarm", "enterprise"]
+    plan_code: str = Field(..., min_length=2, max_length=40)
     reason: str = Field(default="Admin override", max_length=300)
 
 
+class FeatureFlagCreateRequest(BaseModel):
+    key: str = Field(..., min_length=3, max_length=60)
+    enabled: bool = True
+    description: str = Field(default="", max_length=300)
+
+    @field_validator("key")
+    @classmethod
+    def normalize_key(cls, v: str) -> str:
+        val = v.strip().lower().replace("-", "_").replace(" ", "_")
+        if not val or not all(c.isalnum() or c == "_" for c in val):
+            raise ValueError("Feature flag key must use lowercase letters, digits, or underscores")
+        return val
+
+
 class FeatureFlagUpdateRequest(BaseModel):
-    enabled: bool
+    enabled: Optional[bool] = None
+    description: Optional[str] = Field(default=None, max_length=300)
 
 
 class SupportTicketCreateRequest(BaseModel):
@@ -311,6 +327,91 @@ class SupportTicketCreateRequest(BaseModel):
 class SupportTicketReplyRequest(BaseModel):
     reply_message: str = Field(..., min_length=2, max_length=3000)
     status: Optional[Literal["open", "investigating", "resolved"]] = None
+
+
+class AdminTicketCreateRequest(BaseModel):
+    user_id: Optional[str] = Field(default=None, max_length=80)
+    user_email: Optional[str] = Field(default=None, max_length=254)
+    subject: str = Field(..., min_length=3, max_length=150)
+    message: str = Field(..., min_length=3, max_length=3000)
+    priority: Literal["low", "medium", "urgent"] = "medium"
+    category: Literal["account", "paper_trading", "billing", "bug_report", "other"] = "other"
+    status: Literal["open", "investigating", "resolved"] = "open"
+
+
+class AdminTicketUpdateRequest(BaseModel):
+    status: Optional[Literal["open", "investigating", "resolved"]] = None
+    priority: Optional[Literal["low", "medium", "urgent"]] = None
+    subject: Optional[str] = Field(default=None, min_length=3, max_length=150)
+
+
+class AdminSignalCreateRequest(BaseModel):
+    symbol: str = Field(..., min_length=1, max_length=40)
+    side: Literal["BUY", "SELL"] = "BUY"
+    timeframe: Literal["1m", "5m", "15m", "1h", "1d"] = "15m"
+    entry_price: float = Field(..., gt=0)
+    stop_loss: float = Field(..., gt=0)
+    target_1: float = Field(..., gt=0)
+    target_2: Optional[float] = Field(default=None, gt=0)
+    strategy: str = Field(default="15m Fib Golden Zone", min_length=2, max_length=100)
+    confidence: int = Field(default=80, ge=0, le=100)
+    status: Literal["ACTIVE", "WIN", "LOSS", "CANCELLED"] = "ACTIVE"
+    notes: str = Field(default="", max_length=1000)
+
+
+class AdminSignalUpdateRequest(BaseModel):
+    symbol: Optional[str] = Field(default=None, min_length=1, max_length=40)
+    side: Optional[Literal["BUY", "SELL"]] = None
+    timeframe: Optional[Literal["1m", "5m", "15m", "1h", "1d"]] = None
+    entry_price: Optional[float] = Field(default=None, gt=0)
+    stop_loss: Optional[float] = Field(default=None, gt=0)
+    target_1: Optional[float] = Field(default=None, gt=0)
+    target_2: Optional[float] = Field(default=None, gt=0)
+    strategy: Optional[str] = Field(default=None, min_length=2, max_length=100)
+    confidence: Optional[int] = Field(default=None, ge=0, le=100)
+    status: Optional[Literal["ACTIVE", "WIN", "LOSS", "CANCELLED"]] = None
+    notes: Optional[str] = Field(default=None, max_length=1000)
+
+
+class AdminPlanCreateRequest(BaseModel):
+    plan_code: str = Field(..., min_length=2, max_length=40)
+    name: str = Field(..., min_length=2, max_length=80)
+    price_inr: float = Field(default=0.0, ge=0.0, le=1000000.0)
+    billing_cycle: Literal["forever", "monthly", "quarterly", "annual"] = "monthly"
+    max_paper_accounts: int = Field(default=5, ge=1, le=100)
+    features: List[str] = Field(default_factory=list, max_length=20)
+    is_active: bool = True
+
+    @field_validator("plan_code")
+    @classmethod
+    def normalize_plan_code(cls, v: str) -> str:
+        val = v.strip().lower().replace("-", "_").replace(" ", "_")
+        if not val or not all(c.isalnum() or c == "_" for c in val):
+            raise ValueError("Plan code must use lowercase letters, digits, or underscores")
+        return val
+
+
+class AdminPlanUpdateRequest(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=2, max_length=80)
+    price_inr: Optional[float] = Field(default=None, ge=0.0, le=1000000.0)
+    billing_cycle: Optional[Literal["forever", "monthly", "quarterly", "annual"]] = None
+    max_paper_accounts: Optional[int] = Field(default=None, ge=1, le=100)
+    features: Optional[List[str]] = Field(default=None, max_length=20)
+    is_active: Optional[bool] = None
+
+
+class AdminPaperAccountUpdateRequest(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=2, max_length=60)
+    virtual_capital: Optional[float] = Field(default=None, ge=1000.0, le=100000000.0)
+    available_balance: Optional[float] = Field(default=None, ge=0.0, le=100000000.0)
+    reset_positions: bool = False
+
+
+class AdminBroadcastCreateRequest(BaseModel):
+    title: str = Field(..., min_length=2, max_length=120)
+    message: str = Field(..., min_length=3, max_length=2000)
+    category: Literal["announcement", "system", "trading_alert", "billing", "support"] = "announcement"
+    target_user_id: Optional[str] = Field(default=None, max_length=80)
 
 
 # -------------------------------------------------------------------------

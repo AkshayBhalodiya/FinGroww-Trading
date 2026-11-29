@@ -122,11 +122,19 @@
     window.EventSource.prototype = NativeES.prototype;
   }
   
-  // Initialize theme from storage or system preference
+  // Initialize theme from storage (default: Midnight Explorer 'light')
+  const PALETTE_MIGRATION_KEY = 'fg_palette_midnight_v1';
+  try {
+    if (!localStorage.getItem(PALETTE_MIGRATION_KEY)) {
+      localStorage.setItem(THEME_KEY, 'light');
+      localStorage.setItem(PALETTE_MIGRATION_KEY, '1');
+    }
+  } catch (_) {}
+
   function getPreferredTheme() {
     const saved = localStorage.getItem(THEME_KEY);
-    if (saved) return saved;
-    return window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+    if (saved === 'light' || saved === 'dark') return saved;
+    return 'light';
   }
 
   function applyTheme(theme) {
@@ -159,6 +167,137 @@
   const initialTheme = getPreferredTheme();
   applyTheme(initialTheme);
 
+  // Global Animated Favicon Page Loader Controller
+  const LOADER_START_TS = Date.now();
+  const LOADER_MIN_MS = 320;
+  const LOADER_MAX_MS = 1450;
+  let loaderSafetyTimer = null;
+
+  const PAGE_LOADER_LABELS = {
+    '': 'Loading Market Intelligence...',
+    'index.html': 'Loading Market Intelligence...',
+    'ai-auto-paper-trading.html': 'Syncing AI Paper & Live Terminal...',
+    'options.html': 'Loading Institutional Option Chain...',
+    'today-options.html': 'Scanning Today Options Radar...',
+    'fingroww_trading_intelligence_nse.html': 'Analyzing NSE Live Stock Radar...',
+    'ai-agents.html': 'Waking Autonomous Quant Swarm...',
+    'pricing.html': 'Loading Institutional Plans...',
+    'auth.html': 'Preparing Secure Account Workspace...',
+    'admin.html': 'Loading Admin Control Centre...',
+    'dashboard.html': 'Loading Trader Workspace...',
+    'trades.html': 'Loading Live Trade Book...',
+    'journal.html': 'Opening Trading Journal...',
+    'accuracy.html': 'Loading Accuracy & Telemetry...',
+    'about.html': 'Loading FinGroww Platform...',
+    'contact.html': 'Loading Support Desk...',
+    'disclaimer.html': 'Loading Disclosures...'
+  };
+
+  function getLoaderLabelForSlug(slug) {
+    const key = String(slug || '').toLowerCase();
+    return PAGE_LOADER_LABELS[key] || 'Loading FinGroww Workspace...';
+  }
+
+  function ensureLoaderElement() {
+    let loader = document.getElementById('fgPageLoader');
+    if (!loader && document.body) {
+      loader = document.createElement('div');
+      loader.id = 'fgPageLoader';
+      loader.className = 'fg-page-loader';
+      loader.setAttribute('role', 'status');
+      loader.setAttribute('aria-live', 'polite');
+      loader.setAttribute('aria-label', 'Loading FinGroww');
+      loader.innerHTML =
+        '<div class="fg-loader-stage">' +
+          '<div class="fg-loader-glow"></div>' +
+          '<div class="fg-loader-ring-outer"></div>' +
+          '<div class="fg-loader-ring-inner"></div>' +
+          '<div class="fg-loader-icon-box"><img src="/static/img/fingroww-favicon.png" alt="FinGroww"></div>' +
+        '</div>' +
+        '<div class="fg-loader-meta">' +
+          '<div class="fg-loader-brand"><span>Fin<span class="fg-loader-brand-gold">Groww</span></span><span class="fg-loader-candles" aria-hidden="true"><i></i><i></i><i></i></span></div>' +
+          '<div class="fg-loader-sub" id="fgPageLoaderLabel">Initializing Trading Intelligence...</div>' +
+          '<div class="fg-loader-progress" aria-hidden="true"></div>' +
+        '</div>';
+      document.body.insertBefore(loader, document.body.firstChild);
+    }
+    return loader;
+  }
+
+  function setLoaderLabel(text) {
+    const el = document.getElementById('fgPageLoaderLabel');
+    if (el && text) el.textContent = text;
+  }
+
+  function hidePageLoader(immediate) {
+    const loader = document.getElementById('fgPageLoader');
+    if (!loader) return;
+    if (loaderSafetyTimer) {
+      clearTimeout(loaderSafetyTimer);
+      loaderSafetyTimer = null;
+    }
+    if (immediate) {
+      loader.classList.add('fg-loader-hidden');
+      return;
+    }
+    const elapsed = Date.now() - LOADER_START_TS;
+    const waitMs = Math.max(0, LOADER_MIN_MS - elapsed);
+    setTimeout(() => {
+      const current = document.getElementById('fgPageLoader');
+      if (current) current.classList.add('fg-loader-hidden');
+    }, waitMs);
+  }
+
+  function showPageLoader(customLabel, autoHideMs) {
+    const loader = ensureLoaderElement();
+    if (!loader) return;
+    setLoaderLabel(customLabel || getLoaderLabelForSlug(getCurrentRouteSlug()));
+    loader.classList.remove('fg-loader-hidden');
+    if (loaderSafetyTimer) clearTimeout(loaderSafetyTimer);
+    if (autoHideMs && autoHideMs > 0) {
+      loaderSafetyTimer = setTimeout(() => hidePageLoader(true), autoHideMs);
+    }
+  }
+
+  window.FinGrowwLoader = {
+    show: showPageLoader,
+    hide: hidePageLoader
+  };
+
+  setLoaderLabel(getLoaderLabelForSlug(getCurrentRouteSlug()));
+  loaderSafetyTimer = setTimeout(() => hidePageLoader(true), LOADER_MAX_MS);
+  if (document.readyState === 'complete') {
+    hidePageLoader(false);
+  } else {
+    window.addEventListener('load', () => hidePageLoader(false), { once: true });
+    document.addEventListener('DOMContentLoaded', () => {
+      setLoaderLabel(getLoaderLabelForSlug(getCurrentRouteSlug()));
+      setTimeout(() => hidePageLoader(false), 650);
+    }, { once: true });
+  }
+  window.addEventListener('pageshow', (e) => {
+    if (e.persisted || document.readyState === 'complete') {
+      hidePageLoader(true);
+    }
+  });
+
+  // Seamless Favicon Page Transition on internal link navigation
+  document.addEventListener('click', (e) => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const anchor = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+    if (!anchor) return;
+    const rawHref = (anchor.getAttribute('href') || '').trim();
+    if (!rawHref || rawHref.startsWith('#') || rawHref.startsWith('javascript:') || rawHref.startsWith('mailto:') || rawHref.startsWith('tel:')) return;
+    if (anchor.hasAttribute('download') || (anchor.getAttribute('target') && anchor.getAttribute('target') !== '_self')) return;
+    try {
+      const targetUrl = new URL(anchor.href, window.location.href);
+      if (targetUrl.origin !== window.location.origin) return;
+      if (targetUrl.pathname === window.location.pathname && targetUrl.search === window.location.search) return;
+      const targetSlug = (targetUrl.pathname.replace(/\/+$/, '').split('/').pop() || '').toLowerCase();
+      showPageLoader(getLoaderLabelForSlug(targetSlug), 2600);
+    } catch (_) {}
+  }, false);
+
   // Setup DOM elements once ready
   document.addEventListener('DOMContentLoaded', () => {
     applyTheme(getPreferredTheme());
@@ -179,7 +318,7 @@
     // Header elevation on scroll + active link + Account / Super Admin sync
     try {
       if ('caches' in window) {
-        caches.keys().then(keys => keys.forEach(k => { if (k.startsWith('fingroww-') && k !== 'fingroww-v2.0') caches.delete(k); })).catch(() => {});
+        caches.keys().then(keys => keys.forEach(k => { if (k.startsWith('fingroww-') && k !== 'fingroww-v2.32') caches.delete(k); })).catch(() => {});
       }
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.getRegistrations().then(regs => regs.forEach(r => r.update())).catch(() => {});
@@ -304,7 +443,7 @@
             drawerAdmLink = document.createElement('a');
             drawerAdmLink.id = 'drawerAdminLink';
             drawerAdmLink.href = 'admin.html';
-            drawerAdmLink.style.cssText = 'color:var(--accent-blue);font-weight:800;';
+            drawerAdmLink.style.cssText = 'font-weight:700;';
             drawerList.insertBefore(drawerAdmLink, drawerList.firstChild);
           }
           drawerAdmLink.innerHTML = `<i class="fa-solid fa-shield-halved"></i> ${role === 'super_admin' ? 'Super Admin Console' : 'Admin Console'}`;

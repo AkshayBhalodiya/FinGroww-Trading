@@ -1,10 +1,13 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="icon" type="image/png" sizes="64x64" href="/favicon.png">
+<link rel="apple-touch-icon" href="/static/img/fingroww-favicon.png">
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#030712">
+<meta name="theme-color" content="#F4F1EA">
 <title>Today's Options Trading Radar & 15m Golden Zone Signals — FinGroww</title>
 <meta name="description" content="Live today's options trading signals governed by the 15-minute Fibonacci Golden Zone (0.50-0.618), VWAP institutional accumulation, and PCR sentiment for Nifty, Bank Nifty, and high-beta NSE stocks.">
 <meta name="keywords" content="today options trading signals, 15m fibonacci golden zone radar, nifty options buy signals today, bank nifty options intraday scalp, vwap options trading strategy, live option radar india, options paper trading execution, nse options screener">
@@ -57,7 +60,7 @@
 <style>
 /* Dedicated Styles for Today's Options Live Setup Radar */
 .hero-radar {
-  padding: 36px 0 24px;
+  padding: 44px 0 28px;
   position: relative;
 }
 
@@ -76,37 +79,34 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 14px;
-  background: rgba(245, 158, 11, 0.12);
-  border: 1px solid rgba(245, 158, 11, 0.35);
+  padding: 5px 15px;
+  background: var(--accent-blue-dim);
+  border: 1px solid rgba(213, 166, 74, 0.35);
   border-radius: var(--radius-pill, 9999px);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 800;
-  color: #fbbf24;
-  margin-bottom: 12px;
-  backdrop-filter: blur(8px);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--accent-blue);
+  margin-bottom: 16px;
 }
 
 .hero-title {
-  font-size: clamp(2rem, 3.8vw, 2.75rem);
-  font-weight: 900;
+  font-size: clamp(2.1rem, 4.2vw, 3.15rem);
+  font-weight: 800;
   letter-spacing: -0.03em;
-  line-height: 1.18;
-  margin-bottom: 12px;
-  background: linear-gradient(135deg, #ffffff 0%, #cbd5e1 50%, #94a3b8 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+  line-height: 1.12;
+  margin-bottom: 14px;
+  color: var(--text-main);
 }
 
 .hero-title span {
-  background: linear-gradient(135deg, #f59e0b 0%, #fbbf24 50%, #10b981 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: var(--accent-gold-ink, #17243B);
 }
 
 .hero-desc {
-  font-size: 1.05rem;
-  color: var(--text-muted, #94a3b8);
+  font-size: 1.02rem;
+  color: var(--text-muted, #64748B);
   max-width: 720px;
   line-height: 1.6;
 }
@@ -131,7 +131,7 @@
 }
 
 .m-card {
-  background: var(--bg-card, rgba(15, 23, 42, 0.8));
+  background: var(--bg-card, rgba(23, 36, 59, 0.8));
   border: 1px solid var(--border-card, rgba(255, 255, 255, 0.1));
   border-radius: var(--radius-lg, 16px);
   padding: 16px 18px;
@@ -145,25 +145,25 @@
 .m-card:hover {
   transform: translateY(-3px);
   border-color: rgba(255, 255, 255, 0.25);
-  box-shadow: 0 12px 30px rgba(0,0,0,0.3);
+  box-shadow: 0 12px 30px rgba(23, 36, 59, 0.3);
 }
 
 .m-card::before {
   display: none;
 }
 
-.m-card.state-wait { border-color: rgba(245, 158, 11, 0.3); }
-.m-card.state-buy { border-color: rgba(16, 185, 129, 0.35); }
-.m-card.state-process { border-color: rgba(56, 189, 248, 0.35); }
-.m-card.state-completed { border-color: rgba(168, 85, 247, 0.32); }
-.m-card.state-cancelled { border-color: rgba(244, 63, 94, 0.32); }
+.m-card.state-wait { border-color: rgba(213, 166, 74, 0.3); }
+.m-card.state-buy { border-color: rgba(213, 166, 74, 0.35); }
+.m-card.state-process { border-color: rgba(213, 166, 74, 0.35); }
+.m-card.state-completed { border-color: rgba(23, 36, 59, 0.32); }
+.m-card.state-cancelled { border-color: rgba(100, 116, 139, 0.32); }
 
 .m-card .m-label {
   font-size: 11px;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--text-dim, #8b9bb4);
+  color: var(--text-dim, #64748B);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -171,25 +171,25 @@
 
 .m-card .m-value {
   font-size: 2rem;
-  font-weight: 900;
+  font-weight: 800;
   margin-top: 6px;
   line-height: 1;
-  font-family: var(--font-mono, monospace);
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  color: var(--text-main, #f8fafc);
+  color: var(--text-main, #FFFFFF);
 }
 
 .m-card .m-sub {
   font-size: 11px;
   font-weight: 600;
   margin-top: 6px;
-  color: var(--text-muted, #94a3b8);
+  color: var(--text-muted, #64748B);
 }
 
 /* Strategy Rules Banner */
 .gz-rules-banner {
-  background: linear-gradient(135deg, rgba(245, 158, 11, 0.08) 0%, rgba(16, 185, 129, 0.08) 50%, rgba(168, 85, 247, 0.08) 100%);
-  border: 1px solid rgba(245, 158, 11, 0.25);
+  background: var(--bg-card, #FFFFFF);
+  border: 1px solid rgba(213, 166, 74, 0.25);
   border-radius: var(--radius-lg, 16px);
   padding: 22px 28px;
   margin-bottom: 30px;
@@ -211,26 +211,26 @@
   width: 52px;
   height: 52px;
   border-radius: 14px;
-  background: linear-gradient(135deg, #f59e0b, #d97706);
-  color: #fff;
+  background: #D5A64A;
+  color: #FFFFFF;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 22px;
-  box-shadow: 0 8px 20px rgba(245, 158, 11, 0.3);
+  box-shadow: 0 8px 20px rgba(213, 166, 74, 0.3);
   flex-shrink: 0;
 }
 
 .gz-title {
   font-size: 1.15rem;
   font-weight: 800;
-  color: var(--text-main, #f8fafc);
+  color: var(--text-main, #FFFFFF);
   margin-bottom: 4px;
 }
 
 .gz-subtitle {
   font-size: 0.88rem;
-  color: var(--text-muted, #94a3b8);
+  color: var(--text-muted, #64748B);
   line-height: 1.5;
 }
 
@@ -239,10 +239,10 @@
   align-items: center;
   gap: 6px;
   padding: 3px 9px;
-  background: rgba(16, 185, 129, 0.15);
-  border: 1px solid rgba(16, 185, 129, 0.3);
+  background: rgba(213, 166, 74, 0.15);
+  border: 1px solid rgba(213, 166, 74, 0.3);
   border-radius: 999px;
-  color: #34d399;
+  color: var(--accent-gold-ink, #17243B);
   font-size: 11px;
   font-weight: 800;
   margin-left: 8px;
@@ -250,7 +250,7 @@
 
 /* Control & Filter Deck */
 .radar-controls-deck {
-  background: var(--bg-card, rgba(15, 23, 42, 0.8));
+  background: var(--bg-card, rgba(23, 36, 59, 0.8));
   border: 1px solid var(--border-card, rgba(255, 255, 255, 0.1));
   border-radius: var(--radius-lg, 16px);
   padding: 20px 24px;
@@ -259,7 +259,7 @@
   flex-direction: column;
   gap: 16px;
   backdrop-filter: blur(16px);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 10px 30px rgba(23, 36, 59, 0.25);
 }
 
 .controls-row-top {
@@ -280,9 +280,9 @@
 .status-tab-btn {
   padding: 8px 16px;
   border-radius: 999px;
-  background: var(--bg-surface, #0f172a);
+  background: var(--bg-surface, #17243B);
   border: 1px solid var(--border-card, rgba(255, 255, 255, 0.12));
-  color: var(--text-muted, #94a3b8);
+  color: var(--text-muted, #64748B);
   font-size: 12px;
   font-weight: 800;
   cursor: pointer;
@@ -293,36 +293,38 @@
 }
 
 .status-tab-btn:hover {
-  color: var(--text-main, #f8fafc);
+  color: var(--text-main, #FFFFFF);
   border-color: rgba(255, 255, 255, 0.3);
 }
 
 .status-tab-btn.active {
-  background: linear-gradient(135deg, #0284c7, #2563eb);
+  background: #17243B;
   color: #ffffff;
   border-color: transparent;
-  box-shadow: 0 4px 15px rgba(37, 99, 235, 0.35);
+  box-shadow: 0 4px 15px rgba(23, 36, 59, 0.35);
 }
 
 .status-tab-btn.active.tab-wait {
-  background: linear-gradient(135deg, #d97706, #f59e0b);
-  box-shadow: 0 4px 15px rgba(245, 158, 11, 0.35);
+  background: #D5A64A;
+  box-shadow: 0 4px 15px rgba(213, 166, 74, 0.35);
+  color: #FFFFFF;
 }
 .status-tab-btn.active.tab-buy {
-  background: linear-gradient(135deg, #059669, #10b981);
-  box-shadow: 0 4px 15px rgba(16, 185, 129, 0.35);
+  background: #D5A64A;
+  box-shadow: 0 4px 15px rgba(213, 166, 74, 0.35);
+  color: #FFFFFF;
 }
 .status-tab-btn.active.tab-process {
-  background: linear-gradient(135deg, #0891b2, #06b6d4);
-  box-shadow: 0 4px 15px rgba(6, 182, 212, 0.35);
+  background: #17243B;
+  box-shadow: 0 4px 15px rgba(23, 36, 59, 0.35);
 }
 .status-tab-btn.active.tab-completed {
-  background: linear-gradient(135deg, #7c3aed, #a855f7);
-  box-shadow: 0 4px 15px rgba(168, 85, 247, 0.35);
+  background: #17243B;
+  box-shadow: 0 4px 15px rgba(23, 36, 59, 0.35);
 }
 .status-tab-btn.active.tab-cancelled {
-  background: linear-gradient(135deg, #e11d48, #f43f5e);
-  box-shadow: 0 4px 15px rgba(244, 63, 94, 0.35);
+  background: #17243B;
+  box-shadow: 0 4px 15px rgba(100, 116, 139, 0.35);
 }
 
 .count-badge {
@@ -352,11 +354,11 @@
 
 .search-input-wrap input {
   width: 100%;
-  background: var(--bg-surface, #0f172a);
+  background: var(--bg-surface, #17243B);
   border: 1px solid var(--border-card, rgba(255, 255, 255, 0.12));
   border-radius: 999px;
   padding: 9px 16px 9px 38px;
-  color: var(--text-main, #f8fafc);
+  color: var(--text-main, #FFFFFF);
   font-family: inherit;
   font-size: 13px;
   font-weight: 600;
@@ -365,7 +367,7 @@
 }
 
 .search-input-wrap input:focus {
-  border-color: var(--accent-blue, #38bdf8);
+  border-color: var(--accent-blue, #D5A64A);
 }
 
 .search-input-wrap .search-icon {
@@ -385,11 +387,11 @@
 }
 
 .filter-select {
-  background: var(--bg-surface, #0f172a);
+  background: var(--bg-surface, #17243B);
   border: 1px solid var(--border-card, rgba(255, 255, 255, 0.12));
   border-radius: 8px;
   padding: 8px 12px;
-  color: var(--text-main, #f8fafc);
+  color: var(--text-main, #FFFFFF);
   font-family: inherit;
   font-size: 12px;
   font-weight: 700;
@@ -400,9 +402,9 @@
 .btn-icon-toggle {
   padding: 8px 14px;
   border-radius: 8px;
-  background: var(--bg-surface, #0f172a);
+  background: var(--bg-surface, #17243B);
   border: 1px solid var(--border-card, rgba(255, 255, 255, 0.12));
-  color: var(--text-muted, #94a3b8);
+  color: var(--text-muted, #64748B);
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
@@ -413,27 +415,27 @@
 }
 
 .btn-icon-toggle:hover {
-  color: var(--text-main, #f8fafc);
+  color: var(--text-main, #FFFFFF);
   border-color: rgba(255, 255, 255, 0.25);
 }
 
 .btn-icon-toggle.active {
-  background: rgba(16, 185, 129, 0.15);
-  border-color: rgba(16, 185, 129, 0.4);
-  color: #34d399;
+  background: rgba(213, 166, 74, 0.15);
+  border-color: rgba(213, 166, 74, 0.4);
+  color: var(--accent-gold-ink, #17243B);
 }
 
 .btn-add-setup {
-  background: linear-gradient(135deg, #f59e0b, #d97706);
+  background: #D5A64A;
   border: none;
-  color: #fff;
+  color: #FFFFFF;
   font-weight: 800;
-  box-shadow: 0 4px 12px rgba(245, 158, 11, 0.3);
+  box-shadow: 0 4px 12px rgba(213, 166, 74, 0.3);
 }
 
 .btn-add-setup:hover {
   transform: translateY(-1px);
-  box-shadow: 0 6px 16px rgba(245, 158, 11, 0.4);
+  box-shadow: 0 6px 16px rgba(213, 166, 74, 0.4);
 }
 
 /* Setups Grid */
@@ -460,7 +462,7 @@
 
 /* Option Setup Card */
 .op-card {
-  background: var(--bg-card, rgba(15, 23, 42, 0.8));
+  background: var(--bg-card, rgba(23, 36, 59, 0.8));
   border: 1px solid var(--border-card, rgba(255, 255, 255, 0.1));
   border-radius: var(--radius-lg, 18px);
   padding: 22px;
@@ -468,7 +470,7 @@
   flex-direction: column;
   justify-content: space-between;
   backdrop-filter: blur(16px);
-  box-shadow: var(--shadow-card, 0 10px 30px rgba(0,0,0,0.25));
+  box-shadow: var(--shadow-card, 0 10px 30px rgba(23, 36, 59, 0.25));
   transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.3s ease, box-shadow 0.3s ease;
   position: relative;
   overflow: hidden;
@@ -476,16 +478,16 @@
 
 .op-card:hover {
   transform: translateY(-4px);
-  border-color: rgba(56, 189, 248, 0.35);
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+  border-color: rgba(213, 166, 74, 0.35);
+  box-shadow: 0 20px 40px rgba(23, 36, 59, 0.4);
 }
 
 /* State top accent line & glow */
-.op-card.state-wait { border-top: 3px solid #f59e0b; }
-.op-card.state-buy { border-top: 3px solid #10b981; box-shadow: 0 0 25px rgba(16, 185, 129, 0.15); }
-.op-card.state-in_process { border-top: 3px solid #06b6d4; box-shadow: 0 0 25px rgba(6, 182, 212, 0.15); }
-.op-card.state-completed { border-top: 3px solid #a855f7; }
-.op-card.state-cancelled { border-top: 3px solid #f43f5e; opacity: 0.82; }
+.op-card.state-wait { border-top: 3px solid #D5A64A; }
+.op-card.state-buy { border-top: 3px solid #D5A64A; box-shadow: 0 0 25px rgba(213, 166, 74, 0.15); }
+.op-card.state-in_process { border-top: 3px solid #D5A64A; box-shadow: 0 0 25px rgba(23, 36, 59, 0.15); }
+.op-card.state-completed { border-top: 3px solid #D5A64A; }
+.op-card.state-cancelled { border-top: 3px solid #64748B; opacity: 0.82; }
 
 .op-card-header {
   display: flex;
@@ -496,8 +498,8 @@
 
 .op-symbol-title {
   font-size: 1.25rem;
-  font-weight: 900;
-  color: var(--text-main, #f8fafc);
+  font-weight: 800;
+  color: var(--text-main, #FFFFFF);
   display: flex;
   align-items: center;
   gap: 8px;
@@ -507,21 +509,21 @@
 .op-tag-ce {
   padding: 2px 8px;
   border-radius: 6px;
-  background: rgba(16, 185, 129, 0.15);
-  border: 1px solid rgba(16, 185, 129, 0.35);
-  color: #34d399;
+  background: rgba(213, 166, 74, 0.15);
+  border: 1px solid rgba(213, 166, 74, 0.35);
+  color: var(--accent-gold-ink, #17243B);
   font-size: 11px;
-  font-weight: 900;
+  font-weight: 800;
 }
 
 .op-tag-pe {
   padding: 2px 8px;
   border-radius: 6px;
-  background: rgba(244, 63, 94, 0.15);
-  border: 1px solid rgba(244, 63, 94, 0.35);
-  color: #fb7185;
+  background: rgba(100, 116, 139, 0.15);
+  border: 1px solid rgba(100, 116, 139, 0.35);
+  color: var(--text-dim);
   font-size: 11px;
-  font-weight: 900;
+  font-weight: 800;
 }
 
 .op-meta-sub {
@@ -536,7 +538,7 @@
   padding: 6px 12px;
   border-radius: 999px;
   font-size: 11px;
-  font-weight: 900;
+  font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   display: inline-flex;
@@ -545,50 +547,50 @@
 }
 
 .state-indicator-badge.wait {
-  background: rgba(245, 158, 11, 0.15);
-  border: 1px solid rgba(245, 158, 11, 0.4);
-  color: #fbbf24;
+  background: rgba(213, 166, 74, 0.15);
+  border: 1px solid rgba(213, 166, 74, 0.4);
+  color: var(--accent-gold-ink, #17243B);
 }
 
 .state-indicator-badge.buy {
-  background: rgba(16, 185, 129, 0.2);
-  border: 1px solid rgba(16, 185, 129, 0.5);
-  color: #34d399;
+  background: rgba(213, 166, 74, 0.2);
+  border: 1px solid rgba(213, 166, 74, 0.5);
+  color: var(--accent-gold-ink, #17243B);
   animation: pulseGreen 2s infinite;
 }
 
 .state-indicator-badge.in_process {
-  background: rgba(6, 182, 212, 0.2);
-  border: 1px solid rgba(6, 182, 212, 0.5);
-  color: #38bdf8;
+  background: rgba(23, 36, 59, 0.2);
+  border: 1px solid rgba(23, 36, 59, 0.5);
+  color: var(--accent-gold-ink, #17243B);
   animation: pulseCyan 2s infinite;
 }
 
 .state-indicator-badge.completed {
-  background: rgba(168, 85, 247, 0.2);
-  border: 1px solid rgba(168, 85, 247, 0.5);
-  color: #c084fc;
+  background: rgba(23, 36, 59, 0.2);
+  border: 1px solid rgba(23, 36, 59, 0.5);
+  color: var(--accent-gold-ink, #17243B);
 }
 
 .state-indicator-badge.cancelled {
-  background: rgba(244, 63, 94, 0.15);
-  border: 1px solid rgba(244, 63, 94, 0.4);
-  color: #fb7185;
+  background: rgba(100, 116, 139, 0.15);
+  border: 1px solid rgba(100, 116, 139, 0.4);
+  color: var(--text-dim);
 }
 
 @keyframes pulseGreen {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4); }
-  50% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+  0%, 100% { box-shadow: 0 0 0 0 rgba(213, 166, 74, 0.4); }
+  50% { box-shadow: 0 0 0 8px rgba(213, 166, 74, 0); }
 }
 
 @keyframes pulseCyan {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(6, 182, 212, 0.4); }
-  50% { box-shadow: 0 0 0 8px rgba(6, 182, 212, 0); }
+  0%, 100% { box-shadow: 0 0 0 0 rgba(23, 36, 59, 0.4); }
+  50% { box-shadow: 0 0 0 8px rgba(23, 36, 59, 0); }
 }
 
 /* Price HUD Grid inside card */
 .price-hud-box {
-  background: var(--bg-surface, #0f172a);
+  background: var(--bg-surface, #17243B);
   border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
   border-radius: var(--radius-md, 12px);
   padding: 14px;
@@ -614,15 +616,15 @@
 .hud-item .h-val {
   font-size: 1.1rem;
   font-weight: 800;
-  font-family: var(--font-mono, monospace);
-  color: var(--text-main, #f8fafc);
+  font-family: var(--font-mono);
+  color: var(--text-main, #FFFFFF);
   margin-top: 2px;
 }
 
-.hud-item .h-val.highlight-buy { color: #34d399; }
-.hud-item .h-val.highlight-wait { color: #fbbf24; }
-.hud-item .h-val.highlight-target { color: #c084fc; }
-.hud-item .h-val.highlight-sl { color: #fb7185; }
+.hud-item .h-val.highlight-buy { color: var(--accent-gold-ink, #17243B); }
+.hud-item .h-val.highlight-wait { color: var(--accent-gold-ink, #17243B); }
+.hud-item .h-val.highlight-target { color: var(--accent-gold-ink, #17243B); }
+.hud-item .h-val.highlight-sl { color: var(--text-dim); }
 
 /* Dynamic Status Banner inside Card */
 .card-state-banner {
@@ -637,33 +639,33 @@
 }
 
 .card-state-banner.wait {
-  background: rgba(245, 158, 11, 0.1);
-  border: 1px dashed rgba(245, 158, 11, 0.3);
-  color: #f59e0b;
+  background: rgba(213, 166, 74, 0.1);
+  border: 1px dashed rgba(213, 166, 74, 0.3);
+  color: var(--accent-gold-ink, #17243B);
 }
 
 .card-state-banner.buy {
-  background: rgba(16, 185, 129, 0.12);
-  border: 1px solid rgba(16, 185, 129, 0.35);
-  color: #10b981;
+  background: rgba(213, 166, 74, 0.12);
+  border: 1px solid rgba(213, 166, 74, 0.35);
+  color: var(--accent-gold-ink, #17243B);
 }
 
 .card-state-banner.in_process {
-  background: rgba(6, 182, 212, 0.12);
-  border: 1px solid rgba(6, 182, 212, 0.35);
-  color: #06b6d4;
+  background: rgba(23, 36, 59, 0.12);
+  border: 1px solid rgba(23, 36, 59, 0.35);
+  color: var(--accent-gold-ink, #17243B);
 }
 
 .card-state-banner.completed {
-  background: rgba(168, 85, 247, 0.12);
-  border: 1px solid rgba(168, 85, 247, 0.35);
-  color: #a855f7;
+  background: rgba(23, 36, 59, 0.12);
+  border: 1px solid rgba(23, 36, 59, 0.35);
+  color: var(--accent-gold-ink, #17243B);
 }
 
 .card-state-banner.cancelled {
-  background: rgba(244, 63, 94, 0.12);
-  border: 1px dashed rgba(244, 63, 94, 0.35);
-  color: #f43f5e;
+  background: rgba(100, 116, 139, 0.12);
+  border: 1px dashed rgba(100, 116, 139, 0.35);
+  color: var(--text-dim);
 }
 
 /* Mini Fib Bar */
@@ -694,11 +696,17 @@
   transition: width 0.4s ease;
 }
 
-.fib-progress-fill.wait { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
-.fib-progress-fill.buy { background: linear-gradient(90deg, #10b981, #34d399); }
-.fib-progress-fill.in_process { background: linear-gradient(90deg, #06b6d4, #38bdf8); }
-.fib-progress-fill.completed { background: linear-gradient(90deg, #a855f7, #c084fc); }
-.fib-progress-fill.cancelled { background: linear-gradient(90deg, #f43f5e, #fb7185); }
+.fib-progress-fill.wait { background: #D5A64A; }
+.fib-progress-fill.buy { background: #17243B; }
+.fib-progress-fill.in_process { background: #17243B; }
+.fib-progress-fill.completed { background: #17243B; }
+.fib-progress-fill.cancelled { background: #64748B; }
+[data-theme="dark"] .fib-progress-fill.buy,
+[data-theme="dark"] .fib-progress-fill.in_process,
+[data-theme="dark"] .fib-progress-fill.completed { background: #D5A64A; }
+[data-theme="dark"] .fib-progress-fill.cancelled { background: rgba(244, 241, 234, 0.45); }
+[data-theme="dark"] .btn-track { background: rgba(255, 255, 255, 0.08); color: #FFFFFF; border: 1px solid #D5A64A; }
+[data-theme="dark"] .btn-track.active-tracked { background: #D5A64A; color: #FFFFFF; }
 
 /* Rules Badges Row */
 .card-rules-row {
@@ -715,10 +723,10 @@
   border: 1px solid rgba(255, 255, 255, 0.08);
   font-size: 10px;
   font-weight: 700;
-  color: var(--text-muted, #94a3b8);
+  color: var(--text-muted, #64748B);
 }
 
-.rule-chip i { color: #f59e0b; margin-right: 3px; }
+.rule-chip i { color: var(--accent-gold-ink, #17243B); margin-right: 3px; }
 
 /* Card Actions */
 .card-actions-grid {
@@ -731,7 +739,7 @@
 .btn-track {
   padding: 9px 12px;
   border-radius: 10px;
-  background: linear-gradient(135deg, #2563eb, #1d4ed8);
+  background: #17243B;
   border: none;
   color: #fff;
   font-family: inherit;
@@ -743,25 +751,26 @@
   justify-content: center;
   gap: 6px;
   transition: all 0.2s ease;
-  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+  box-shadow: 0 4px 12px rgba(23, 36, 59, 0.25);
 }
 
 .btn-track:hover {
   transform: translateY(-1px);
-  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.35);
+  box-shadow: 0 6px 16px rgba(23, 36, 59, 0.35);
 }
 
 .btn-track.active-tracked {
-  background: linear-gradient(135deg, #059669, #10b981);
-  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.25);
+  background: #D5A64A;
+  box-shadow: 0 4px 12px rgba(213, 166, 74, 0.25);
+  color: #FFFFFF;
 }
 
 .btn-details {
   padding: 9px 12px;
   border-radius: 10px;
-  background: var(--bg-surface, #0f172a);
+  background: var(--bg-surface, #17243B);
   border: 1px solid var(--border-card, rgba(255, 255, 255, 0.15));
-  color: var(--text-main, #f8fafc);
+  color: var(--text-main, #FFFFFF);
   font-family: inherit;
   font-size: 12px;
   font-weight: 800;
@@ -784,9 +793,9 @@
   bottom: 0;
   left: 0;
   right: 0;
-  background: var(--bg-surface, #0a0f1d);
+  background: var(--bg-surface, #FFFFFF);
   border-top: 1px solid var(--border-card, rgba(255, 255, 255, 0.15));
-  box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.8);
+  box-shadow: 0 -10px 40px rgba(23, 36, 59, 0.8);
   z-index: 1000;
   transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
   backdrop-filter: blur(20px);
@@ -798,7 +807,7 @@
 
 .drawer-header {
   padding: 12px 24px;
-  background: var(--bg-card-solid, #0f172a);
+  background: var(--bg-card-solid, #17243B);
   border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
   display: flex;
   align-items: center;
@@ -808,8 +817,8 @@
 
 .drawer-title {
   font-size: 13px;
-  font-weight: 900;
-  color: var(--text-main, #f8fafc);
+  font-weight: 800;
+  color: var(--text-main, #FFFFFF);
   display: flex;
   align-items: center;
   gap: 10px;
@@ -824,12 +833,12 @@
 .d-summary-item {
   font-size: 12px;
   font-weight: 800;
-  color: var(--text-muted, #94a3b8);
+  color: var(--text-muted, #64748B);
 }
 
 .d-summary-item span {
-  font-family: var(--font-mono, monospace);
-  color: var(--text-main, #f8fafc);
+  font-family: var(--font-mono);
+  color: var(--text-main, #FFFFFF);
 }
 
 .drawer-body {
@@ -864,7 +873,7 @@
 .modal-overlay {
   position: fixed;
   top: 0; left: 0; width: 100vw; height: 100vh;
-  background: rgba(3, 7, 18, 0.85);
+  background: rgba(23, 36, 59, 0.85);
   backdrop-filter: blur(12px);
   z-index: 2000;
   display: flex;
@@ -881,14 +890,14 @@
 }
 
 .modal-card {
-  background: var(--bg-surface, #0a0f1d);
+  background: var(--bg-surface, #FFFFFF);
   border: 1px solid var(--border-card, rgba(255, 255, 255, 0.15));
   border-radius: var(--radius-xl, 24px);
   width: 90%;
   max-width: 760px;
   max-height: 90vh;
   overflow-y: auto;
-  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.9);
+  box-shadow: 0 30px 60px rgba(23, 36, 59, 0.9);
   padding: 28px;
   position: relative;
 }
@@ -902,7 +911,7 @@
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.12);
-  color: var(--text-muted, #94a3b8);
+  color: var(--text-muted, #64748B);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -912,8 +921,8 @@
 }
 
 .modal-close-btn:hover {
-  background: rgba(244, 63, 94, 0.2);
-  color: #fb7185;
+  background: rgba(100, 116, 139, 0.2);
+  color: var(--text-dim);
 }
 
 .fib-level-row {
@@ -923,27 +932,45 @@
   padding: 10px 14px;
   border-radius: 8px;
   margin-bottom: 6px;
-  font-family: var(--font-mono, monospace);
+  font-family: var(--font-mono);
   font-size: 13px;
   font-weight: 700;
   background: rgba(255, 255, 255, 0.03);
 }
 
 .fib-level-row.golden-zone {
-  background: rgba(245, 158, 11, 0.15);
-  border: 1px solid rgba(245, 158, 11, 0.4);
-  color: #fbbf24;
+  background: rgba(213, 166, 74, 0.15);
+  border: 1px solid rgba(213, 166, 74, 0.4);
+  color: var(--accent-gold-ink, #17243B);
 }
 
 .fib-level-row.target-level {
-  background: rgba(16, 185, 129, 0.15);
-  border: 1px solid rgba(16, 185, 129, 0.4);
-  color: #34d399;
+  background: rgba(213, 166, 74, 0.15);
+  border: 1px solid rgba(213, 166, 74, 0.4);
+  color: var(--accent-gold-ink, #17243B);
 }
 </style>
 </head>
 
 <body>
+<div id="fgPageLoader" class="fg-page-loader" role="status" aria-live="polite" aria-label="Loading FinGroww">
+  <div class="fg-loader-stage">
+    <div class="fg-loader-glow"></div>
+    <div class="fg-loader-ring-outer"></div>
+    <div class="fg-loader-ring-inner"></div>
+    <div class="fg-loader-icon-box">
+      <img src="/static/img/fingroww-favicon.png" alt="FinGroww">
+    </div>
+  </div>
+  <div class="fg-loader-meta">
+    <div class="fg-loader-brand">
+      <span>Fin<span class="fg-loader-brand-gold">Groww</span></span>
+      <span class="fg-loader-candles" aria-hidden="true"><i></i><i></i><i></i></span>
+    </div>
+    <div class="fg-loader-sub" id="fgPageLoaderLabel">Initializing Trading Intelligence...</div>
+    <div class="fg-loader-progress" aria-hidden="true"></div>
+  </div>
+</div>
 <div class="bg-ambient-grid"></div>
 
 <!-- Real-time Live Price & Signal Ticker -->
@@ -969,21 +996,15 @@
 <header class="site-header" id="mainHeader">
   <div class="container nav-wrap">
     <a href="index.html" class="brand" title="FinGroww Home">
-      <div class="brand-icon"><i class="fa-solid fa-arrow-trend-up"></i></div>
-      <div>
-        <div class="brand-name">Fin<span>Groww</span></div>
-        <div class="brand-meta">
-          <span class="live-feed-dot"></span>
-          <span class="brand-badge">Trading Intelligence</span>
-        </div>
-      </div>
+      <img src="/static/img/fingroww-logo-dark.png" alt="FinGroww" class="brand-logo-img brand-logo-dark">
+      <img src="/static/img/fingroww-logo.png" alt="FinGroww" class="brand-logo-img brand-logo-light">
     </a>
 
     <ul class="nav-links">
       <li><a href="index.html"><i class="fa-solid fa-house" style="font-size:11px;"></i> Home</a></li>
-      <li><a href="fingroww_trading_intelligence_NSE.html" style="color:var(--accent-blue);font-weight:700;" title="Live NSE Trading Arena"><i class="fa-solid fa-chart-line" style="font-size:11px;"></i> Live Arena</a></li>
-      <li><a href="ai-auto-paper-trading.html" style="color:var(--accent-green);font-weight:800;" title="Free AI Paper Trading"><i class="fa-solid fa-robot" style="font-size:11px;"></i> AI Paper <span class="nav-pill-free">₹1L FREE</span></a></li>
-      <li><a href="today-options.html" class="active" style="color:var(--accent-gold);font-weight:700;" title="Today's 15m Options Radar"><i class="fa-solid fa-bolt" style="font-size:11px;"></i> Today's Options</a></li>
+      <li><a href="fingroww_trading_intelligence_NSE.html" title="Live NSE Trading Arena"><i class="fa-solid fa-chart-line" style="font-size:11px;"></i> Live Arena</a></li>
+      <li><a href="ai-auto-paper-trading.html" title="Free AI Paper Trading"><i class="fa-solid fa-robot" style="font-size:11px;"></i> AI Paper <span class="nav-pill-free">₹1L FREE</span></a></li>
+      <li><a href="today-options.html" class="active" title="Today's 15m Options Radar"><i class="fa-solid fa-bolt" style="font-size:11px;"></i> Today's Options</a></li>
       <!-- <li><a href="backtest.html" title="5-Year Backtest Engine"><i class="fa-solid fa-clock-rotate-left" style="font-size:11px;"></i> 5Y Backtest</a></li> -->
       <li><a href="options.html" title="Options Chain &amp; Greeks"><i class="fa-solid fa-layer-group" style="font-size:11px;"></i> Options Chain</a></li>
       <li><a href="trades.html" title="Stock Radar Scanner"><i class="fa-solid fa-crosshairs" style="font-size:11px;"></i> Stock Radar</a></li>
@@ -1013,9 +1034,9 @@
 <div id="mobileDrawer" class="mobile-drawer" aria-hidden="true">
   <div class="mobile-nav-list">
     <a href="index.html"><i class="fa-solid fa-house"></i> Home</a>
-    <a href="fingroww_trading_intelligence_NSE.html" style="color:var(--accent-blue);font-weight:800;"><i class="fa-solid fa-chart-line"></i> Live NSE Trading Arena</a>
-    <a href="ai-auto-paper-trading.html" style="color:var(--accent-green);font-weight:800;"><i class="fa-solid fa-robot"></i> AI Auto Paper (₹1L Free)</a>
-    <a href="today-options.html" class="active" style="color:var(--accent-gold);font-weight:800;"><i class="fa-solid fa-bolt"></i> Today's Options Radar</a>
+    <a href="fingroww_trading_intelligence_NSE.html"><i class="fa-solid fa-chart-line"></i> Live NSE Trading Arena</a>
+    <a href="ai-auto-paper-trading.html"><i class="fa-solid fa-robot"></i> AI Auto Paper (₹1L Free)</a>
+    <a href="today-options.html" class="active"><i class="fa-solid fa-bolt"></i> Today's Options Radar</a>
     <!-- <a href="backtest.html"><i class="fa-solid fa-clock-rotate-left"></i> 5Y Strategy Backtest</a> -->
     <a href="options.html"><i class="fa-solid fa-layer-group"></i> Options Chain &amp; Greeks</a>
     <a href="trades.html"><i class="fa-solid fa-crosshairs"></i> Stock Radar (500+ Scanned)</a>
@@ -1063,13 +1084,13 @@
         <div style="font-size:12px; font-weight:800; color:var(--accent-gold); text-transform:uppercase; letter-spacing:0.08em; margin-bottom:6px">
           <i class="fa-solid fa-satellite"></i> Market Status & Sync
         </div>
-        <div style="font-size:1.15rem; font-weight:900; color:#34d399; font-family:var(--font-mono); line-height:1.2; margin-top:6px" id="liveSyncStatus">
+        <div style="font-size:1.15rem; font-weight: 800; color: var(--accent-gold-ink, #17243B); font-family:var(--font-mono); line-height:1.2; margin-top:6px" id="liveSyncStatus">
           REAL MARKET CONNECTED
         </div>
         <div style="font-size:11px; color:var(--text-muted); margin-top:6px" id="liveSyncTime">
           Last Sync: Live Quote Connected
         </div>
-        <button type="button" onclick="fetchRealLiveData()" class="btn btn-primary btn-sm" style="width:100%; margin-top:14px; background:linear-gradient(135deg,#f59e0b,#d97706); border:none">
+        <button type="button" onclick="fetchRealLiveData()" class="btn btn-primary btn-sm" style="width:100%; margin-top:14px; background:#D5A64A; color: #FFFFFF; border:none">
           <i class="fa-solid fa-rotate"></i> Sync Live Market Quotes
         </button>
       </div>
@@ -1080,7 +1101,7 @@
       <div class="m-card state-wait" onclick="filterByState('WAIT')">
         <div class="m-label">
           <span>⏳ WAIT / FORMING</span>
-          <i class="fa-solid fa-clock-rotate-left" style="color:#f59e0b"></i>
+          <i class="fa-solid fa-clock-rotate-left" style="color: var(--accent-gold-ink, #17243B)"></i>
         </div>
         <div class="m-value" id="cntWait">0</div>
         <div class="m-sub">Golden Zone 0.5 - 0.618</div>
@@ -1089,36 +1110,36 @@
       <div class="m-card state-buy" onclick="filterByState('BUY')">
         <div class="m-label">
           <span>⚡ BUY TRIGGERED</span>
-          <i class="fa-solid fa-bolt" style="color:#10b981"></i>
+          <i class="fa-solid fa-bolt" style="color: var(--accent-gold-ink, #17243B)"></i>
         </div>
-        <div class="m-value" id="cntBuy" style="color:#34d399">0</div>
+        <div class="m-value" id="cntBuy" style="color: var(--accent-gold-ink, #17243B)">0</div>
         <div class="m-sub">Entry Confirmed Today</div>
       </div>
 
       <div class="m-card state-process" onclick="filterByState('IN_PROCESS')">
         <div class="m-label">
           <span>🔄 IN-PROCESS</span>
-          <i class="fa-solid fa-chart-line" style="color:#06b6d4"></i>
+          <i class="fa-solid fa-chart-line" style="color: var(--accent-gold-ink, #17243B)"></i>
         </div>
-        <div class="m-value" id="cntProcess" style="color:#38bdf8">0</div>
+        <div class="m-value" id="cntProcess" style="color: var(--accent-gold-ink, #17243B)">0</div>
         <div class="m-sub">Running Trades (Trailing SL)</div>
       </div>
 
       <div class="m-card state-completed" onclick="filterByState('COMPLETED')">
         <div class="m-label">
           <span>✅ TARGET HIT</span>
-          <i class="fa-solid fa-circle-check" style="color:#a855f7"></i>
+          <i class="fa-solid fa-circle-check" style="color: var(--accent-gold-ink, #17243B)"></i>
         </div>
-        <div class="m-value" id="cntCompleted" style="color:#c084fc">0</div>
+        <div class="m-value" id="cntCompleted" style="color: var(--accent-gold-ink, #17243B)">0</div>
         <div class="m-sub">Profit Locked Today</div>
       </div>
 
       <div class="m-card state-cancelled" onclick="filterByState('CANCELLED')">
         <div class="m-label">
           <span>❌ CANCELLED</span>
-          <i class="fa-solid fa-ban" style="color:#f43f5e"></i>
+          <i class="fa-solid fa-ban" style="color: var(--text-dim)"></i>
         </div>
-        <div class="m-value" id="cntCancelled" style="color:#fb7185">0</div>
+        <div class="m-value" id="cntCancelled" style="color: var(--text-dim)">0</div>
         <div class="m-sub">Out of Zone / SL Broken</div>
       </div>
     </div>
@@ -1141,10 +1162,10 @@
       </div>
 
       <div style="display:flex; gap:10px; flex-wrap:wrap">
-        <button type="button" class="btn btn-outline btn-sm" onclick="openHistoryModal()" style="border-color:rgba(168,85,247,0.5); color:#c084fc">
+        <button type="button" class="btn btn-outline btn-sm" onclick="openHistoryModal()" style="border-color:rgba(23, 36, 59, 0.5); color: var(--accent-gold-ink, #17243B)">
           <i class="fa-solid fa-clock-rotate-left"></i> Today's History Log
         </button>
-        <button type="button" class="btn btn-outline btn-sm" onclick="openRulesModal()" style="border-color:rgba(245,158,11,0.5); color:#fbbf24">
+        <button type="button" class="btn btn-outline btn-sm" onclick="openRulesModal()" style="border-color:rgba(213, 166, 74, 0.5); color: var(--accent-gold-ink, #17243B)">
           <i class="fa-solid fa-microchip"></i> Rules & Setup Logic
         </button>
       </div>
@@ -1153,7 +1174,7 @@
     <!-- Dynamic Market Closed Alert Banner -->
     <div id="marketClosedAlertBanner" style="display:none; background: var(--bg-banner-closed); border: 1px solid var(--border-banner-closed); border-radius: 14px; padding: 18px 24px; margin-bottom: 24px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px;">
       <div style="display: flex; align-items: center; gap: 14px;">
-        <div style="width: 44px; height: 44px; border-radius: 12px; background: rgba(245, 158, 11, 0.2); border: 1px solid rgba(245, 158, 11, 0.4); color: var(--accent-gold); display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0;">
+        <div style="width: 44px; height: 44px; border-radius: 12px; background: rgba(213, 166, 74, 0.2); border: 1px solid rgba(213, 166, 74, 0.4); color: var(--accent-gold); display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0;">
           <i class="fa-solid fa-moon"></i>
         </div>
         <div>
@@ -1166,7 +1187,7 @@
         </div>
       </div>
       <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-        <button type="button" class="btn btn-primary btn-sm" onclick="openHistoryModal()" style="background: linear-gradient(135deg, #a855f7, #7c3aed); border: none; color:#fff">
+        <button type="button" class="btn btn-primary btn-sm" onclick="openHistoryModal()" style="background: #17243B; border: none; color:#fff">
           <i class="fa-solid fa-list-check"></i> 📜 View Today's Setup History Log
         </button>
         <button type="button" class="btn btn-outline btn-sm" onclick="resetRadarForNextDay()">
@@ -1253,12 +1274,12 @@
     <div class="drawer-title">
       <i class="fa-solid fa-briefcase" style="color:var(--accent-gold)"></i>
       <span>My Selected Options Trades Terminal</span>
-      <span class="count-badge" id="drawerSelectedCount" style="background:#f59e0b; color:#000">0 Selected</span>
+      <span class="count-badge" id="drawerSelectedCount" style="background:#D5A64A; color: #FFFFFF">0 Selected</span>
     </div>
 
     <div class="drawer-summary-pills">
       <div class="d-summary-item">Total Required Capital: <span id="drawerTotalCap">₹0</span></div>
-      <div class="d-summary-item">Live Portfolio P&L: <span id="drawerTotalPnl" style="color:#34d399">+₹0</span></div>
+      <div class="d-summary-item">Live Portfolio P&L: <span id="drawerTotalPnl" style="color: var(--accent-gold-ink, #17243B)">+₹0</span></div>
       <i class="fa-solid fa-chevron-up" id="drawerChevron"></i>
     </div>
   </div>
@@ -1291,17 +1312,17 @@
 
     <div style="padding-right:20px">
       <div style="display:flex; align-items:center; gap:12px; margin-bottom:16px">
-        <div style="width:44px; height:44px; border-radius:12px; background:linear-gradient(135deg, #f59e0b, #d97706); color:#fff; display:flex; align-items:center; justify-content:center; font-size:20px">
+        <div style="width:44px; height:44px; border-radius:12px; background:#D5A64A; color: #FFFFFF; display:flex; align-items:center; justify-content:center; font-size:20px">
           <i class="fa-solid fa-shield-halved"></i>
         </div>
         <div>
-          <h2 style="font-size:1.4rem; font-weight:900; margin:0">FinGroww Live Market Sync & Closing Rules</h2>
+          <h2 style="font-size:1.4rem; font-weight: 800; margin:0">FinGroww Live Market Sync & Closing Rules</h2>
           <div style="font-size:12px; color:var(--text-dim); font-weight:700">Real Market Quotes & Market Open/Close Handling</div>
         </div>
       </div>
 
-      <div style="background:rgba(245,158,11,0.08); border:1px solid rgba(245,158,11,0.3); border-radius:12px; padding:16px; margin-bottom:20px; font-size:13px; color:var(--text-muted); line-height:1.6">
-        <strong style="color:#fbbf24">100% Real Live Market Sync Protocol:</strong><br>
+      <div style="background:rgba(213, 166, 74, 0.08); border:1px solid rgba(213, 166, 74, 0.3); border-radius:12px; padding:16px; margin-bottom:20px; font-size:13px; color:var(--text-muted); line-height:1.6">
+        <strong style="color: var(--accent-gold-ink, #17243B)">100% Real Live Market Sync Protocol:</strong><br>
         1. <strong>Live Trading Hours (Mon-Fri 09:15 AM to 03:30 PM IST):</strong><br>
         The system continuously fetches real-time market quotes from official NSE / Yahoo Finance endpoints, dynamically updating option premiums and Golden Zone triggers on every tick.
         <br><br>
@@ -1316,7 +1337,7 @@
 
       <div style="display:flex; flex-direction:column; gap:12px; margin-bottom:24px">
         <div style="background:var(--bg-surface); border:1px solid var(--border-subtle); border-radius:10px; padding:14px; display:flex; gap:12px">
-          <div style="font-weight:900; color:#f59e0b; font-size:16px">NSE</div>
+          <div style="font-weight: 800; color: var(--accent-gold-ink, #17243B); font-size:16px">NSE</div>
           <div>
             <div style="font-weight:800; color:var(--text-main); font-size:13px">RELIANCE</div>
             <div style="font-size:12px; color:var(--text-muted); margin-top:2px">Real Spot Price: ₹1,170.30 ➔ ATM Strike: RELIANCE 1,170 CE</div>
@@ -1324,7 +1345,7 @@
         </div>
 
         <div style="background:var(--bg-surface); border:1px solid var(--border-subtle); border-radius:10px; padding:14px; display:flex; gap:12px">
-          <div style="font-weight:900; color:#10b981; font-size:16px">NSE</div>
+          <div style="font-weight: 800; color: var(--accent-gold-ink, #17243B); font-size:16px">NSE</div>
           <div>
             <div style="font-weight:800; color:var(--text-main); font-size:13px">NIFTY 50</div>
             <div style="font-size:12px; color:var(--text-muted); margin-top:2px">Real Spot Price: 22,520.45 ➔ ATM Strike: NIFTY 22,500 CE</div>
@@ -1332,7 +1353,7 @@
         </div>
 
         <div style="background:var(--bg-surface); border:1px solid var(--border-subtle); border-radius:10px; padding:14px; display:flex; gap:12px">
-          <div style="font-weight:900; color:#38bdf8; font-size:16px">NSE</div>
+          <div style="font-weight: 800; color: var(--accent-gold-ink, #17243B); font-size:16px">NSE</div>
           <div>
             <div style="font-weight:800; color:var(--text-main); font-size:13px">HDFCBANK</div>
             <div style="font-size:12px; color:var(--text-muted); margin-top:2px">Real Spot Price: ₹680.20 ➔ ATM Strike: HDFCBANK 680 CE</div>
@@ -1340,7 +1361,7 @@
         </div>
       </div>
 
-      <button type="button" class="btn btn-primary" onclick="closeRulesModal()" style="width:100%; padding:12px; background:linear-gradient(135deg,#f59e0b,#d97706); border:none">
+      <button type="button" class="btn btn-primary" onclick="closeRulesModal()" style="width:100%; padding:12px; background:#D5A64A; color: #FFFFFF; border:none">
         Understood & Return to Radar
       </button>
     </div>
@@ -1355,16 +1376,16 @@
     <div style="padding-right:15px">
       <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; flex-wrap:wrap; gap:12px">
         <div style="display:flex; align-items:center; gap:12px">
-          <div style="width:44px; height:44px; border-radius:12px; background:linear-gradient(135deg, #a855f7, #7c3aed); color:#fff; display:flex; align-items:center; justify-content:center; font-size:20px">
+          <div style="width:44px; height:44px; border-radius:12px; background:#17243B; color:#fff; display:flex; align-items:center; justify-content:center; font-size:20px">
             <i class="fa-solid fa-clock-rotate-left"></i>
           </div>
           <div>
-            <h2 style="font-size:1.35rem; font-weight:900; margin:0">Today's Fibonacci Golden Zone Setup History Log</h2>
+            <h2 style="font-size:1.35rem; font-weight: 800; margin:0">Today's Fibonacci Golden Zone Setup History Log</h2>
             <div style="font-size:12px; color:var(--text-dim); font-weight:700" id="histDateSub">Today's Trading Session Log • 09:15 AM - 03:30 PM IST</div>
           </div>
         </div>
 
-        <button type="button" class="btn btn-outline btn-sm" onclick="resetRadarForNextDay()" style="border-color:rgba(255,255,255,0.2); color:#38bdf8">
+        <button type="button" class="btn btn-outline btn-sm" onclick="resetRadarForNextDay()" style="border-color:rgba(255, 255, 255, 0.2); color: var(--accent-gold-ink, #17243B)">
           <i class="fa-solid fa-arrows-rotate"></i> Reset for Next Day
         </button>
       </div>
@@ -1373,26 +1394,26 @@
       <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap:12px; margin-bottom:20px">
         <div style="background:var(--bg-surface); border:1px solid var(--border-subtle); border-radius:12px; padding:12px 14px">
           <div style="font-size:11px; font-weight:800; color:var(--text-dim); text-transform:uppercase">Total Signals</div>
-          <div style="font-size:1.5rem; font-weight:900; color:var(--text-main); font-family:var(--font-mono)" id="histTotalCnt">6</div>
-          <div style="font-size:11px; color:#94a3b8">Golden Zone Setups</div>
+          <div style="font-size:1.5rem; font-weight: 800; color:var(--text-main); font-family:var(--font-mono)" id="histTotalCnt">6</div>
+          <div style="font-size:11px; color: var(--text-dim)">Golden Zone Setups</div>
         </div>
 
         <div style="background:var(--bg-surface); border:1px solid var(--border-subtle); border-radius:12px; padding:12px 14px">
           <div style="font-size:11px; font-weight:800; color:var(--text-dim); text-transform:uppercase">Today Win Rate</div>
-          <div style="font-size:1.5rem; font-weight:900; color:#fbbf24; font-family:var(--font-mono)" id="histWinRate">90.0%</div>
-          <div style="font-size:11px; color:#34d399">High Confluence Wins</div>
+          <div style="font-size:1.5rem; font-weight: 800; color: var(--accent-gold-ink, #17243B); font-family:var(--font-mono)" id="histWinRate">90.0%</div>
+          <div style="font-size:11px; color: var(--accent-gold-ink, #17243B)">High Confluence Wins</div>
         </div>
 
         <div style="background:var(--bg-surface); border:1px solid var(--border-subtle); border-radius:12px; padding:12px 14px">
           <div style="font-size:11px; font-weight:800; color:var(--text-dim); text-transform:uppercase">Net Session P&L</div>
-          <div style="font-size:1.5rem; font-weight:900; color:#34d399; font-family:var(--font-mono)" id="histNetPnl">+₹34,850</div>
-          <div style="font-size:11px; color:#94a3b8">Per 1 Lot Standard</div>
+          <div style="font-size:1.5rem; font-weight: 800; color: var(--accent-gold-ink, #17243B); font-family:var(--font-mono)" id="histNetPnl">+₹34,850</div>
+          <div style="font-size:11px; color: var(--text-dim)">Per 1 Lot Standard</div>
         </div>
 
         <div style="background:var(--bg-surface); border:1px solid var(--border-subtle); border-radius:12px; padding:12px 14px">
           <div style="font-size:11px; font-weight:800; color:var(--text-dim); text-transform:uppercase">Completed / Targets</div>
-          <div style="font-size:1.5rem; font-weight:900; color:#c084fc; font-family:var(--font-mono)" id="histCompletedCnt">4 Trades</div>
-          <div style="font-size:11px; color:#94a3b8">Target 1 & 2 Achieved</div>
+          <div style="font-size:1.5rem; font-weight: 800; color: var(--accent-gold-ink, #17243B); font-family:var(--font-mono)" id="histCompletedCnt">4 Trades</div>
+          <div style="font-size:11px; color: var(--text-dim)">Target 1 & 2 Achieved</div>
         </div>
       </div>
 
@@ -1432,16 +1453,10 @@
   <div class="container">
     <div class="footer-grid">
       <div class="footer-brand">
-        <a href="index.html" class="brand" style="margin-bottom:12px;">
-          <div class="brand-icon"><i class="fa-solid fa-arrow-trend-up"></i></div>
-          <div>
-            <div class="brand-name">Fin<span>Groww</span></div>
-            <div class="brand-meta">
-              <span class="live-feed-dot"></span>
-              <span class="brand-badge">Trading Intelligence</span>
-            </div>
-          </div>
-        </a>
+        <a href="index.html" class="brand" title="FinGroww Home">
+      <img src="/static/img/fingroww-logo-dark.png" alt="FinGroww" class="brand-logo-img brand-logo-dark">
+      <img src="/static/img/fingroww-logo.png" alt="FinGroww" class="brand-logo-img brand-logo-light">
+    </a>
         <p>
           India's institutional-grade quantitative AI trading intelligence platform, free risk-isolated paper trading terminal, and multi-agent autonomous algo swarm for NSE stocks and derivatives.
         </p>
@@ -1467,7 +1482,7 @@
           <li><a href="pricing.html"><i class="fa-solid fa-gem" style="font-size:11px;"></i> Subscriptions &amp; Plans</a></li>
           <li><a href="about.html"><i class="fa-solid fa-compass" style="font-size:11px;"></i> About FinGroww</a></li>
           <li><a href="contact.html"><i class="fa-solid fa-headset" style="font-size:11px;color:var(--accent-blue);"></i> Helpline: +91 79841 16859 (Akshay)</a></li>
-          <li><a href="https://wa.me/917984116859" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp" style="font-size:12px;color:#25d366;"></i> WhatsApp Support</a></li>
+          <li><a href="https://wa.me/917984116859" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp" style="font-size:12px;color:var(--accent-gold, #D5A64A);"></i> WhatsApp Support</a></li>
           <li><a href="disclaimer.html"><i class="fa-solid fa-file-contract" style="font-size:11px;"></i> Regulatory Compliance</a></li>
         </ul>
       </div>
@@ -1708,7 +1723,7 @@ async function fetchRealLiveData() {
 
   if (syncStatusEl) {
     syncStatusEl.textContent = marketOpen ? '🟢 LIVE TRADING' : '🌙 MARKET CLOSED';
-    syncStatusEl.style.color = marketOpen ? '#34d399' : '#fbbf24';
+    syncStatusEl.style.color = marketOpen ? '#D5A64A' : '#D5A64A';
   }
 
   if (marketPillEl) {
@@ -2145,7 +2160,7 @@ function renderSetups() {
       stateBadgeHtml = `<span class="state-indicator-badge buy"><i class="fa-solid fa-bolt"></i> BUY SIGNAL</span>`;
       stateBannerHtml = `<div class="card-state-banner buy"><span>⚡ BUY NOW @ ₹${setup.currentPremium.toFixed(2)}</span> <span>Target 1: ₹${setup.target1.toFixed(2)}</span></div>`;
     } else if (setup.state === 'IN_PROCESS') {
-      const pnlColor = setup.pnlPercent >= 0 ? '#34d399' : '#fb7185';
+      const pnlColor = setup.pnlPercent >= 0 ? '#D5A64A' : '#64748B';
       stateBadgeHtml = `<span class="state-indicator-badge in_process"><i class="fa-solid fa-chart-line"></i> IN-PROCESS</span>`;
       stateBannerHtml = `<div class="card-state-banner in_process"><span>🔄 TRADE LIVE RUNNING</span> <span style="color:${pnlColor}">P&L: ${setup.pnlPercent >= 0 ? '+' : ''}${setup.pnlPercent}% (+₹${setup.pnlPerLot.toLocaleString()}/lot)</span></div>`;
     } else if (setup.state === 'COMPLETED') {
@@ -2199,30 +2214,30 @@ function renderSetups() {
             </div>
             <div class="hud-item" style="margin-top:6px">
               <span class="h-lbl">Win Rating</span>
-              <span class="h-val" style="color:#fbbf24">${setup.winRate}%</span>
+              <span class="h-val" style="color: var(--accent-gold-ink, #17243B)">${setup.winRate}%</span>
             </div>
           </div>
 
           <!-- Lifecycle Execution Timestamps HUD -->
-          <div style="background:var(--bg-hud, rgba(15,23,42,0.6)); border:1px solid var(--border-subtle); border-radius:10px; padding:8px 12px; margin:10px 0; font-size:11px; display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; text-align:center">
+          <div style="background:var(--bg-hud, rgba(23, 36, 59, 0.6)); border:1px solid var(--border-subtle); border-radius:10px; padding:8px 12px; margin:10px 0; font-size:11px; display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; text-align:center">
             <div>
-              <div style="font-size:10px; font-weight:800; color:var(--text-dim); text-transform:uppercase"><i class="fa-solid fa-clock" style="color:#fbbf24"></i> Formed</div>
+              <div style="font-size:10px; font-weight:800; color:var(--text-dim); text-transform:uppercase"><i class="fa-solid fa-clock" style="color: var(--accent-gold-ink, #17243B)"></i> Formed</div>
               <div style="font-weight:800; color:var(--text-main); font-family:var(--font-mono); margin-top:2px">${setup.setupFormedTime || '09:35 AM'}</div>
             </div>
             <div>
-              <div style="font-size:10px; font-weight:800; color:var(--text-dim); text-transform:uppercase"><i class="fa-solid fa-bolt" style="color:#10b981"></i> Entry</div>
-              <div style="font-weight:800; color:#34d399; font-family:var(--font-mono); margin-top:2px">${setup.entryTriggerTime || 'Pending'}</div>
+              <div style="font-size:10px; font-weight:800; color:var(--text-dim); text-transform:uppercase"><i class="fa-solid fa-bolt" style="color: var(--accent-gold-ink, #17243B)"></i> Entry</div>
+              <div style="font-weight:800; color: var(--accent-gold-ink, #17243B); font-family:var(--font-mono); margin-top:2px">${setup.entryTriggerTime || 'Pending'}</div>
             </div>
             <div>
-              <div style="font-size:10px; font-weight:800; color:var(--text-dim); text-transform:uppercase"><i class="fa-solid fa-flag-checkered" style="color:#c084fc"></i> Exit / Target</div>
-              <div style="font-weight:800; color:#c084fc; font-family:var(--font-mono); margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap">${setup.targetHitTime || 'Pending'}</div>
+              <div style="font-size:10px; font-weight:800; color:var(--text-dim); text-transform:uppercase"><i class="fa-solid fa-flag-checkered" style="color: var(--accent-gold-ink, #17243B)"></i> Exit / Target</div>
+              <div style="font-weight:800; color: var(--accent-gold-ink, #17243B); font-family:var(--font-mono); margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap">${setup.targetHitTime || 'Pending'}</div>
             </div>
           </div>
 
           <div class="mini-fib-container">
             <div class="fib-bar-label">
               <span>Fib 0.0 (SL)</span>
-              <span style="color:#fbbf24; font-weight:900">0.50 - 0.618 GOLDEN ZONE</span>
+              <span style="color: var(--accent-gold-ink, #17243B); font-weight: 800">0.50 - 0.618 GOLDEN ZONE</span>
               <span>Target 1.618</span>
             </div>
             <div class="fib-progress-track">
@@ -2247,10 +2262,10 @@ function renderSetups() {
               <span>${isTracked ? 'Tracking Trade' : 'Track / Select Trade'}</span>
             </button>
             <button type="button" class="btn-details" onclick="openFibModal('${setup.id}')">
-              <i class="fa-solid fa-chart-diagram"></i>
+              <i class="fa-solid fa-diagram-project"></i>
               <span>Fib Levels & Rules</span>
             </button>
-            <button type="button" class="btn-execute-paper" onclick="execute1ClickPaperTrade('${setup.id}', this)" style="grid-column: 1 / -1; background: linear-gradient(135deg, #059669, #10b981); color:#fff; border:none; border-radius:10px; padding:10px 14px; font-weight:800; font-size:12px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px; box-shadow:0 4px 14px rgba(16,185,129,0.25); transition:all 0.2s">
+            <button type="button" class="btn-execute-paper" onclick="execute1ClickPaperTrade('${setup.id}', this)" style="grid-column: 1 / -1; background: #D5A64A; color: #FFFFFF; border:none; border-radius:10px; padding:10px 14px; font-weight:800; font-size:12px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px; box-shadow:0 4px 14px rgba(213, 166, 74, 0.25); transition:all 0.2s">
               <i class="fa-solid fa-bolt"></i>
               <span>⚡ 1-Click Paper Trade Execution</span>
             </button>
@@ -2296,7 +2311,7 @@ async function execute1ClickPaperTrade(setupId, btnEl) {
     if (data.ok) {
       if (btnEl) {
         btnEl.innerHTML = '<i class="fa-solid fa-check"></i> Paper Order Filled!';
-        btnEl.style.background = 'linear-gradient(135deg, #10b981, #047857)';
+        btnEl.style.background = '#17243B';
       }
       if (typeof window.showToast === 'function') {
         window.showToast(`⚡ Paper trade filled: ${setup.symbol} @ ₹${payload.entry_price.toFixed(2)}!`);
@@ -2374,7 +2389,7 @@ function updateDrawer() {
     totalCap += cap;
     totalPnl += s.pnlPerLot;
 
-    const pnlColor = s.pnlPerLot >= 0 ? '#34d399' : '#fb7185';
+    const pnlColor = s.pnlPerLot >= 0 ? '#D5A64A' : '#64748B';
 
     return `
       <tr>
@@ -2384,7 +2399,7 @@ function updateDrawer() {
         <td>₹${s.currentPremium.toFixed(2)}</td>
         <td>${s.lotSize} Qty (1 Lot)</td>
         <td>₹${cap.toLocaleString(undefined, {maximumFractionDigits:2})}</td>
-        <td style="color:${pnlColor}; font-family:var(--font-mono); font-weight:900">
+        <td style="color:${pnlColor}; font-family:var(--font-mono); font-weight: 800">
           ${s.pnlPerLot >= 0 ? '+' : ''}₹${s.pnlPerLot.toLocaleString()} (${s.pnlPercent >= 0 ? '+' : ''}${s.pnlPercent}%)
         </td>
         <td>
@@ -2397,7 +2412,7 @@ function updateDrawer() {
   }).join('');
 
   totalCapEl.textContent = `₹${totalCap.toLocaleString(undefined, {maximumFractionDigits:2})}`;
-  totalPnlEl.style.color = totalPnl >= 0 ? '#34d399' : '#fb7185';
+  totalPnlEl.style.color = totalPnl >= 0 ? '#D5A64A' : '#64748B';
   totalPnlEl.textContent = `${totalPnl >= 0 ? '+' : ''}₹${totalPnl.toLocaleString(undefined, {maximumFractionDigits:2})}`;
 
   bodyEl.innerHTML = `
@@ -2430,27 +2445,27 @@ function openFibModal(tradeId) {
   content.innerHTML = `
     <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:16px; flex-wrap:wrap; gap:10px">
       <div>
-        <h2 style="font-size:1.4rem; font-weight:900; margin:0">${s.symbol}</h2>
+        <h2 style="font-size:1.4rem; font-weight: 800; margin:0">${s.symbol}</h2>
         <div style="font-size:12px; color:var(--text-dim); font-weight:700">
-          Spot: ${s.underlying} @ ₹${s.spotPrice.toLocaleString()} • Expiry: ${s.expiry} • Accuracy: <span style="color:#fbbf24">${s.winRate}%</span>
+          Spot: ${s.underlying} @ ₹${s.spotPrice.toLocaleString()} • Expiry: ${s.expiry} • Accuracy: <span style="color: var(--accent-gold-ink, #17243B)">${s.winRate}%</span>
         </div>
       </div>
       <span class="state-indicator-badge ${s.state.toLowerCase()}">${s.state}</span>
     </div>
 
     <!-- Execution Timeline HUD -->
-    <div style="background:rgba(15,23,42,0.8); border:1px solid rgba(255,255,255,0.1); border-radius:12px; padding:14px; margin-bottom:18px; display:grid; grid-template-columns: repeat(3, 1fr); gap:10px; text-align:center">
+    <div style="background:rgba(23, 36, 59, 0.8); border:1px solid rgba(255, 255, 255, 0.1); border-radius:12px; padding:14px; margin-bottom:18px; display:grid; grid-template-columns: repeat(3, 1fr); gap:10px; text-align:center">
       <div>
-        <div style="font-size:10px; font-weight:800; color:var(--text-dim); text-transform:uppercase"><i class="fa-solid fa-clock" style="color:#fbbf24"></i> Setup Formed</div>
-        <div style="font-size:1rem; font-weight:900; color:var(--text-main); font-family:var(--font-mono); margin-top:2px">${s.setupFormedTime || '09:35 AM'}</div>
+        <div style="font-size:10px; font-weight:800; color:var(--text-dim); text-transform:uppercase"><i class="fa-solid fa-clock" style="color: var(--accent-gold-ink, #17243B)"></i> Setup Formed</div>
+        <div style="font-size:1rem; font-weight: 800; color:var(--text-main); font-family:var(--font-mono); margin-top:2px">${s.setupFormedTime || '09:35 AM'}</div>
       </div>
       <div>
-        <div style="font-size:10px; font-weight:800; color:var(--text-dim); text-transform:uppercase"><i class="fa-solid fa-bolt" style="color:#10b981"></i> Buy Entry Trigger</div>
-        <div style="font-size:1rem; font-weight:900; color:#34d399; font-family:var(--font-mono); margin-top:2px">${s.entryTriggerTime || 'Pending'}</div>
+        <div style="font-size:10px; font-weight:800; color:var(--text-dim); text-transform:uppercase"><i class="fa-solid fa-bolt" style="color: var(--accent-gold-ink, #17243B)"></i> Buy Entry Trigger</div>
+        <div style="font-size:1rem; font-weight: 800; color: var(--accent-gold-ink, #17243B); font-family:var(--font-mono); margin-top:2px">${s.entryTriggerTime || 'Pending'}</div>
       </div>
       <div>
-        <div style="font-size:10px; font-weight:800; color:var(--text-dim); text-transform:uppercase"><i class="fa-solid fa-flag-checkered" style="color:#c084fc"></i> Target Hit / Exit</div>
-        <div style="font-size:1rem; font-weight:900; color:#c084fc; font-family:var(--font-mono); margin-top:2px">${s.targetHitTime || 'Pending'}</div>
+        <div style="font-size:10px; font-weight:800; color:var(--text-dim); text-transform:uppercase"><i class="fa-solid fa-flag-checkered" style="color: var(--accent-gold-ink, #17243B)"></i> Target Hit / Exit</div>
+        <div style="font-size:1rem; font-weight: 800; color: var(--accent-gold-ink, #17243B); font-family:var(--font-mono); margin-top:2px">${s.targetHitTime || 'Pending'}</div>
       </div>
     </div>
 
@@ -2462,17 +2477,17 @@ function openFibModal(tradeId) {
 
       <div class="fib-level-row">
         <span>Target 3 (3.618 Extension)</span>
-        <span style="color:#c084fc">₹${s.target3.toFixed(2)}</span>
+        <span style="color: var(--accent-gold-ink, #17243B)">₹${s.target3.toFixed(2)}</span>
       </div>
 
       <div class="fib-level-row target-level">
         <span>Target 2 (2.618 Extension)</span>
-        <span style="color:#34d399">₹${s.target2.toFixed(2)}</span>
+        <span style="color: var(--accent-gold-ink, #17243B)">₹${s.target2.toFixed(2)}</span>
       </div>
 
       <div class="fib-level-row target-level">
         <span>Target 1 (1.618 Extension)</span>
-        <span style="color:#34d399">₹${s.target1.toFixed(2)}</span>
+        <span style="color: var(--accent-gold-ink, #17243B)">₹${s.target1.toFixed(2)}</span>
       </div>
 
       <div class="fib-level-row golden-zone">
@@ -2487,10 +2502,10 @@ function openFibModal(tradeId) {
 
       <div class="fib-level-row">
         <span>Current Premium Level</span>
-        <span style="color:#38bdf8; font-weight:900">₹${s.currentPremium.toFixed(2)}</span>
+        <span style="color: var(--accent-gold-ink, #17243B); font-weight: 800">₹${s.currentPremium.toFixed(2)}</span>
       </div>
 
-      <div class="fib-level-row" style="color:#fb7185; background:rgba(244,63,94,0.1)">
+      <div class="fib-level-row" style="color: var(--text-dim); background:rgba(100, 116, 139, 0.1)">
         <span>Stop Loss (0.382 Fib Level)</span>
         <span>₹${s.stopLoss.toFixed(2)}</span>
       </div>
@@ -2500,15 +2515,15 @@ function openFibModal(tradeId) {
     <h4 style="font-size:1rem; font-weight:800; margin-bottom:10px">📊 Multi-Indicator Master Confluence Matrix (${s.confluenceScore}% Score)</h4>
     <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:20px">
       ${matrix.map(m => `
-        <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:10px 14px; display:flex; align-items:center; justify-content:space-between">
+        <div style="background:rgba(255, 255, 255, 0.03); border:1px solid rgba(255, 255, 255, 0.08); border-radius:10px; padding:10px 14px; display:flex; align-items:center; justify-content:space-between">
           <div style="display:flex; align-items:center; gap:10px">
-            <i class="fa-solid ${m.status === 'PASS' ? 'fa-circle-check' : 'fa-circle-xmark'}" style="color:${m.status === 'PASS' ? '#10b981' : '#fb7185'}; font-size:16px"></i>
+            <i class="fa-solid ${m.status === 'PASS' ? 'fa-circle-check' : 'fa-circle-xmark'}" style="color:${m.status === 'PASS' ? '#D5A64A' : '#64748B'}; font-size:16px"></i>
             <div>
               <div style="font-size:12px; font-weight:800; color:var(--text-main)">${m.name}</div>
               <div style="font-size:11px; color:var(--text-muted)">${m.detail}</div>
             </div>
           </div>
-          <span class="rule-chip" style="background:${m.status === 'PASS' ? 'rgba(16,185,129,0.15)' : 'rgba(244,63,94,0.15)'}; color:${m.status === 'PASS' ? '#34d399' : '#fb7185'}">
+          <span class="rule-chip" style="background:${m.status === 'PASS' ? 'rgba(213, 166, 74, 0.15)' : 'rgba(100, 116, 139, 0.15)'}; color:${m.status === 'PASS' ? '#D5A64A' : '#64748B'}">
             ${m.val}
           </span>
         </div>
@@ -2516,7 +2531,7 @@ function openFibModal(tradeId) {
     </div>
 
     <div style="display:flex; gap:10px">
-      <button type="button" class="btn btn-primary" onclick="toggleTrackTrade('${s.id}'); closeFibModal()" style="flex:1; background:linear-gradient(135deg,#f59e0b,#d97706); border:none">
+      <button type="button" class="btn btn-primary" onclick="toggleTrackTrade('${s.id}'); closeFibModal()" style="flex:1; background:#D5A64A; color: #FFFFFF; border:none">
         <i class="fa-solid fa-plus"></i> Track Trade in My Terminal
       </button>
       <button type="button" class="btn btn-outline" onclick="closeFibModal()" style="flex:1">
@@ -2558,29 +2573,29 @@ function renderHistoryLog() {
     if (s.state === 'COMPLETED' || s.state === 'IN_PROCESS') completedCnt++;
     totalNetPnl += s.pnlPerLot || 0;
 
-    const pnlColor = (s.pnlPerLot || 0) >= 0 ? '#34d399' : '#fb7185';
+    const pnlColor = (s.pnlPerLot || 0) >= 0 ? '#D5A64A' : '#64748B';
     let statusChip = '';
-    if (s.state === 'COMPLETED') statusChip = `<span class="rule-chip" style="background:rgba(168,85,247,0.15); border-color:rgba(168,85,247,0.3); color:#c084fc">✅ COMPLETED</span>`;
-    else if (s.state === 'BUY') statusChip = `<span class="rule-chip" style="background:rgba(16,185,129,0.15); border-color:rgba(16,185,129,0.3); color:#34d399">⚡ BUY ACTIVE</span>`;
-    else if (s.state === 'IN_PROCESS') statusChip = `<span class="rule-chip" style="background:rgba(6,182,212,0.15); border-color:rgba(6,182,212,0.3); color:#38bdf8">🔄 RUNNING</span>`;
-    else if (s.state === 'CANCELLED') statusChip = `<span class="rule-chip" style="background:rgba(244,63,94,0.15); border-color:rgba(244,63,94,0.3); color:#fb7185">❌ CANCELLED</span>`;
-    else statusChip = `<span class="rule-chip" style="background:rgba(245,158,11,0.15); border-color:rgba(245,158,11,0.3); color:#fbbf24">⏳ WAIT</span>`;
+    if (s.state === 'COMPLETED') statusChip = `<span class="rule-chip" style="background:rgba(23, 36, 59, 0.15); border-color:rgba(23, 36, 59, 0.3); color: var(--accent-gold-ink, #17243B)">✅ COMPLETED</span>`;
+    else if (s.state === 'BUY') statusChip = `<span class="rule-chip" style="background:rgba(213, 166, 74, 0.15); border-color:rgba(213, 166, 74, 0.3); color: var(--accent-gold-ink, #17243B)">⚡ BUY ACTIVE</span>`;
+    else if (s.state === 'IN_PROCESS') statusChip = `<span class="rule-chip" style="background:rgba(23, 36, 59, 0.15); border-color:rgba(23, 36, 59, 0.3); color: var(--accent-gold-ink, #17243B)">🔄 RUNNING</span>`;
+    else if (s.state === 'CANCELLED') statusChip = `<span class="rule-chip" style="background:rgba(100, 116, 139, 0.15); border-color:rgba(100, 116, 139, 0.3); color: var(--text-dim)">❌ CANCELLED</span>`;
+    else statusChip = `<span class="rule-chip" style="background:rgba(213, 166, 74, 0.15); border-color:rgba(213, 166, 74, 0.3); color: var(--accent-gold-ink, #17243B)">⏳ WAIT</span>`;
 
     const exitPrem = s.state === 'WAIT' ? '—' : `₹${s.currentPremium.toFixed(2)}`;
-    const indicatorsHtml = (s.rulesMet || []).slice(0, 3).map(r => `<span class="rule-chip" style="font-size:9px; padding:2px 5px"><i class="fa-solid fa-check" style="color:#10b981"></i> ${r}</span>`).join(' ');
+    const indicatorsHtml = (s.rulesMet || []).slice(0, 3).map(r => `<span class="rule-chip" style="font-size:9px; padding:2px 5px"><i class="fa-solid fa-check" style="color: var(--accent-gold-ink, #17243B)"></i> ${r}</span>`).join(' ');
 
     return `
       <tr>
         <td style="color:var(--text-dim); font-size:12px; font-weight:700; font-family:var(--font-mono)">${s.setupFormedTime || '09:35 AM'}</td>
-        <td style="color:#34d399; font-size:12px; font-weight:700; font-family:var(--font-mono)">${s.entryTriggerTime || 'Pending'}</td>
-        <td style="color:#c084fc; font-size:12px; font-weight:700; font-family:var(--font-mono)">${s.targetHitTime || 'Pending'}</td>
+        <td style="color: var(--accent-gold-ink, #17243B); font-size:12px; font-weight:700; font-family:var(--font-mono)">${s.entryTriggerTime || 'Pending'}</td>
+        <td style="color: var(--accent-gold-ink, #17243B); font-size:12px; font-weight:700; font-family:var(--font-mono)">${s.targetHitTime || 'Pending'}</td>
         <td style="color:var(--text-main); font-weight:800">
           ${s.symbol} <div style="font-size:11px; color:var(--text-muted); font-weight:600">Spot: ₹${s.spotPrice.toLocaleString()} • Lot: ${s.lotSize} Qty</div>
         </td>
-        <td style="color:#fbbf24; font-family:var(--font-mono); font-weight:800">₹${s.triggerPrice.toFixed(2)}</td>
-        <td style="color:#38bdf8; font-family:var(--font-mono); font-weight:800">${exitPrem}</td>
+        <td style="color: var(--accent-gold-ink, #17243B); font-family:var(--font-mono); font-weight:800">₹${s.triggerPrice.toFixed(2)}</td>
+        <td style="color: var(--accent-gold-ink, #17243B); font-family:var(--font-mono); font-weight:800">${exitPrem}</td>
         <td>${indicatorsHtml}</td>
-        <td style="color:${pnlColor}; font-family:var(--font-mono); font-weight:900">
+        <td style="color:${pnlColor}; font-family:var(--font-mono); font-weight: 800">
           ${s.pnlPerLot >= 0 ? '+' : ''}₹${s.pnlPerLot.toLocaleString()} (${s.pnlPercent >= 0 ? '+' : ''}${s.pnlPercent}%)
         </td>
         <td>${statusChip}</td>
@@ -2598,7 +2613,7 @@ function renderHistoryLog() {
   if (totalCntEl) totalCntEl.textContent = OPTION_SETUPS.length;
   if (winRateEl) winRateEl.textContent = `${((completedCnt / Math.max(1, OPTION_SETUPS.length)) * 100).toFixed(1)}%`;
   if (netPnlEl) {
-    netPnlEl.style.color = totalNetPnl >= 0 ? '#34d399' : '#fb7185';
+    netPnlEl.style.color = totalNetPnl >= 0 ? '#D5A64A' : '#64748B';
     netPnlEl.textContent = `${totalNetPnl >= 0 ? '+' : ''}₹${totalNetPnl.toLocaleString()}`;
   }
   if (completedCntEl) completedCntEl.textContent = `${completedCnt} Trades`;
