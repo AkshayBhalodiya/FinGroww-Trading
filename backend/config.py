@@ -6,7 +6,10 @@ Uses Pydantic BaseSettings with strict defaults and environment overrides.
 import os
 import secrets
 from typing import List
+from dotenv import load_dotenv
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+load_dotenv()
 
 
 def _default_jwt_secret() -> str:
@@ -36,8 +39,14 @@ class Settings(BaseSettings):
     SECRET_ENCRYPTION_KEY: str = os.getenv("SECRET_ENCRYPTION_KEY", _default_jwt_secret())
     PAYMENT_WEBHOOK_SECRET: str = os.getenv("PAYMENT_WEBHOOK_SECRET", _default_jwt_secret())
 
-    # MongoDB Atlas
-    MONGODB_URI: str = os.getenv("mongo_url") or os.getenv("MONGODB_URI", "")
+    # MongoDB Atlas (support MONGODB_URI, MONGO_URL, mongo_url, MONGO_URI across Linux/Windows)
+    MONGODB_URI: str = (
+        os.getenv("MONGODB_URI")
+        or os.getenv("MONGO_URL")
+        or os.getenv("mongo_url")
+        or os.getenv("MONGO_URI")
+        or ""
+    ).strip()
     MONGODB_DB_NAME: str = os.getenv("MONGODB_DB_NAME", "fingroww_db")
 
     # OAuth & External Integrations

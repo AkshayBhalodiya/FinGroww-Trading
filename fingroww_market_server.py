@@ -55,7 +55,13 @@ mongo_status = "Disconnected"
 _mongo_connect_lock = threading.Lock()
 _last_mongo_retry_at = 0.0
 
-raw_mongo_url = os.getenv("mongo_url") or os.getenv("MONGODB_URI", "")
+raw_mongo_url = (
+    os.getenv("MONGODB_URI")
+    or os.getenv("MONGO_URL")
+    or os.getenv("mongo_url")
+    or os.getenv("MONGO_URI")
+    or ""
+).strip()
 
 
 def _init_mongo_connection():

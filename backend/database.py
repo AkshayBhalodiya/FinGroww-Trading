@@ -307,23 +307,40 @@ class DatabaseManager:
             if uri and "<db_username>" not in uri:
                 try:
                     from pymongo import MongoClient
-                    kwargs: Dict[str, Any] = {
-                        "serverSelectionTimeoutMS": 2000,
-                        "connectTimeoutMS": 2000,
-                        "socketTimeoutMS": 3000,
+                    base_opts: Dict[str, Any] = {
+                        "serverSelectionTimeoutMS": 8000,
+                        "connectTimeoutMS": 8000,
+                        "socketTimeoutMS": 10000,
                         "maxPoolSize": 20,
                     }
+                    candidates: List[Tuple[str, Dict[str, Any]]] = []
                     try:
                         import certifi
-                        kwargs["tlsCAFile"] = certifi.where()
+                        candidates.append(("certifi-ca", {"tlsCAFile": certifi.where(), **base_opts}))
                     except Exception:
                         pass
-                    client = MongoClient(uri, **kwargs)
-                    client.admin.command("ping")
-                    self._mongo_client = client
-                    self._mongo_db = client[settings.MONGODB_DB_NAME]
-                    self.mode = "mongodb_atlas"
-                    logger.info("Connected to MongoDB Atlas (%s)", settings.MONGODB_DB_NAME)
+                    candidates.append(("tls-permissive", {"tlsAllowInvalidCertificates": True, **base_opts}))
+
+                    last_exc = None
+                    for mode_name, kwargs in candidates:
+                        cand_client = None
+                        try:
+                            cand_client = MongoClient(uri, **kwargs)
+                            cand_client.admin.command("ping")
+                            self._mongo_client = cand_client
+                            self._mongo_db = cand_client[settings.MONGODB_DB_NAME]
+                            self.mode = "mongodb_atlas"
+                            logger.info("Connected to MongoDB Atlas (%s, %s)", settings.MONGODB_DB_NAME, mode_name)
+                            break
+                        except Exception as conn_exc:
+                            last_exc = conn_exc
+                            if cand_client is not None:
+                                try:
+                                    cand_client.close()
+                                except Exception:
+                                    pass
+                    if self._mongo_db is None:
+                        raise last_exc or RuntimeError("MongoDB Atlas connection failed")
                 except Exception as exc:
                     logger.warning("MongoDB Atlas unavailable (%s), using resilient local store.", exc)
                     self._mongo_db = None
@@ -333,7 +350,38 @@ class DatabaseManager:
 
             self._initialized = True
             self._ensure_indexes()
+            if self.mode == "mongodb_atlas":
+                self._sync_local_users_to_mongo()
             self._seed_defaults()
+
+    def _sync_local_users_to_mongo(self):
+        """Migrate any existing local fallback users & paper accounts into MongoDB Atlas if missing."""
+        if self._mongo_db is None:
+            return
+        try:
+            local_users = self._local_store.get("users") or []
+            if local_users:
+                users_col = self._mongo_db["users"]
+                for u in local_users:
+                    email = (u.get("email") or "").strip().lower()
+                    uid = u.get("user_id")
+                    if not email or not uid:
+                        continue
+                    if not users_col.find_one({"$or": [{"email": email}, {"user_id": uid}]}):
+                        doc = copy.deepcopy(u)
+                        doc.pop("_id", None)
+                        users_col.insert_one(doc)
+            local_accounts = self._local_store.get("paper_accounts") or []
+            if local_accounts:
+                acc_col = self._mongo_db["paper_accounts"]
+                for acc in local_accounts:
+                    aid = acc.get("account_id")
+                    if aid and not acc_col.find_one({"account_id": aid}):
+                        doc = copy.deepcopy(acc)
+                        doc.pop("_id", None)
+                        acc_col.insert_one(doc)
+        except Exception as exc:
+            logger.warning("Local-to-MongoDB user sync skipped: %s", exc)
 
     def _load_local_store(self):
         if os.path.exists(self._local_path):
