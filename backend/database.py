@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
 from backend.config import settings
-from backend.security import ROLE_PERMISSIONS
+from backend.security import ROLE_PERMISSIONS, hash_password
 
 logger = logging.getLogger("FinGroww.Database")
 
@@ -531,6 +531,54 @@ class DatabaseManager:
             ]
             for c in courses:
                 courses_col.insert_one({**c, "created_at": now_iso})
+
+        # Seed Default Super Admin (idempotent on DB reset or redeploy)
+        admin_email = (os.getenv("DEFAULT_SUPER_ADMIN_EMAIL") or "admin@fingroww.tech").strip().lower()
+        admin_pass = os.getenv("DEFAULT_SUPER_ADMIN_PASSWORD") or "FinGroww@Admin"
+        users_col = self.collection("users")
+        existing_admin = users_col.find_one({"email": admin_email})
+        if not existing_admin:
+            admin_uid = f"USR-{uuid.uuid5(uuid.NAMESPACE_URL, f'fingroww-user:{admin_email}').hex[:12].upper()}"
+            users_col.insert_one({
+                "user_id": admin_uid,
+                "email": admin_email,
+                "username": "superadmin",
+                "full_name": "FinGroww Super Admin",
+                "password_hash": hash_password(admin_pass),
+                "role": "super_admin",
+                "experience_level": "pro_algo",
+                "trading_style": "intraday_momentum",
+                "subscription_plan": "pro_algo_swarm",
+                "account_status": "active",
+                "is_email_verified": True,
+                "created_at": now_iso,
+                "updated_at": now_iso,
+            })
+            accounts_col = self.collection("paper_accounts")
+            if not accounts_col.find_one({"user_id": admin_uid}):
+                accounts_col.insert_one({
+                    "account_id": f"PA-{uuid.uuid4().hex[:10].upper()}",
+                    "user_id": admin_uid,
+                    "name": "Super Admin Primary",
+                    "initial_capital": 100000.0,
+                    "available_balance": 100000.0,
+                    "allocated_margin": 0.0,
+                    "realized_pnl": 0.0,
+                    "is_default": True,
+                    "status": "active",
+                    "created_at": now_iso,
+                })
+        elif existing_admin.get("role") != "super_admin" or not existing_admin.get("is_email_verified"):
+            users_col.update_one(
+                {"email": admin_email},
+                {"$set": {
+                    "role": "super_admin",
+                    "subscription_plan": "pro_algo_swarm",
+                    "account_status": "active",
+                    "is_email_verified": True,
+                    "updated_at": now_iso,
+                }},
+            )
 
 
 db_manager = DatabaseManager()
