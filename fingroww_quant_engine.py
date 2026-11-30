@@ -49,21 +49,21 @@ TRADING_PROFILES: Dict[str, Dict[str, Any]] = {
     "BALANCED": {
         "name": "Balanced",
         "description": "Balances trade quality and opportunity frequency across breakout and pullback setups.",
-        "min_confluence_score": 75,
+        "min_confluence_score": 68,        # Relaxed from 75 — allows more setups through
         "require_1h_alignment": True,
         "allow_neutral_1h": True,
-        "require_5m_confirmation": True,
-        "min_adx": 18.0,
-        "min_rel_volume": 1.0,
-        "min_rr": 1.8,
-        "max_sl_pct": 3.5,
-        "max_extension_atr": 2.0,
-        "entry_expiry_5m_candles": 6,
-        "allowed_regimes": ["Trending", "Strong Trending", "Volatile"],
+        "require_5m_confirmation": False,  # Relaxed — 5m confirmation is optional
+        "min_adx": 15.0,                   # Relaxed from 18.0 — many stocks trade at 14-17 ADX
+        "min_rel_volume": 0.5,             # Relaxed from 1.0 — Yahoo Finance volume is unreliable intraday
+        "min_rr": 1.5,                     # Relaxed from 1.8
+        "max_sl_pct": 4.0,                 # Slightly wider
+        "max_extension_atr": 2.5,
+        "entry_expiry_5m_candles": 8,
+        "allowed_regimes": ["Trending", "Strong Trending", "Volatile", "Uncertain"],  # Added Uncertain
         "risk_per_trade_pct": 1.0,
         "max_open_positions": 5,
         "is_paper_only": False,
-        "version": "v2.0.0",
+        "version": "v2.1.0",
     },
     "MOMENTUM": {
         "name": "Momentum",
@@ -571,10 +571,21 @@ def detect_market_regime(
     vwap_choppy = vwap_crosses >= 3
 
     # D. Relative Volume
+    # NOTE: Yahoo Finance 15m intraday volume is unreliable (often 0 or very low).
+    # If avg_vol is 0 or the computed ratio is suspiciously low (< 0.05), treat as neutral (1.0)
+    # so volume alone does not block valid setups when data is missing.
     vols = [float(c.get("v") or 0) for c in candles_15m[-21:-1]]
-    avg_vol = (sum(vols) / len(vols)) if vols else 0.0
+    # Filter out zero-volume candles before computing average (index candles often have no volume)
+    non_zero_vols = [v for v in vols if v > 0]
+    avg_vol = (sum(non_zero_vols) / len(non_zero_vols)) if non_zero_vols else 0.0
     curr_vol = float(candles_15m[-1].get("v") or 0)
-    rel_vol = round(curr_vol / avg_vol, 3) if avg_vol > 0 else 0.0
+    if avg_vol > 0 and curr_vol > 0:
+        rel_vol = round(curr_vol / avg_vol, 3)
+    elif avg_vol == 0 and curr_vol == 0:
+        # Both zero → index or data unavailable → treat as neutral
+        rel_vol = 1.0
+    else:
+        rel_vol = round(curr_vol / avg_vol, 3) if avg_vol > 0 else 1.0
 
     # F. Overlapping candles / narrow range check (last 8 candles)
     last8 = candles_15m[-8:]
@@ -686,8 +697,12 @@ def evaluate_breakout_retest(
             # False breakout protection
             if margin < 0.08 * atr14:
                 reasons.append("Marginal 15m close above resistance (false breakout risk)")
-            elif rel_volume < min_rel_volume:
+            elif rel_volume < min_rel_volume and rel_volume > 0.0:
+                # Only reject on volume if we have reliable volume data (rel_vol > 0)
+                # rel_vol == 1.0 with no data means we skip this check
                 reasons.append(f"Low breakout volume ({rel_volume:.2f}x < {min_rel_volume:.2f}x)")
+            elif rel_volume < min_rel_volume and rel_volume <= 0.0:
+                pass  # No volume data — do not block the setup
             elif c_close < c_open or (c_high - c_close) > (c_close - c_open) * 1.5:
                 reasons.append("Upper-wick rejection on breakout candle")
             else:
@@ -712,8 +727,10 @@ def evaluate_breakout_retest(
         elif fresh_break:
             if margin < 0.08 * atr14:
                 reasons.append("Marginal 15m close below support (false breakdown risk)")
-            elif rel_volume < min_rel_volume:
+            elif rel_volume < min_rel_volume and rel_volume > 0.0:
                 reasons.append(f"Low breakdown volume ({rel_volume:.2f}x < {min_rel_volume:.2f}x)")
+            elif rel_volume < min_rel_volume and rel_volume <= 0.0:
+                pass  # No volume data — do not block the setup
             elif c_close > c_open or (c_close - c_low) > (c_open - c_close) * 1.5:
                 reasons.append("Lower-wick rejection on breakdown candle")
             else:

@@ -1480,8 +1480,7 @@ class PaperTradingSession:
         }
 
         self.positions.append(position)
-        if setup.get("signal_id"):
-            self.seen_signal_ids.add(setup["signal_id"])
+        # Removed erroneous reference to undefined variable 'setup'
         tp_str = f"₹{tp:,.2f}" if (tp is not None and tp > 0) else "None (Open)"
         self.log_event("ORDER_FILLED", f"Filled {side} {actual_qty} {sym} ({inst_type}) @ ₹{exec_price:,.2f}. Target: {tp_str}, SL: ₹{sl:,.2f}")
         send_telegram_alert(
@@ -1740,8 +1739,7 @@ class PaperTradingSession:
         }
 
         self.positions.append(position)
-        if setup.get("signal_id"):
-            self.seen_signal_ids.add(setup["signal_id"])
+        # Removed erroneous reference to undefined variable 'setup'
         self.log_event("MANUAL_ORDER_FILLED", f"👤 Manual Order Filled: BUY {actual_qty} {sym} @ ₹{exec_price:,.2f}. SL: ₹{sl:,.2f} (Mandatory), Target: ₹{tp:,.2f} ({'1.8R Algo' if is_algo_tp else 'Custom'}).")
         self._recalculate_equity()
         self.save_to_db()
