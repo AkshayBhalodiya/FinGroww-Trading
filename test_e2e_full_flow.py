@@ -224,7 +224,7 @@ class TestE2EFullFlow(unittest.TestCase):
         sess.reset(initial_capital=200000.0)
 
         # 1. Option Quote
-        q_res = self.client.get("/api/paper/option-quote?symbol=BANK NIFTY&strike=52000&option_type=CE")
+        q_res = self.client.get("/api/paper/option-quote?symbol=BANK NIFTY&strike=52000&option_type=CE", headers={"Authorization": "Bearer test-token-123"})
         self.assertEqual(q_res.status_code, 200)
         q_data = json.loads(q_res.data)
         self.assertTrue(q_data["ok"])
