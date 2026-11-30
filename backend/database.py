@@ -312,55 +312,70 @@ class DatabaseManager:
             self._load_local_store()
             uri = settings.MONGODB_URI.strip() if not force_local else ""
 
-            if uri and "<db_username>" not in uri:
+        mongo_client = None
+        mongo_db = None
+        mode = "local_fallback"
+
+        if uri and "<db_username>" not in uri:
+            try:
+                from pymongo import MongoClient
+                base_opts: Dict[str, Any] = {
+                    "serverSelectionTimeoutMS": 2500,
+                    "connectTimeoutMS": 2500,
+                    "socketTimeoutMS": 4000,
+                    "maxPoolSize": 20,
+                }
+                candidates: List[Tuple[str, Dict[str, Any]]] = []
                 try:
-                    from pymongo import MongoClient
-                    base_opts: Dict[str, Any] = {
-                        "serverSelectionTimeoutMS": 4000,
-                        "connectTimeoutMS": 4000,
-                        "socketTimeoutMS": 6000,
-                        "maxPoolSize": 20,
-                    }
-                    candidates: List[Tuple[str, Dict[str, Any]]] = []
+                    import certifi
+                    candidates.append(("certifi-ca", {"tlsCAFile": certifi.where(), **base_opts}))
+                except Exception:
+                    pass
+                candidates.append(("tls-permissive", {"tlsAllowInvalidCertificates": True, **base_opts}))
+
+                last_exc = None
+                for mode_name, kwargs in candidates:
+                    cand_client = None
                     try:
-                        import certifi
-                        candidates.append(("certifi-ca", {"tlsCAFile": certifi.where(), **base_opts}))
-                    except Exception:
-                        pass
-                    candidates.append(("tls-permissive", {"tlsAllowInvalidCertificates": True, **base_opts}))
+                        cand_client = MongoClient(uri, **kwargs)
+                        cand_client.admin.command("ping")
+                        mongo_client = cand_client
+                        mongo_db = cand_client[settings.MONGODB_DB_NAME]
+                        mode = "mongodb_atlas"
+                        logger.info("Connected to MongoDB Atlas (%s, %s)", settings.MONGODB_DB_NAME, mode_name)
+                        break
+                    except Exception as conn_exc:
+                        last_exc = conn_exc
+                        if cand_client is not None:
+                            try:
+                                cand_client.close()
+                            except Exception:
+                                pass
+                if mongo_db is None:
+                    raise last_exc or RuntimeError("MongoDB Atlas connection failed")
+            except Exception as exc:
+                logger.warning("MongoDB Atlas unavailable (%s), using resilient local store.", exc)
+                mongo_db = None
+                mode = "local_fallback"
 
-                    last_exc = None
-                    for mode_name, kwargs in candidates:
-                        cand_client = None
-                        try:
-                            cand_client = MongoClient(uri, **kwargs)
-                            cand_client.admin.command("ping")
-                            self._mongo_client = cand_client
-                            self._mongo_db = cand_client[settings.MONGODB_DB_NAME]
-                            self.mode = "mongodb_atlas"
-                            logger.info("Connected to MongoDB Atlas (%s, %s)", settings.MONGODB_DB_NAME, mode_name)
-                            break
-                        except Exception as conn_exc:
-                            last_exc = conn_exc
-                            if cand_client is not None:
-                                try:
-                                    cand_client.close()
-                                except Exception:
-                                    pass
-                    if self._mongo_db is None:
-                        raise last_exc or RuntimeError("MongoDB Atlas connection failed")
-                except Exception as exc:
-                    logger.warning("MongoDB Atlas unavailable (%s), using resilient local store.", exc)
-                    self._mongo_db = None
-                    self.mode = "local_fallback"
-            else:
-                self.mode = "local_fallback"
-
+        with self._lock:
+            if self._initialized and not force_local:
+                return
+            self._mongo_client = mongo_client
+            self._mongo_db = mongo_db
+            self.mode = mode
             self._initialized = True
-            self._ensure_indexes()
-            if self.mode == "mongodb_atlas":
-                self._sync_local_users_to_mongo()
             self._seed_defaults()
+
+        def _bg_post_init():
+            try:
+                self._ensure_indexes()
+                if self.mode == "mongodb_atlas":
+                    self._sync_local_users_to_mongo()
+            except Exception as exc:
+                logger.warning("Background DB post-init warning: %s", exc)
+
+        threading.Thread(target=_bg_post_init, daemon=True).start()
 
     def retry_mongo_if_needed(self, min_interval_sec: float = 30.0) -> bool:
         """Retries MongoDB Atlas connection if URI is configured but currently in local_fallback."""

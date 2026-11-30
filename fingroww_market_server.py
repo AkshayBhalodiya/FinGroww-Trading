@@ -1771,6 +1771,13 @@ app.register_blueprint(phase3_v2_bp)
 app.register_blueprint(admin_v2_bp)
 app.register_blueprint(phase5_v2_bp)
 
+# Pre-warm v2 MongoDB database manager in background so auth endpoints respond instantly
+try:
+    from backend.database import db_manager as _v2_db_manager
+    threading.Thread(target=_v2_db_manager.init, daemon=True).start()
+except Exception:
+    pass
+
 
 # =========================================================================
 # ZERO-BYPASS GLOBAL API AUTHENTICATION GUARD
