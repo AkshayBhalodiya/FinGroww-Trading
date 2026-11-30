@@ -657,7 +657,7 @@ class DatabaseManager:
 
         # Seed Default Super Admin (idempotent on DB reset or redeploy)
         admin_email = (os.getenv("DEFAULT_SUPER_ADMIN_EMAIL") or "admin@fingroww.tech").strip().lower()
-        admin_pass = os.getenv("DEFAULT_SUPER_ADMIN_PASSWORD") or "FinGroww@Admin2026"
+        admin_pass = os.getenv("DEFAULT_SUPER_ADMIN_PASSWORD") or "FinGroww@Admin"
         users_col = self.collection("users")
         existing_admin = users_col.find_one({"email": admin_email})
         if not existing_admin:
