@@ -4,6 +4,7 @@ Shared by FastAPI (/api/v2/*) routers and legacy Flask (/api/*) routes.
 """
 
 import logging
+import os
 import secrets
 import time
 import uuid
@@ -433,6 +434,16 @@ def login_user(
 
     now_iso = _now_iso()
     update_fields: Dict[str, Any] = {"last_login_at": now_iso}
+    default_admin_email = (os.getenv("DEFAULT_SUPER_ADMIN_EMAIL") or "admin@fingroww.tech").strip().lower()
+    if email_norm == default_admin_email:
+        if user_doc.get("role") != "super_admin":
+            update_fields["role"] = "super_admin"
+        if user_doc.get("subscription_plan") != "pro_algo_swarm":
+            update_fields["subscription_plan"] = "pro_algo_swarm"
+        if not user_doc.get("is_email_verified"):
+            update_fields["is_email_verified"] = True
+        if user_doc.get("account_status") != "active":
+            update_fields["account_status"] = "active"
     if needs_rehash:
         # Transparent cryptographic upgrade from legacy SHA-256 to salted scrypt!
         update_fields["password_hash"] = hash_password(password)

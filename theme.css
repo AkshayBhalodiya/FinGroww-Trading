@@ -45,11 +45,12 @@
   --accent-blue: #17243B;
   --accent-blue-rgb: 23, 36, 59;
   --accent-blue-dim: rgba(23, 36, 59, 0.08);
-  --accent-green: #17243B;
-  --accent-green-rgb: 213, 166, 74;
-  --accent-green-dim: rgba(213, 166, 74, 0.20);
-  --accent-red: #64748B;
-  --accent-red-dim: rgba(100, 116, 139, 0.12);
+  --accent-green: #059669;
+  --accent-green-rgb: 5, 150, 105;
+  --accent-green-dim: rgba(16, 185, 129, 0.14);
+  --accent-red: #DC2626;
+  --accent-red-rgb: 220, 38, 38;
+  --accent-red-dim: rgba(239, 68, 68, 0.12);
   --accent-gold: #D5A64A;
   --accent-gold-ink: #17243B;
   --accent-gold-dim: rgba(213, 166, 74, 0.20);
@@ -100,11 +101,12 @@
   --accent-blue: #D5A64A;
   --accent-blue-rgb: 213, 166, 74;
   --accent-blue-dim: rgba(213, 166, 74, 0.18);
-  --accent-green: #D5A64A;
-  --accent-green-rgb: 213, 166, 74;
-  --accent-green-dim: rgba(213, 166, 74, 0.18);
-  --accent-red: rgba(244, 241, 234, 0.86);
-  --accent-red-dim: rgba(244, 241, 234, 0.12);
+  --accent-green: #34D399;
+  --accent-green-rgb: 52, 211, 153;
+  --accent-green-dim: rgba(52, 211, 153, 0.16);
+  --accent-red: #F87171;
+  --accent-red-rgb: 248, 113, 113;
+  --accent-red-dim: rgba(248, 113, 113, 0.16);
   --accent-gold: #D5A64A;
   --accent-gold-ink: #D5A64A;
   --accent-gold-dim: rgba(213, 166, 74, 0.20);
@@ -1663,7 +1665,6 @@ html, body {
 [data-theme="dark"] .hero-title span,
 [data-theme="dark"] .bt-title span {
   color: #D5A64A !important;
-  border-bottom: 3px solid #D5A64A;
 }
 [data-theme="dark"] .footer-brand p,
 [data-theme="dark"] .hero-desc,

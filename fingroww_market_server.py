@@ -103,6 +103,11 @@ def _init_mongo_connection():
                 mongo_client = cand_client
                 mongo_db = mongo_client["fingroww_db"]
                 mongo_status = f"Connected to MongoDB Atlas ({mode_name})"
+                if "paper_manager" in globals() and paper_manager is not None and getattr(paper_manager, "db", None) is None:
+                    try:
+                        paper_manager.set_db(mongo_db)
+                    except Exception:
+                        pass
                 break
             except Exception as conn_err:
                 last_mongo_err = conn_err
@@ -1547,6 +1552,8 @@ paper_manager = MultiUserPaperSessionManager(
 
 # Retain default session & engine for backward compatibility
 paper_session, paper_engine = paper_manager.get_session("Akshay")
+if mongo_db is not None and getattr(paper_manager, "db", None) is None:
+    paper_manager.set_db(mongo_db)
 
 # Multi-Agent Swarm Orchestrator Initialization
 try:
@@ -1573,6 +1580,13 @@ def paper_background_worker():
                 reconnected_db = _init_mongo_connection()
                 if reconnected_db is not None:
                     paper_manager.set_db(reconnected_db)
+            elif mongo_db is not None and getattr(paper_manager, "db", None) is None:
+                paper_manager.set_db(mongo_db)
+            try:
+                from backend.database import db_manager
+                db_manager.retry_mongo_if_needed()
+            except Exception:
+                pass
             ticked_results = paper_manager.tick_all_running()
             if ticked_results:
                 for uname, state in ticked_results.items():

@@ -1061,10 +1061,53 @@
     }
   }
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', injectAlertNavBtn);
-  } else {
+  // Live Global Market Ticker Hydrator
+  async function hydrateGlobalTicker() {
+    const track = document.querySelector('.global-ticker-bar .ticker-track');
+    if (!track) return;
+    const token = window.FinGrowwAuth && typeof window.FinGrowwAuth.getAccessToken === 'function'
+      ? window.FinGrowwAuth.getAccessToken()
+      : '';
+    if (!token) return;
+    try {
+      const res = await fetch('/api/market/ticker', {
+        headers: { 'Authorization': 'Bearer ' + token }
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      const rows = (data && (data.rows || data.data)) || [];
+      if (!rows.length) return;
+      const isIndex = (sym) => /NIFTY|SENSEX/i.test(sym || '');
+      const fmtPrice = (val, sym) => {
+        const num = Number(val);
+        if (!isFinite(num) || num <= 0) return '--';
+        const formatted = num.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        return isIndex(sym) ? formatted : ('₹' + formatted);
+      };
+      const itemsHtml = rows.map(row => {
+        const sym = row.name || row.symbol || '';
+        const ltp = fmtPrice(row.ltp || row.lastPrice, sym);
+        const pchg = Number(row.pChange ?? row.changePct ?? 0);
+        const isUp = pchg >= 0;
+        const cls = isUp ? 'up' : 'down';
+        const arrow = isUp ? '▲' : '▼';
+        const sign = isUp ? '+' : '';
+        return `<div class="t-item"><span class="t-val">${sym}</span> ${ltp} <span class="${cls}">${arrow} ${sign}${pchg.toFixed(2)}%</span></div>`;
+      }).join('') + `<div class="t-item"><span class="t-val"><i class="fa-solid fa-robot" style="color:var(--accent-green)"></i> LIVE FEED:</span> <span class="up" style="font-weight:800">REAL-TIME NSE QUOTES ACTIVE</span></div>`;
+      track.innerHTML = itemsHtml + itemsHtml;
+    } catch (_) {}
+  }
+
+  function initThemeEnhancements() {
     injectAlertNavBtn();
+    hydrateGlobalTicker();
+    setInterval(hydrateGlobalTicker, 20000);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initThemeEnhancements);
+  } else {
+    initThemeEnhancements();
   }
 
 })();

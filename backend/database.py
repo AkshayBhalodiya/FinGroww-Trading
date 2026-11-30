@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
 from backend.config import settings
-from backend.security import ROLE_PERMISSIONS, hash_password
+from backend.security import ROLE_PERMISSIONS, hash_password, verify_password
 
 logger = logging.getLogger("FinGroww.Database")
 
@@ -296,11 +296,19 @@ class DatabaseManager:
         self.mode = "initializing"
         self._local_collections: Dict[str, LocalCollection] = {}
         self._initialized = False
+        self._forced_local = False
+        self._last_mongo_retry_ts = 0.0
 
     def init(self, force_local: bool = False):
         with self._lock:
-            if self._initialized and not force_local:
+            if force_local:
+                self._forced_local = True
+                self._mongo_db = None
+                self._mongo_client = None
+            elif self._initialized:
                 return
+            if not force_local:
+                self._forced_local = False
             self._load_local_store()
             uri = settings.MONGODB_URI.strip() if not force_local else ""
 
@@ -354,6 +362,25 @@ class DatabaseManager:
                 self._sync_local_users_to_mongo()
             self._seed_defaults()
 
+    def retry_mongo_if_needed(self, min_interval_sec: float = 30.0) -> bool:
+        """Retries MongoDB Atlas connection if URI is configured but currently in local_fallback."""
+        import time as _time
+        if self._forced_local or self.mode == "mongodb_atlas":
+            return self.mode == "mongodb_atlas"
+        uri = settings.MONGODB_URI.strip()
+        if not uri or "<db_username>" in uri:
+            return False
+        now = _time.time()
+        if now - self._last_mongo_retry_ts < min_interval_sec:
+            return False
+        with self._lock:
+            if self._forced_local or self.mode == "mongodb_atlas":
+                return self.mode == "mongodb_atlas"
+            self._last_mongo_retry_ts = now
+            self._initialized = False
+            self.init(force_local=False)
+            return self.mode == "mongodb_atlas"
+
     def _sync_local_users_to_mongo(self):
         """Migrate any existing local fallback users & paper accounts into MongoDB Atlas if missing."""
         if self._mongo_db is None:
@@ -380,6 +407,24 @@ class DatabaseManager:
                         doc = copy.deepcopy(acc)
                         doc.pop("_id", None)
                         acc_col.insert_one(doc)
+            local_prefs = self._local_store.get("preferences") or []
+            if local_prefs:
+                pref_col = self._mongo_db["preferences"]
+                for pref in local_prefs:
+                    uid = pref.get("user_id")
+                    if uid and not pref_col.find_one({"user_id": uid}):
+                        doc = copy.deepcopy(pref)
+                        doc.pop("_id", None)
+                        pref_col.insert_one(doc)
+            local_subs = self._local_store.get("subscriptions") or []
+            if local_subs:
+                sub_col = self._mongo_db["subscriptions"]
+                for sub in local_subs:
+                    sid = sub.get("subscription_id")
+                    if sid and not sub_col.find_one({"subscription_id": sid}):
+                        doc = copy.deepcopy(sub)
+                        doc.pop("_id", None)
+                        sub_col.insert_one(doc)
         except Exception as exc:
             logger.warning("Local-to-MongoDB user sync skipped: %s", exc)
 
@@ -418,46 +463,52 @@ class DatabaseManager:
             self._local_collections[name] = LocalCollection(name, self._local_store, self._save_local_store)
         return self._local_collections[name]
 
+    def _safe_create_index(self, col_name: str, keys: Any, **kwargs):
+        try:
+            self.collection(col_name).create_index(keys, **kwargs)
+        except Exception as exc:
+            logger.warning("Index creation skipped on %s (%s): %s", col_name, keys, exc)
+
     def _ensure_indexes(self):
         """Creates all required unique, compound, and TTL indexes across all 24+ collections."""
-        self.collection("users").create_index("email", unique=True)
-        self.collection("users").create_index("user_id", unique=True)
-        self.collection("users").create_index("username", unique=True)
-        self.collection("users").create_index("role")
+        self._safe_create_index("users", "email", unique=True)
+        self._safe_create_index("users", "user_id", unique=True, sparse=True)
+        self._safe_create_index("users", "username", unique=True, sparse=True)
+        self._safe_create_index("users", "role")
 
-        self.collection("sessions").create_index("session_id", unique=True)
-        self.collection("sessions").create_index([("user_id", 1), ("is_revoked", 1)])
-        self.collection("sessions").create_index("expires_at", expireAfterSeconds=0)
+        self._safe_create_index("sessions", "session_id", unique=True)
+        self._safe_create_index("sessions", [("user_id", 1), ("is_revoked", 1)])
+        self._safe_create_index("sessions", "expires_at", expireAfterSeconds=0)
 
-        self.collection("login_history").create_index([("user_id", 1), ("logged_in_at", -1)])
-        self.collection("preferences").create_index("user_id", unique=True)
-        self.collection("watchlists").create_index([("user_id", 1), ("name", 1)])
+        self._safe_create_index("login_history", [("user_id", 1), ("logged_in_at", -1)])
+        self._safe_create_index("preferences", "user_id", unique=True)
+        self._safe_create_index("watchlists", [("user_id", 1), ("name", 1)])
 
-        self.collection("plans").create_index("plan_code", unique=True)
-        self.collection("subscriptions").create_index([("user_id", 1), ("status", 1)])
-        self.collection("payments").create_index("payment_id", unique=True)
-        self.collection("invoices").create_index("invoice_id", unique=True)
+        self._safe_create_index("plans", "plan_code", unique=True)
+        self._safe_create_index("subscriptions", [("user_id", 1), ("status", 1)])
+        self._safe_create_index("payments", "payment_id", unique=True)
+        self._safe_create_index("invoices", "invoice_id", unique=True)
 
-        self.collection("paper_accounts").create_index("account_id", unique=True)
-        self.collection("paper_accounts").create_index("user_id")
-        self.collection("paper_orders").create_index([("user_id", 1), ("created_at", -1)])
-        self.collection("paper_positions").create_index([("user_id", 1), ("account_id", 1), ("status", 1)])
-        self.collection("paper_trades").create_index([("user_id", 1), ("account_id", 1), ("closed_at", -1)])
+        self._safe_create_index("paper_accounts", "account_id", unique=True)
+        self._safe_create_index("paper_accounts", "user_id")
+        self._safe_create_index("paper_orders", [("user_id", 1), ("created_at", -1)])
+        self._safe_create_index("paper_positions", [("user_id", 1), ("account_id", 1), ("status", 1)])
+        self._safe_create_index("paper_trades", [("user_id", 1), ("account_id", 1), ("closed_at", -1)])
 
-        self.collection("trading_journals").create_index([("user_id", 1), ("trade_date", -1)])
-        self.collection("signals").create_index([("symbol", 1), ("timestamp", -1)])
-        self.collection("signal_outcomes").create_index([("signal_id", 1)])
-        self.collection("saved_signals").create_index([("user_id", 1), ("saved_at", -1)])
-        self.collection("strategies").create_index("strategy_code", unique=True)
-        self.collection("strategy_runs").create_index([("user_id", 1), ("created_at", -1)])
+        self._safe_create_index("trading_journals", [("user_id", 1), ("trade_date", -1)])
+        self._safe_create_index("signals", [("symbol", 1), ("timestamp", -1)])
+        self._safe_create_index("signal_outcomes", [("signal_id", 1)])
+        self._safe_create_index("saved_signals", [("user_id", 1), ("saved_at", -1)])
+        self._safe_create_index("strategies", "strategy_code", unique=True)
+        self._safe_create_index("strategy_runs", [("user_id", 1), ("created_at", -1)])
 
-        self.collection("academy_courses").create_index("course_id", unique=True)
-        self.collection("academy_progress").create_index([("user_id", 1), ("course_id", 1)], unique=True)
+        self._safe_create_index("academy_courses", "course_id", unique=True)
+        self._safe_create_index("academy_progress", [("user_id", 1), ("course_id", 1)], unique=True)
 
-        self.collection("notifications").create_index([("user_id", 1), ("is_read", 1), ("created_at", -1)])
-        self.collection("support_tickets").create_index([("user_id", 1), ("status", 1)])
-        self.collection("audit_logs").create_index([("actor_user_id", 1), ("timestamp", -1)])
-        self.collection("feature_flags").create_index("key", unique=True)
+        self._safe_create_index("notifications", [("user_id", 1), ("is_read", 1), ("created_at", -1)])
+        self._safe_create_index("support_tickets", [("user_id", 1), ("status", 1)])
+        self._safe_create_index("audit_logs", [("actor_user_id", 1), ("timestamp", -1)])
+        self._safe_create_index("feature_flags", "key", unique=True)
 
     def _seed_defaults(self):
         """Seeds system plans, roles, permissions, and feature flags safely (idempotent)."""
@@ -582,7 +633,7 @@ class DatabaseManager:
 
         # Seed Default Super Admin (idempotent on DB reset or redeploy)
         admin_email = (os.getenv("DEFAULT_SUPER_ADMIN_EMAIL") or "admin@fingroww.tech").strip().lower()
-        admin_pass = os.getenv("DEFAULT_SUPER_ADMIN_PASSWORD") or "FinGroww@Admin"
+        admin_pass = os.getenv("DEFAULT_SUPER_ADMIN_PASSWORD") or "FinGroww@Admin2026"
         users_col = self.collection("users")
         existing_admin = users_col.find_one({"email": admin_email})
         if not existing_admin:
@@ -616,17 +667,23 @@ class DatabaseManager:
                     "status": "active",
                     "created_at": now_iso,
                 })
-        elif existing_admin.get("role") != "super_admin" or not existing_admin.get("is_email_verified"):
-            users_col.update_one(
-                {"email": admin_email},
-                {"$set": {
+        else:
+            pw_ok, _ = verify_password(admin_pass, existing_admin.get("password_hash", ""))
+            if (
+                existing_admin.get("role") != "super_admin"
+                or not existing_admin.get("is_email_verified")
+                or not pw_ok
+            ):
+                patch = {
                     "role": "super_admin",
                     "subscription_plan": "pro_algo_swarm",
                     "account_status": "active",
                     "is_email_verified": True,
                     "updated_at": now_iso,
-                }},
-            )
+                }
+                if not pw_ok:
+                    patch["password_hash"] = hash_password(admin_pass)
+                users_col.update_one({"email": admin_email}, {"$set": patch})
 
 
 db_manager = DatabaseManager()

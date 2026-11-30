@@ -58,6 +58,23 @@ class BrokerManager:
         with self._manager_lock:
             return self._user_modes.get(uname, "PAPER")
 
+    def get_live_quote(self, user_name: str, symbol: str, exchange: str = "NSE") -> Optional[Dict[str, Any]]:
+        """If user is in REAL mode with a connected broker, fetches live quote from their broker API."""
+        uname = (user_name or "Akshay").strip()
+        with self._manager_lock:
+            if self._user_modes.get(uname, "PAPER") != "REAL":
+                return None
+            client = self._clients.get(uname)
+        if not client or not client.is_connected:
+            return None
+        try:
+            ok, q, _ = client.get_quote(symbol, exchange=exchange)
+            if ok and q and (q.get("lastPrice") or q.get("ltp")):
+                return q
+        except Exception:
+            pass
+        return None
+
     def set_trading_mode(self, user_name: str, mode: str) -> Tuple[bool, str]:
         uname = (user_name or "Akshay").strip()
         clean_mode = str(mode or "PAPER").upper().strip()

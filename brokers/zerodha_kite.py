@@ -89,6 +89,43 @@ class ZerodhaKiteClient(BaseBrokerClient):
         except Exception as exc:
             return False, {}, str(exc)
 
+    def get_quote(self, symbol: str, exchange: str = "NSE") -> Tuple[bool, Dict[str, Any], str]:
+        """Fetches live quote from Zerodha Kite Connect v3."""
+        if not self.is_connected:
+            return False, {}, "Zerodha broker is not connected."
+        sym = str(symbol or "").strip().upper()
+        ex = str(exchange or "NSE").strip().upper()
+        try:
+            key = f"{ex}:{sym}"
+            res = requests.get(f"{self.BASE_URL}/quote?i={key}", headers=self._headers(), timeout=3.5)
+            data = res.json() if res.status_code == 200 else {}
+            if res.status_code == 200 and data.get("status") == "success":
+                qobj = (data.get("data") or {}).get(key) or {}
+                ltp = float(qobj.get("last_price") or 0.0)
+                if ltp > 0:
+                    ohlc = qobj.get("ohlc") or {}
+                    prev_close = float(ohlc.get("close") or ltp)
+                    chg = round(ltp - prev_close, 2)
+                    pchg = round((chg / prev_close) * 100.0, 2) if prev_close > 0 else 0.0
+                    return True, {
+                        "symbol": sym,
+                        "lastPrice": ltp,
+                        "ltp": ltp,
+                        "open": float(ohlc.get("open") or ltp),
+                        "dayHigh": float(ohlc.get("high") or ltp),
+                        "dayLow": float(ohlc.get("low") or ltp),
+                        "previousClose": prev_close,
+                        "change": chg,
+                        "pChange": pchg,
+                        "vwap": float(qobj.get("average_price") or ltp),
+                        "volume": int(qobj.get("volume") or 0),
+                        "source": "Zerodha Kite v3 (Broker Live)",
+                        "is_nse_live": True,
+                    }, ""
+            return False, {}, data.get("message") or f"Zerodha quote unavailable for {sym}"
+        except Exception as exc:
+            return False, {}, str(exc)
+
     def get_positions(self) -> Tuple[bool, List[Dict[str, Any]], str]:
         if not self.is_connected:
             return False, [], "Zerodha broker is not connected."

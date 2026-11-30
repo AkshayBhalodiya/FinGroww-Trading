@@ -67,11 +67,25 @@ def option_quote_api():
     return jsonify(q)
 
 
+def _resolve_user_broker_quote(req, symbol: str):
+    """If the authenticated user is in REAL mode with a connected broker, prefer their broker's live quote."""
+    try:
+        from routes.broker_routes import _extract_user
+        from brokers import broker_manager
+        uname = _extract_user(req)
+        q = broker_manager.get_live_quote(uname, symbol)
+        if q and q.get("lastPrice"):
+            return q
+    except Exception:
+        pass
+    return None
+
+
 @market_bp.get("/api/quote")
 def quote():
     symbol = srv.normalize_symbol(request.args.get("symbol", "RELIANCE"))
     try:
-        data = srv.resolve_quote(symbol)
+        data = _resolve_user_broker_quote(request, symbol) or srv.resolve_quote(symbol)
         if not data or data.get("lastPrice") is None:
             return jsonify({"error": "No live quote available", "symbol": symbol}), 502
         return jsonify(data)
@@ -177,7 +191,7 @@ def live():
     try:
         ticker = srv.yahoo_ticker(symbol)
         rows, meta = srv.fetch_yahoo_chart(ticker, interval, range_)
-        quote_data = srv.resolve_quote(symbol)
+        quote_data = _resolve_user_broker_quote(request, symbol) or srv.resolve_quote(symbol)
         if not quote_data:
             quote_data = {}
         price = quote_data.get("lastPrice")

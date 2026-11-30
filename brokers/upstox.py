@@ -103,6 +103,71 @@ class UpstoxClient(BaseBrokerClient):
         except Exception as exc:
             return False, {}, str(exc)
 
+    def get_quote(self, symbol: str, exchange: str = "NSE") -> Tuple[bool, Dict[str, Any], str]:
+        """Fetches live LTP/OHLC/VWAP quote from Upstox API v2 using the user's connected token."""
+        if not self.is_connected:
+            return False, {}, "Upstox broker is not connected."
+        sym = str(symbol or "").strip().upper()
+        if not sym:
+            return False, {}, "Symbol is required."
+        try:
+            from urllib.parse import quote as _url_quote
+            inst_key = None
+            index_map = {
+                "NIFTY": "NSE_INDEX|Nifty 50",
+                "NIFTY 50": "NSE_INDEX|Nifty 50",
+                "BANKNIFTY": "NSE_INDEX|Nifty Bank",
+                "BANK NIFTY": "NSE_INDEX|Nifty Bank",
+                "FINNIFTY": "NSE_INDEX|Nifty Fin Service",
+                "SENSEX": "BSE_INDEX|SENSEX",
+                "MIDCPNIFTY": "NSE_INDEX|NIFTY MID SELECT",
+            }
+            if sym in index_map:
+                inst_key = index_map[sym]
+            else:
+                try:
+                    import fingroww_market_server as _srv
+                    if hasattr(_srv, "_resolve_upstox_instrument_key"):
+                        inst_key = _srv._resolve_upstox_instrument_key(sym)
+                except Exception:
+                    inst_key = None
+            if not inst_key:
+                inst_key = f"NSE_EQ|{sym}"
+
+            res = requests.get(
+                f"{self.BASE_URL}/market-quote/quotes?instrument_key={_url_quote(inst_key, safe='')}",
+                headers=self._headers(),
+                timeout=3.5,
+            )
+            data = res.json() if res.status_code == 200 else {}
+            if res.status_code == 200 and data.get("status") == "success":
+                qmap = data.get("data") or {}
+                qobj = next(iter(qmap.values()), None) if isinstance(qmap, dict) else None
+                if qobj and qobj.get("last_price"):
+                    ohlc = qobj.get("ohlc") or {}
+                    ltp = float(qobj.get("last_price") or 0.0)
+                    prev_close = float(ohlc.get("close") or ltp)
+                    chg = round(ltp - prev_close, 2)
+                    pchg = round((chg / prev_close) * 100.0, 2) if prev_close > 0 else 0.0
+                    return True, {
+                        "symbol": sym,
+                        "lastPrice": ltp,
+                        "ltp": ltp,
+                        "open": float(ohlc.get("open") or ltp),
+                        "dayHigh": float(ohlc.get("high") or ltp),
+                        "dayLow": float(ohlc.get("low") or ltp),
+                        "previousClose": prev_close,
+                        "change": chg,
+                        "pChange": pchg,
+                        "vwap": float(qobj.get("average_price") or ltp),
+                        "volume": int(qobj.get("volume") or 0),
+                        "source": "Upstox API v2 (Broker Live)",
+                        "is_nse_live": True,
+                    }, ""
+            return False, {}, data.get("message") or f"Upstox quote unavailable for {sym}"
+        except Exception as exc:
+            return False, {}, str(exc)
+
     def get_positions(self) -> Tuple[bool, List[Dict[str, Any]], str]:
         if not self.is_connected:
             return False, [], "Upstox broker is not connected."

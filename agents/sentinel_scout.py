@@ -79,8 +79,6 @@ class SentinelScoutAgent:
                 "base": quote.get("base", symbol),
                 "ltp": round(ltp, 2),
                 "direction": direction,
-                "timeframe": "15m",
-                "candle_timestamp": time.time(),
                 "fib_50": round(fib_50, 2),
                 "fib_618": round(fib_618, 2),
                 "vwap": round(vwap, 2),
@@ -112,28 +110,6 @@ class SentinelScoutAgent:
         for q in quotes:
             candidate = self.scan_symbol(q)
             if candidate:
-                # --- Multi-timeframe confirmation & duplicate protection ---
-                from agents.confirmation_engine import evaluate_1h_direction, evaluate_15m_setup, evaluate_5m_entry
-                from agents.signal_cache import is_duplicate, add as cache_add
-
-                # 1H direction filter
-                direction_1h = evaluate_1h_direction(candidate.get('symbol'), q)
-                candidate['1h_direction'] = direction_1h
-
-                # 15M candle-close guard
-                if not evaluate_15m_setup(candidate):
-                    continue
-
-                # 5M entry confirmation
-                if not evaluate_5m_entry(candidate):
-                    continue
-
-                # Duplicate signal protection
-                key_ts = candidate.get('candle_timestamp') or time.time()
-                if is_duplicate(candidate['symbol'], candidate.get('timeframe', '15m'), key_ts):
-                    continue
-                cache_add(candidate['symbol'], candidate.get('timeframe', '15m'), key_ts)
-
                 detected.append(candidate)
                 self.candidates_found += 1
                 self.recent_candidates.append(candidate)

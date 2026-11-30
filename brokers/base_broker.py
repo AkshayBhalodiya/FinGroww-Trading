@@ -97,6 +97,13 @@ class BaseBrokerClient(ABC):
         """
         pass
 
+    def get_quote(self, symbol: str, exchange: str = "NSE") -> Tuple[bool, Dict[str, Any], str]:
+        """
+        Optional live quote fetch from the connected broker API.
+        Returns: (success: bool, quote_dict: dict, error_message: str)
+        """
+        return False, {}, f"Live quote API not implemented for {self.broker_name}."
+
     def get_status(self) -> Dict[str, Any]:
         """Returns standard connection status summary."""
         return {
