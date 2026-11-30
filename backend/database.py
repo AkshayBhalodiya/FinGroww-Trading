@@ -465,7 +465,16 @@ class DatabaseManager:
 
     def _safe_create_index(self, col_name: str, keys: Any, **kwargs):
         try:
-            self.collection(col_name).create_index(keys, **kwargs)
+            col = self.collection(col_name)
+            if hasattr(col, "index_information"):
+                idx_info = col.index_information()
+                if isinstance(keys, str):
+                    expected_name = f"{keys}_1"
+                else:
+                    expected_name = "_".join(f"{k}_{d}" for k, d in keys)
+                if expected_name in idx_info:
+                    return
+            col.create_index(keys, **kwargs)
         except Exception as exc:
             logger.warning("Index creation skipped on %s (%s): %s", col_name, keys, exc)
 
