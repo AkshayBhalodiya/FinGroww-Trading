@@ -316,9 +316,9 @@ class DatabaseManager:
                 try:
                     from pymongo import MongoClient
                     base_opts: Dict[str, Any] = {
-                        "serverSelectionTimeoutMS": 8000,
-                        "connectTimeoutMS": 8000,
-                        "socketTimeoutMS": 10000,
+                        "serverSelectionTimeoutMS": 4000,
+                        "connectTimeoutMS": 4000,
+                        "socketTimeoutMS": 6000,
                         "maxPoolSize": 20,
                     }
                     candidates: List[Tuple[str, Dict[str, Any]]] = []

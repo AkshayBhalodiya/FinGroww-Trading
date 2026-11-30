@@ -6,6 +6,7 @@ Shared by FastAPI (/api/v2/*) routers and legacy Flask (/api/*) routes.
 import logging
 import os
 import secrets
+import threading
 import time
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -327,7 +328,7 @@ def register_user(
         "created_at": now_iso,
     })
 
-    ensure_paper_and_broker_user(user_doc)
+    threading.Thread(target=ensure_paper_and_broker_user, args=(dict(user_doc),), daemon=True).start()
     access_token, refresh_token, _ = _create_session_and_tokens(user_doc, ip_address, user_agent)
     record_audit_log(user_id, role, "USER_REGISTER", f"users/{user_id}", ip_address)
 
@@ -465,7 +466,7 @@ def login_user(
     users_col.update_one({"user_id": user_doc["user_id"]}, {"$set": update_fields})
     user_doc.update(update_fields)
 
-    ensure_paper_and_broker_user(user_doc)
+    threading.Thread(target=ensure_paper_and_broker_user, args=(dict(user_doc),), daemon=True).start()
     access_token, refresh_token, _ = _create_session_and_tokens(user_doc, ip_address, user_agent)
     record_audit_log(user_doc["user_id"], user_doc.get("role", "trader"), "USER_LOGIN", f"users/{user_doc['user_id']}", ip_address)
 
@@ -561,7 +562,7 @@ def google_auth(
             {"$set": {"last_login_at": now_iso, "is_email_verified": True}},
         )
 
-    ensure_paper_and_broker_user(user_doc)
+    threading.Thread(target=ensure_paper_and_broker_user, args=(dict(user_doc),), daemon=True).start()
     access_token, refresh_token, _ = _create_session_and_tokens(user_doc, ip_address, user_agent)
     record_audit_log(user_doc["user_id"], user_doc.get("role", "trader"), "GOOGLE_LOGIN", f"users/{user_doc['user_id']}", ip_address)
     return {
