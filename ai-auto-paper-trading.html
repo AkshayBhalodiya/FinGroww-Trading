@@ -4531,6 +4531,23 @@ button[disabled],
   </div>
 </div>
 
+<!-- Confirmation Modal for Live Broker Disconnect -->
+<div id="modalDisconnectBroker" class="modal-overlay">
+  <div class="modal-box">
+    <div class="modal-title" style="color:var(--accent-red);">
+      <i class="fa-solid fa-right-from-bracket"></i>
+      <span>Disconnect Live Broker?</span>
+    </div>
+    <div class="modal-desc">
+      Disconnecting will safely unlink your live broker session, close all real-broker workspace panels, and automatically switch you back to <strong>Paper Trading Mode</strong> (virtual capital).
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-sm btn-outline" onclick="closeModal('modalDisconnectBroker')">Cancel</button>
+      <button type="button" id="btnConfirmDisconnectBroker" class="btn btn-sm btn-danger" onclick="confirmDisconnectBroker()">Yes, Disconnect &amp; Move to Paper</button>
+    </div>
+  </div>
+</div>
+
 <!-- Manual Option Order Modal (Mandatory SL & 1.8R / Custom Target) -->
 <div id="modalManualOrder" class="modal-overlay">
   <div class="modal-box" style="max-width: 580px; width: 95%;">
@@ -8490,21 +8507,37 @@ async function submitBrokerConnection() {
   }, btn, "Authenticating...");
 }
 
-async function disconnectBroker() {
-  if (!confirm("Are you sure you want to disconnect live broker trading?")) return;
+function disconnectBroker() {
+  openModal("modalDisconnectBroker");
+}
 
-  try {
-    const res = await fetchPaperApi("/api/broker/disconnect", {
-      method: "POST",
-      body: JSON.stringify({ user: currentUserName })
-    });
-    if (res && res.success) {
-      showToast("Live broker disconnected.", "info");
-      await refreshBrokerStatus();
+async function confirmDisconnectBroker() {
+  const btn = document.getElementById("btnConfirmDisconnectBroker");
+  await withActionLock("disconnect_broker", async () => {
+    try {
+      const res = await fetchPaperApi("/api/broker/disconnect", {
+        method: "POST",
+        body: JSON.stringify({ user: currentUserName })
+      });
+      closeModal("modalDisconnectBroker");
+      if (res && (res.success || res.ok)) {
+        activeBrokerData = null;
+        window.__realBrokerFunds = null;
+        realLastFundsData = null;
+        const realBanner = document.getElementById("realModeUnifiedBanner");
+        if (realBanner) realBanner.style.setProperty("display", "none", "important");
+        await refreshBrokerStatus();
+        await switchTradingMode("paper");
+        try { await fetchState(); } catch (_) {}
+        showToast("Live broker disconnected. Moved to Paper Trading mode.", "info");
+      } else {
+        showToast((res && res.error) || "Failed to disconnect broker.", "error");
+      }
+    } catch (err) {
+      closeModal("modalDisconnectBroker");
+      showToast("Error disconnecting broker.", "error");
     }
-  } catch (err) {
-    showToast("Error disconnecting broker.", "error");
-  }
+  }, btn, "Disconnecting...");
 }
 
 let currentRealWsTab = localStorage.getItem("fingroww_real_ws_tab") || "all";
