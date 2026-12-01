@@ -52,9 +52,24 @@ class UpstoxClient(BaseBrokerClient):
         if not self.access_token:
             return False, "Upstox Access Token is required.", {}
 
-        # Validate by calling Upstox profile endpoint
+        # Validate by calling Upstox profile endpoint (with transient SSLEOFError retry)
+        last_exc = None
+        res = None
+        for attempt in range(3):
+            try:
+                req_headers = {**self._headers(), "Connection": "close"}
+                res = requests.get(f"{self.BASE_URL}/user/profile", headers=req_headers, timeout=8.0)
+                last_exc = None
+                break
+            except Exception as exc:
+                last_exc = exc
+                time.sleep(0.25 * (attempt + 1))
+
+        if last_exc is not None or res is None:
+            logger.warning("Upstox connection error: %s", last_exc)
+            return False, f"Could not reach Upstox API: {str(last_exc)}", {}
+
         try:
-            res = requests.get(f"{self.BASE_URL}/user/profile", headers=self._headers(), timeout=5.0)
             data = res.json() if res.status_code in (200, 201) else {}
             if res.status_code == 200 and data.get("status") == "success":
                 user_info = data.get("data") or {}
@@ -68,7 +83,7 @@ class UpstoxClient(BaseBrokerClient):
                 err_msg = data.get("message") or (data.get("errors") and data["errors"][0].get("message")) or f"HTTP {res.status_code}"
                 return False, f"Upstox authentication failed: {err_msg}", {}
         except Exception as exc:
-            logger.warning("Upstox connection error: %s", exc)
+            logger.warning("Upstox connection parse error: %s", exc)
             return False, f"Could not reach Upstox API: {str(exc)}", {}
 
     def get_funds(self) -> Tuple[bool, Dict[str, Any], str]:
@@ -76,11 +91,22 @@ class UpstoxClient(BaseBrokerClient):
             return False, {}, "Upstox broker is not connected."
 
         try:
-            res = requests.get(
-                f"{self.BASE_URL}/user/get-funds-and-margin?segment=SEC",
-                headers=self._headers(),
-                timeout=4.0
-            )
+            res = None
+            last_exc = None
+            for attempt in range(2):
+                try:
+                    res = requests.get(
+                        f"{self.BASE_URL}/user/get-funds-and-margin?segment=SEC",
+                        headers={**self._headers(), "Connection": "close"},
+                        timeout=6.0
+                    )
+                    last_exc = None
+                    break
+                except Exception as exc:
+                    last_exc = exc
+                    time.sleep(0.2)
+            if last_exc is not None or res is None:
+                return False, {}, str(last_exc)
             data = res.json()
             if res.status_code == 200 and data.get("status") == "success":
                 eq = (data.get("data") or {}).get("equity") or {}

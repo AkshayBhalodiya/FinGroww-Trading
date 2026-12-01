@@ -8503,7 +8503,7 @@ async function submitBrokerConnection() {
       if (res && res.success) {
         closeModal("modalConnectBroker");
         showToast(`🎉 Connected to ${res.broker_name || selected} successfully!`, "success");
-        await refreshBrokerStatus();
+        await switchTradingMode("real");
       } else {
         showToast(res && res.error ? res.error : "Failed to authenticate with broker.", "error");
       }
