@@ -585,19 +585,22 @@ def refresh_tokens(refresh_token: str, ip_address: str = "unknown", user_agent: 
     sessions_col = db_manager.collection("sessions")
     session_doc = sessions_col.find_one({"session_id": session_id, "user_id": user_id})
 
-    if not session_doc or session_doc.get("is_revoked"):
+    if session_doc and session_doc.get("is_revoked"):
         raise AuthError("Session has been revoked", 401)
 
-    incoming_hash = hash_token_identifier(refresh_token)
-    stored_hash = session_doc.get("refresh_token_hash")
-    prev_hash = session_doc.get("prev_refresh_token_hash")
-    prev_at = float(session_doc.get("prev_refresh_at") or 0.0)
-    in_grace_window = bool(prev_hash and prev_hash == incoming_hash and (time.time() - prev_at) <= 15.0)
+    if session_doc:
+        incoming_hash = hash_token_identifier(refresh_token)
+        stored_hash = session_doc.get("refresh_token_hash")
+        prev_hash = session_doc.get("prev_refresh_token_hash")
+        prev_at = float(session_doc.get("prev_refresh_at") or 0.0)
+        in_grace_window = bool(prev_hash and prev_hash == incoming_hash and (time.time() - prev_at) <= 15.0)
 
-    if stored_hash != incoming_hash and not in_grace_window:
-        # Token reuse detected outside multi-tab grace window: revoke session immediately for safety
-        sessions_col.update_one({"session_id": session_id}, {"$set": {"is_revoked": True}})
-        raise AuthError("Refresh token mismatch — session revoked", 401)
+        if stored_hash != incoming_hash and not in_grace_window:
+            # Token reuse detected outside multi-tab grace window: revoke session immediately for safety
+            sessions_col.update_one({"session_id": session_id}, {"$set": {"is_revoked": True}})
+            raise AuthError("Refresh token mismatch — session revoked", 401)
+    else:
+        stored_hash = None
 
     user_doc = db_manager.collection("users").find_one({"user_id": user_id})
     if not user_doc or user_doc.get("account_status") in ("suspended", "banned", "deleted"):
@@ -612,19 +615,34 @@ def refresh_tokens(refresh_token: str, ip_address: str = "unknown", user_agent: 
     )
     new_refresh, new_jti = create_refresh_token(user_id=user_id, session_id=session_id)
 
-    sessions_col.update_one(
-        {"session_id": session_id},
-        {
-            "$set": {
-                "prev_refresh_token_hash": stored_hash,
-                "prev_refresh_at": time.time(),
+    if session_doc:
+        sessions_col.update_one(
+            {"session_id": session_id},
+            {
+                "$set": {
+                    "prev_refresh_token_hash": stored_hash,
+                    "prev_refresh_at": time.time(),
+                    "refresh_token_hash": hash_token_identifier(new_refresh),
+                    "refresh_jti": new_jti,
+                    "last_used_at": _now_iso(),
+                    "ip_address": ip_address,
+                }
+            },
+        )
+    else:
+        sessions_col.insert_one(
+            {
+                "session_id": session_id or f"ses_{uuid.uuid4().hex[:12]}",
+                "user_id": user_id,
                 "refresh_token_hash": hash_token_identifier(new_refresh),
                 "refresh_jti": new_jti,
+                "is_revoked": False,
+                "created_at": _now_iso(),
                 "last_used_at": _now_iso(),
                 "ip_address": ip_address,
+                "user_agent": user_agent,
             }
-        },
-    )
+        )
 
     return {
         "ok": True,
@@ -714,14 +732,26 @@ def get_user_from_access_token(token: str) -> Optional[Dict[str, Any]]:
     if not user_id:
         return None
 
-    # Check active session not revoked
+    # Check active session not revoked (allow valid signed JWT if session record is absent across DB fallback)
     if session_id:
         ses = db_manager.collection("sessions").find_one({"session_id": session_id, "user_id": user_id})
-        if not ses or ses.get("is_revoked"):
+        if ses and ses.get("is_revoked"):
             return None
 
     user_doc = db_manager.collection("users").find_one({"user_id": user_id})
-    if not user_doc or user_doc.get("account_status") in ("suspended", "banned", "deleted"):
+    if not user_doc:
+        # Resilient fallback from verified signed JWT claims if local store was reset
+        if decoded.get("email"):
+            return {
+                "user_id": user_id,
+                "email": decoded.get("email"),
+                "username": decoded.get("username") or decoded.get("email").split("@")[0],
+                "role": decoded.get("role", "trader"),
+                "account_status": "active",
+                "session_id": session_id,
+            }
+        return None
+    if user_doc.get("account_status") in ("suspended", "banned", "deleted"):
         return None
 
     sanitized = _sanitize_user(user_doc)

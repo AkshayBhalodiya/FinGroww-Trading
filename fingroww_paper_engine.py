@@ -1248,13 +1248,26 @@ class PaperTradingSession:
         if risk_per_unit <= 0:
             risk_per_unit = max(exec_price * 0.01, 1.0)
 
+        # Determine effective capital & available balance (REAL broker funds in REAL mode; virtual in PAPER mode)
+        real_client_active = self._get_connected_real_broker()
+        eff_initial_cap = self.initial_capital
+        eff_avail_bal = self.available_balance
+        if real_client_active:
+            try:
+                ok_rf, rf_data, _ = real_client_active.get_funds()
+                if ok_rf and isinstance(rf_data, dict) and rf_data.get("available_cash") is not None:
+                    eff_avail_bal = float(rf_data.get("available_cash") or 0.0)
+                    eff_initial_cap = float(rf_data.get("total_balance") or (eff_avail_bal + float(rf_data.get("used_margin") or 0.0)))
+            except Exception:
+                pass
+
         # Position Sizing based on risk profile
         risk_pct = float(self.config.get("max_risk_per_trade_pct", 1.0)) / 100.0
-        max_risk_inr = self.initial_capital * risk_pct
+        max_risk_inr = eff_initial_cap * risk_pct
         max_qty_by_risk = math.floor(max_risk_inr / risk_per_unit)
 
         # Max margin allowed for this trade: 35% of current available balance
-        max_margin = self.available_balance * 0.35
+        max_margin = eff_avail_bal * 0.35
         base_sym = setup.get("base_symbol", sym)
         lot_size = LOT_SIZES.get(sym.upper()) or LOT_SIZES.get(base_sym.upper())
         if not lot_size:
@@ -1274,10 +1287,10 @@ class PaperTradingSession:
             raw_lots = math.floor(min(max_qty_by_risk, max_qty_by_margin) / lot_size)
             if raw_lots < 1:
                 req_margin = lot_size * margin_per_unit
-                if self.available_balance >= req_margin:
+                if eff_avail_bal >= req_margin:
                     lots = 1
                 else:
-                    return None, f"Insufficient margin for 1 lot of {sym} Futures (requires Rs.{req_margin:,.2f}, available Rs.{self.available_balance:,.2f})"
+                    return None, f"Insufficient margin for 1 lot of {sym} Futures (requires Rs.{req_margin:,.2f}, available Rs.{eff_avail_bal:,.2f})"
             else:
                 lots = raw_lots
             actual_qty = lots * lot_size
@@ -1289,10 +1302,10 @@ class PaperTradingSession:
             raw_lots = math.floor(min(max_qty_by_risk, max_qty_by_margin) / lot_size)
             if raw_lots < 1:
                 req_margin = lot_size * premium
-                if self.available_balance >= req_margin:
+                if eff_avail_bal >= req_margin:
                     lots = 1
                 else:
-                    return None, f"Insufficient margin for 1 lot of {sym} Options (requires Rs.{req_margin:,.2f}, available Rs.{self.available_balance:,.2f})"
+                    return None, f"Insufficient margin for 1 lot of {sym} Options (requires Rs.{req_margin:,.2f}, available Rs.{eff_avail_bal:,.2f})"
             else:
                 lots = raw_lots
             actual_qty = lots * lot_size
@@ -1323,10 +1336,11 @@ class PaperTradingSession:
         is_delivery = inst_type == "EQUITY" and is_long_term
         entry_costs = PaperTradeCostModel.calculate_charges(inst_type, side, exec_price, actual_qty, is_delivery=is_delivery)
         required_balance = round(allocated_capital + entry_costs["total"], 2)
-        if required_balance > self.available_balance:
+        if required_balance > eff_avail_bal:
+            bal_label = "real broker balance" if real_client_active else "virtual balance"
             return None, (
-                f"Insufficient virtual balance. Required ₹{required_balance:,.2f} "
-                f"including charges, available ₹{self.available_balance:,.2f}."
+                f"Insufficient {bal_label}. Required ₹{required_balance:,.2f} "
+                f"including charges, available ₹{eff_avail_bal:,.2f}."
             )
 
         # Margin and entry charges are both unavailable once the order is filled.
@@ -1457,6 +1471,8 @@ class PaperTradingSession:
             position["execution_mode"] = "REAL_BROKER"
             position["broker_name"] = real_order.get("broker") or "BROKER"
             position["broker_order_id"] = real_order.get("order_id")
+            if real_order.get("sl_order_id"):
+                position["broker_sl_order_id"] = real_order.get("sl_order_id")
 
         self.positions.append(position)
         tp_str = f"₹{tp:,.2f}" if (tp is not None and tp > 0) else "None (Open)"
@@ -1519,6 +1535,29 @@ class PaperTradingSession:
             return False, None, err or f"{client.broker_name} rejected order"
         out = dict(order_res or {})
         out.setdefault("broker", client.broker_name)
+
+        # Place protective SL-M order on real broker for entry trades when stop_loss is specified
+        if stop_loss and float(stop_loss) > 0 and not str(tag).startswith("FINGROWW_EXIT"):
+            try:
+                sl_side = "SELL" if str(side).upper() == "BUY" else "BUY"
+                sl_ok, sl_res, sl_err = client.place_order(
+                    symbol=sym,
+                    quantity=int(quantity),
+                    side=sl_side,
+                    order_type="SL-M",
+                    price=0.0,
+                    trigger_price=round(float(stop_loss), 2),
+                    product=prod,
+                    exchange=exch,
+                    tag=f"{tag[:14]}_SL",
+                )
+                if sl_ok and sl_res:
+                    out["sl_order_id"] = sl_res.get("order_id")
+                elif sl_err:
+                    self.log_event("REAL_BROKER_SL_WARN", f"Broker SL-M order warning for {sym}: {sl_err}")
+            except Exception as sl_exc:
+                self.log_event("REAL_BROKER_SL_WARN", f"Broker SL-M exception for {sym}: {sl_exc}")
+
         return True, out, ""
 
     @_session_locked
@@ -1672,11 +1711,22 @@ class PaperTradingSession:
         entry_costs = PaperTradeCostModel.calculate_charges(inst_type, "BUY", exec_price, actual_qty, is_delivery=False)
         required_balance = round(allocated_capital + entry_costs["total"], 2)
 
-        if required_balance > self.available_balance:
+        real_manual_client = self._get_connected_real_broker()
+        eff_manual_avail = self.available_balance
+        if real_manual_client:
+            try:
+                ok_mf, mf_data, _ = real_manual_client.get_funds()
+                if ok_mf and isinstance(mf_data, dict) and mf_data.get("available_cash") is not None:
+                    eff_manual_avail = float(mf_data.get("available_cash") or 0.0)
+            except Exception:
+                pass
+
+        if required_balance > eff_manual_avail:
+            bal_label = "real broker balance" if real_manual_client else "virtual balance"
             return None, (
-                f"Insufficient virtual balance. Required ₹{required_balance:,.2f} "
+                f"Insufficient {bal_label}. Required ₹{required_balance:,.2f} "
                 f"(Margin: ₹{allocated_capital:,.2f} + Charges: ₹{entry_costs['total']:,.2f}), "
-                f"available ₹{self.available_balance:,.2f}."
+                f"available ₹{eff_manual_avail:,.2f}."
             )
 
         # Deduct balance & apply costs
@@ -1784,6 +1834,8 @@ class PaperTradingSession:
             position["execution_mode"] = "REAL_BROKER"
             position["broker_name"] = real_order.get("broker") or "BROKER"
             position["broker_order_id"] = real_order.get("order_id")
+            if real_order.get("sl_order_id"):
+                position["broker_sl_order_id"] = real_order.get("sl_order_id")
 
         self.positions.append(position)
         self.log_event("MANUAL_ORDER_FILLED", f"👤 Manual Order Filled: BUY {actual_qty} {sym} @ ₹{exec_price:,.2f}. SL: ₹{sl:,.2f} (Mandatory), Target: ₹{tp:,.2f} ({'1.8R Algo' if is_algo_tp else 'Custom'}).")
@@ -2008,8 +2060,15 @@ class PaperTradingSession:
         inst_type = pos["instrument_type"]
 
         exit_p = exit_price or pos["current_price"]
-        # If opened via real broker, place exit counter-order on connected broker
+        # If opened via real broker, cancel pending SL-M order (if any) and place exit counter-order on connected broker
         if pos.get("execution_mode") == "REAL_BROKER":
+            if pos.get("broker_sl_order_id"):
+                try:
+                    c_client = self._get_connected_real_broker()
+                    if c_client:
+                        c_client.cancel_order(pos["broker_sl_order_id"])
+                except Exception:
+                    pass
             exit_side = "SELL" if side == "BUY" else "BUY"
             real_ok, real_exit_order, real_err = self._execute_real_broker_order(
                 sym=sym,
@@ -2337,6 +2396,16 @@ class PaperTradingSession:
                 "funds": cached or {},
             }
 
+        avail_bal_out = round(self.available_balance, 2)
+        init_cap_out = self.initial_capital
+        alloc_margin_out = round(self.allocated_margin, 2)
+        if broker_live and isinstance(broker_live.get("funds"), dict) and broker_live["funds"]:
+            bf = broker_live["funds"]
+            if bf.get("available_cash") is not None:
+                avail_bal_out = round(float(bf.get("available_cash") or 0.0), 2)
+                alloc_margin_out = round(float(bf.get("used_margin") or 0.0), 2)
+                init_cap_out = round(float(bf.get("total_balance") or (avail_bal_out + alloc_margin_out)), 2)
+
         return {
             "user_name": self.user_name,
             "user_id": self.user_id,
@@ -2348,9 +2417,11 @@ class PaperTradingSession:
             "last_updated": get_ist_str(),
             "config": self.config,
             "account": {
-                "initial_capital": self.initial_capital,
-                "available_balance": round(self.available_balance, 2),
-                "allocated_margin": round(self.allocated_margin, 2),
+                "initial_capital": init_cap_out,
+                "available_balance": avail_bal_out,
+                "allocated_margin": alloc_margin_out,
+                "virtual_initial_capital": self.initial_capital,
+                "virtual_available_balance": round(self.available_balance, 2),
                 "realized_pnl": self.realized_pnl,
                 "unrealized_pnl": self.unrealized_pnl,
                 "total_pnl": self.total_pnl,

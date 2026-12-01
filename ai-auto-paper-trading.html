@@ -2728,6 +2728,7 @@ button[disabled],
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
       <button type="button" class="btn btn-sm" onclick="refreshBrokerStatus()" style="background:var(--bg-surface);border:1px solid var(--border-card);color:var(--text-main);font-weight:700;"><i class="fa-solid fa-rotate"></i> Sync Broker</button>
       <button type="button" class="btn btn-sm" onclick="openBrokerConnectModal()" style="background:var(--bg-surface);border:1px solid var(--border-card);color:var(--text-main);font-weight:700;"><i class="fa-solid fa-repeat"></i> Switch Broker</button>
+      <button type="button" class="btn btn-sm" onclick="disconnectBroker()" title="Disconnect live broker and return to Paper Trading" style="background:var(--bg-surface);border:1px solid rgba(239,68,68,0.4);color:var(--accent-red);font-weight:700;"><i class="fa-solid fa-right-from-bracket"></i> Disconnect</button>
       <button type="button" class="btn btn-sm" onclick="triggerRealPanicExit()" style="background:var(--accent-red-dim);border:1px solid rgba(var(--accent-red-rgb),0.4);color:var(--accent-red);font-weight:800;"><i class="fa-solid fa-triangle-exclamation"></i> Panic Square-Off</button>
     </div>
   </div>
@@ -2860,15 +2861,15 @@ button[disabled],
   <!-- 1. Account Overview Grid (7 Metric Cards with prominent Net Total P&L Hero Card) -->
   <section class="account-overview-grid">
     <div class="acc-card">
-      <div class="acc-lbl">Initial Virtual Capital <i class="fa-solid fa-wallet"></i></div>
+      <div class="acc-lbl" id="lblInitialCap">Initial Virtual Capital <i class="fa-solid fa-wallet"></i></div>
       <div class="acc-val" id="metricInitialCap">₹1,00,000</div>
-      <div class="acc-sub" style="color:var(--text-dim);">Allocated base budget</div>
+      <div class="acc-sub" id="subInitialCap" style="color:var(--text-dim);">Allocated base budget</div>
     </div>
 
     <div class="acc-card">
-      <div class="acc-lbl">Available Virtual Balance <i class="fa-solid fa-coins"></i></div>
+      <div class="acc-lbl" id="lblAvailableBal">Available Virtual Balance <i class="fa-solid fa-coins"></i></div>
       <div class="acc-val val-blue" id="metricAvailableBal">₹1,00,000</div>
-      <div class="acc-sub" style="color:var(--text-dim);">Ready for new trades</div>
+      <div class="acc-sub" id="subAvailableBal" style="color:var(--text-dim);">Ready for new trades</div>
     </div>
 
     <div class="acc-card">
@@ -6881,9 +6882,18 @@ function updateUiWithState(state) {
     }
   }
 
-  document.getElementById("metricInitialCap").textContent = formatInr(acc.initial_capital);
-  document.getElementById("metricAvailableBal").textContent = formatInr(acc.available_balance);
-  document.getElementById("metricAllocatedMargin").textContent = formatInr(acc.allocated_margin);
+  const initCapVal = (currentTradingMode === "real" && window.__realBrokerFunds && state.trading_mode !== "REAL")
+    ? window.__realBrokerFunds.total
+    : acc.initial_capital;
+  const availBalVal = (currentTradingMode === "real" && window.__realBrokerFunds && state.trading_mode !== "REAL")
+    ? window.__realBrokerFunds.avail
+    : acc.available_balance;
+  const allocMargVal = (currentTradingMode === "real" && window.__realBrokerFunds && state.trading_mode !== "REAL")
+    ? window.__realBrokerFunds.used
+    : acc.allocated_margin;
+  document.getElementById("metricInitialCap").textContent = formatInr(initCapVal);
+  document.getElementById("metricAvailableBal").textContent = formatInr(availBalVal);
+  document.getElementById("metricAllocatedMargin").textContent = formatInr(allocMargVal);
   document.getElementById("metricActiveCount").textContent = `${state.active_positions_count || 0} Active Positions`;
   
   // Realized PnL
@@ -8184,7 +8194,14 @@ async function switchTradingMode(mode) {
   if (currentTradingMode === "real") {
     if (tabReal) tabReal.classList.add("active");
     if (tabPaper) tabPaper.classList.remove("active");
+    try {
+      await fetchPaperApi(`/api/broker/mode/toggle?user=${encodeURIComponent(currentUserName)}`, {
+        method: "POST",
+        body: JSON.stringify({ user: currentUserName, mode: "REAL" }),
+      });
+    } catch (_) {}
     await refreshBrokerStatus();
+    try { await fetchState(); } catch (_) {}
     const isConnected = !!(activeBrokerData && (activeBrokerData.connected || (activeBrokerData.status && activeBrokerData.status.is_connected)));
     if (isConnected) {
       if (viewPaper) viewPaper.style.setProperty("display", "block", "important");
@@ -8199,6 +8216,13 @@ async function switchTradingMode(mode) {
       if (realBanner) realBanner.style.setProperty("display", "none", "important");
     }
   } else {
+    window.__realBrokerFunds = null;
+    try {
+      await fetchPaperApi(`/api/broker/mode/toggle?user=${encodeURIComponent(currentUserName)}`, {
+        method: "POST",
+        body: JSON.stringify({ user: currentUserName, mode: "PAPER" }),
+      });
+    } catch (_) {}
     if (tabPaper) tabPaper.classList.add("active");
     if (tabReal) tabReal.classList.remove("active");
     if (viewPaper) viewPaper.style.setProperty("display", "block", "important");
@@ -8206,6 +8230,14 @@ async function switchTradingMode(mode) {
     if (realBanner) realBanner.style.setProperty("display", "none", "important");
     if (heroTag) heroTag.innerHTML = `<i class="fa-solid fa-microchip"></i> PAPER EXECUTION · NSE CASH EQUITY · LIVE MARKET ONLY`;
     if (heroTitle) heroTitle.textContent = `AI Auto Paper Trading Dashboard`;
+    const lblInit = document.getElementById("lblInitialCap");
+    const lblAvail = document.getElementById("lblAvailableBal");
+    const subInit = document.getElementById("subInitialCap");
+    const btnStart = document.getElementById("btnStart");
+    if (lblInit) lblInit.innerHTML = `Initial Virtual Capital <i class="fa-solid fa-wallet"></i>`;
+    if (lblAvail) lblAvail.innerHTML = `Available Virtual Balance <i class="fa-solid fa-coins"></i>`;
+    if (subInit) subInit.textContent = `Allocated base budget`;
+    if (btnStart) btnStart.innerHTML = `<i class="fa-solid fa-play"></i> Start Auto Paper Trading`;
   }
 
   // Notify backend of mode toggle
@@ -8762,10 +8794,30 @@ async function refreshBrokerStatus() {
         const heroTitle = document.getElementById("unifiedHeroTitle");
         if (heroTag) heroTag.innerHTML = `<i class="fa-solid fa-bolt"></i> REAL BROKER EXECUTION · LIVE CAPITAL (${brokerName || "BROKER"})`;
         if (heroTitle) heroTitle.textContent = `AI Auto Real Broker Trading Dashboard`;
+        const lblInit = document.getElementById("lblInitialCap");
+        const lblAvail = document.getElementById("lblAvailableBal");
+        const subInit = document.getElementById("subInitialCap");
+        const btnStart = document.getElementById("btnStart");
+        if (lblInit) lblInit.innerHTML = `Live Broker Capital <i class="fa-solid fa-wallet"></i>`;
+        if (lblAvail) lblAvail.innerHTML = `Available Broker Balance <i class="fa-solid fa-coins"></i>`;
+        if (subInit) subInit.textContent = `${brokerName || "Broker"} live funds`;
+        if (btnStart) btnStart.innerHTML = `<i class="fa-solid fa-play"></i> Start Real Auto Trading`;
         fetchPaperApi(`/api/broker/funds?user=${encodeURIComponent(currentUserName)}`).then(fRes => {
           const f = (fRes && (fRes.funds || fRes)) || {};
-          if (unifiedCash && f.available_cash !== undefined) unifiedCash.textContent = formatInr(Number(f.available_cash) || 0);
-          if (unifiedUsed && f.used_margin !== undefined) unifiedUsed.textContent = formatInr(Number(f.used_margin) || 0);
+          const avail = Number(f.available_cash || 0);
+          const used = Number(f.used_margin || 0);
+          const total = Number(f.total_balance || (avail + used));
+          if (f.available_cash !== undefined) {
+            window.__realBrokerFunds = { total, avail, used };
+          }
+          if (unifiedCash && f.available_cash !== undefined) unifiedCash.textContent = formatInr(avail);
+          if (unifiedUsed && f.used_margin !== undefined) unifiedUsed.textContent = formatInr(used);
+          const mInit = document.getElementById("metricInitialCap");
+          const mAvail = document.getElementById("metricAvailableBal");
+          const mAlloc = document.getElementById("metricAllocatedMargin");
+          if (mInit && f.available_cash !== undefined) mInit.textContent = formatInr(total);
+          if (mAvail && f.available_cash !== undefined) mAvail.textContent = formatInr(avail);
+          if (mAlloc && f.used_margin !== undefined) mAlloc.textContent = formatInr(used);
         }).catch(() => {});
       }
 
