@@ -1126,10 +1126,10 @@ def fetch_option_chain(symbol, expiry=None):
     sel_expiry = _match_requested_expiry(expiries, expiry)
     cache_key = f"{nse_sym}::{sel_expiry or 'DEFAULT'}"
 
-    # 2. Check short-TTL live option chain cache (10 seconds)
+    # 2. Check short-TTL live option chain cache (4 seconds)
     with option_chain_lock:
         cached_oc = option_chain_cache.get(cache_key)
-        if cached_oc and (now - cached_oc["at"] < 10.0):
+        if cached_oc and (now - cached_oc["at"] < 4.0):
             return cached_oc["data"]
 
     # 3. Call NSE official v3 option-chain endpoint

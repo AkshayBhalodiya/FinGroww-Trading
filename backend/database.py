@@ -47,6 +47,13 @@ COLLECTION_NAMES = [
     "support_tickets",
     "audit_logs",
     "feature_flags",
+    "agent_executions",
+    "agent_outputs",
+    "market_snapshots",
+    "stock_scans",
+    "trade_signals",
+    "risk_events",
+    "agent_performance",
 ]
 
 
@@ -533,6 +540,16 @@ class DatabaseManager:
         self._safe_create_index("support_tickets", [("user_id", 1), ("status", 1)])
         self._safe_create_index("audit_logs", [("actor_user_id", 1), ("timestamp", -1)])
         self._safe_create_index("feature_flags", "key", unique=True)
+
+        self._safe_create_index("agent_executions", "execution_id", unique=True)
+        self._safe_create_index("agent_executions", [("trace_id", 1), ("agent_id", 1)])
+        self._safe_create_index("agent_outputs", "output_id", unique=True)
+        self._safe_create_index("agent_outputs", [("trace_id", 1), ("symbol", 1)])
+        self._safe_create_index("market_snapshots", "snapshot_id", unique=True)
+        self._safe_create_index("stock_scans", [("user_id", 1), ("scanned_at", -1)])
+        self._safe_create_index("trade_signals", [("symbol", 1), ("created_at", -1)])
+        self._safe_create_index("risk_events", [("user_id", 1), ("created_at", -1)])
+        self._safe_create_index("agent_performance", "agent_id", unique=True)
 
     def _seed_defaults(self):
         """Seeds system plans, roles, permissions, and feature flags safely (idempotent)."""

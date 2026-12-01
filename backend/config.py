@@ -32,8 +32,8 @@ class Settings(BaseSettings):
     # Security & JWT
     JWT_SECRET_KEY: str = _default_jwt_secret()
     JWT_ALGORITHM: str = "HS256"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
-    REFRESH_TOKEN_EXPIRE_DAYS: int = 7
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 120
+    REFRESH_TOKEN_EXPIRE_DAYS: int = 30
     EMAIL_VERIFY_EXPIRE_HOURS: int = 24
     PASSWORD_RESET_EXPIRE_MINUTES: int = 15
     SECRET_ENCRYPTION_KEY: str = os.getenv("SECRET_ENCRYPTION_KEY", _default_jwt_secret())

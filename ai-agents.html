@@ -605,6 +605,41 @@ if (typeof LightweightCharts === "undefined") {
     </div>
   </div>
 
+  <!-- 12-Agent Autonomous Command Center & Consensus Panel -->
+  <section id="commandCenter12" style="max-width:1360px; margin:24px auto 40px; padding:0 20px;">
+    <div style="background:var(--bg-card); border:1px solid var(--border-subtle); border-radius:14px; padding:22px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:18px;">
+        <div>
+          <h2 style="margin:0; font-size:18px; color:var(--text-main);"><i class="fa-solid fa-microchip" style="color:var(--accent-gold); margin-right:8px;"></i>12-Agent Autonomous Command Center &amp; 100-Pt Consensus</h2>
+          <p style="margin:4px 0 0; font-size:12px; color:var(--text-muted);">Live execution telemetry, 1H/15M/5M + Options OI scoring, and Risk Manager Final Veto + Kill Switch.</p>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <input id="ccSymbolInput" type="text" value="RELIANCE" placeholder="Symbol (e.g. TCS)" style="padding:7px 11px; border-radius:8px; border:1px solid var(--border-subtle); background:var(--bg-surface); color:var(--text-main); font-size:12px; width:130px; text-transform:uppercase;">
+          <button type="button" onclick="run12AgentCycle()" class="btn btn-sm" style="background:var(--accent-gold); color:#111; font-weight:800; padding:7px 14px; border-radius:8px; border:none; cursor:pointer;"><i class="fa-solid fa-play"></i> Run 12-Agent Cycle</button>
+          <button type="button" id="btnKillSwitchToggle" onclick="toggleGlobalKillSwitch()" class="btn btn-sm" style="background:rgba(239,68,68,0.15); color:#ef4444; border:1px solid rgba(239,68,68,0.45); font-weight:800; padding:7px 14px; border-radius:8px; cursor:pointer;"><i class="fa-solid fa-power-off"></i> Kill Switch: OFF</button>
+        </div>
+      </div>
+
+      <!-- Quick Links to All 10 Platform Dashboards -->
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px; font-size:11.5px;">
+        <a href="dashboard.html" style="padding:5px 10px; border-radius:6px; background:var(--bg-surface); border:1px solid var(--border-subtle); color:var(--text-main); text-decoration:none;">Dashboard</a>
+        <a href="ai-auto-paper-trading.html" style="padding:5px 10px; border-radius:6px; background:var(--bg-surface); border:1px solid var(--border-subtle); color:var(--text-main); text-decoration:none;">Stock Radar &amp; Paper Trading</a>
+        <a href="options.html" style="padding:5px 10px; border-radius:6px; background:var(--bg-surface); border:1px solid var(--border-subtle); color:var(--text-main); text-decoration:none;">Options Intelligence</a>
+        <a href="journal.html" style="padding:5px 10px; border-radius:6px; background:var(--bg-surface); border:1px solid var(--border-subtle); color:var(--text-main); text-decoration:none;">AI Trade Journal</a>
+        <a href="backtest.html" style="padding:5px 10px; border-radius:6px; background:var(--bg-surface); border:1px solid var(--border-subtle); color:var(--text-main); text-decoration:none;">Strategy Backtesting</a>
+        <a href="admin.html" style="padding:5px 10px; border-radius:6px; background:var(--bg-surface); border:1px solid var(--border-subtle); color:var(--text-main); text-decoration:none;">Admin &amp; Audit</a>
+      </div>
+
+      <!-- 100-Point Consensus & Risk Decision Summary -->
+      <div id="ccConsensusBox" style="padding:14px; border-radius:10px; background:var(--bg-surface); border:1px solid var(--border-subtle); margin-bottom:16px; font-size:12.5px; color:var(--text-muted);">
+        Click <strong>Run 12-Agent Cycle</strong> to compute live 100-point MTF consensus and Risk Manager verification.
+      </div>
+
+      <!-- 12-Agent Monitoring Grid -->
+      <div id="ccAgentsGrid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:10px;"></div>
+    </div>
+  </section>
+
 </main>
 
 <!-- Global Master Footer -->
@@ -1164,7 +1199,88 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   } catch(_) {}
   fetchSwarmStatus();
+  load12AgentOverview();
+  refreshKillSwitchStatus();
 });
+
+let currentKillSwitchActive = false;
+
+async function load12AgentOverview() {
+  try {
+    const r = await fetch('/api/v2/agents/overview');
+    const d = await r.json();
+    const grid = document.getElementById('ccAgentsGrid');
+    if (!grid || !d.ok) return;
+    grid.innerHTML = (d.agents || []).map((a, idx) => `
+      <div style="padding:11px 13px; border-radius:10px; background:var(--bg-surface); border:1px solid var(--border-subtle);">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+          <span style="font-weight:800; font-size:12px; color:var(--text-main);">#${idx + 1} ${a.agent_name}</span>
+          <span style="font-size:10px; font-weight:700; padding:2px 7px; border-radius:999px; background:${a.last_status === 'OK' ? 'rgba(16,185,129,0.15)' : 'rgba(239,68,68,0.15)'}; color:${a.last_status === 'OK' ? '#10b981' : '#ef4444'};">${a.last_status}</span>
+        </div>
+        <div style="font-size:11px; color:var(--text-dim);">Timeout: ${a.timeout_sec}s · Runs: ${a.run_count} · ${a.last_duration_ms || 0}ms</div>
+      </div>
+    `).join('');
+  } catch (e) { console.warn('12-agent overview error:', e); }
+}
+
+async function run12AgentCycle() {
+  const sym = (document.getElementById('ccSymbolInput')?.value || 'RELIANCE').trim().toUpperCase();
+  const box = document.getElementById('ccConsensusBox');
+  if (box) box.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i> Running 12-agent pipeline for <strong>${sym}</strong>...`;
+  try {
+    const r = await fetch('/api/v2/agents/run-cycle', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ symbol: sym, execute_paper: false })
+    });
+    const d = await r.json();
+    const c = d.consensus || {};
+    const sb = c.score_breakdown || {};
+    const rk = d.risk || {};
+    if (box) {
+      box.innerHTML = `
+        <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; align-items:center;">
+          <div>
+            <strong style="color:var(--text-main); font-size:14px;">${d.symbol} → ${c.decision || 'NO_TRADE'}</strong>
+            <span style="margin-left:10px; font-weight:700; color:var(--accent-gold);">100-Pt Score: ${sb.total_score ?? 0}/100</span>
+            <span style="margin-left:10px; font-size:11px;">(1H: ${sb.trend_1h ?? 0}/20 · 15M: ${sb.structure_15m ?? 0}/30 · Breakout/Vol/Fib: ${sb.breakout_volume_fib ?? 0}/25 · 5M: ${sb.entry_5m ?? 0}/15 · OI/PCR: ${sb.options_oi_pcr ?? 0}/10)</span>
+          </div>
+          <div style="font-weight:800; color:${rk.approved ? '#10b981' : '#ef4444'};">
+            Risk Manager: ${rk.approved ? `APPROVED (Qty ${rk.recommended_qty})` : `VETOED (${rk.veto_reason || 'Blocked'})`}
+          </div>
+        </div>
+      `;
+    }
+    load12AgentOverview();
+  } catch (e) {
+    if (box) box.textContent = 'Error running 12-agent cycle: ' + e.message;
+  }
+}
+
+async function refreshKillSwitchStatus() {
+  try {
+    const r = await fetch('/api/v2/risk/status');
+    const d = await r.json();
+    currentKillSwitchActive = Boolean(d?.kill_switch?.active);
+    const btn = document.getElementById('btnKillSwitchToggle');
+    if (btn) {
+      btn.innerHTML = `<i class="fa-solid fa-power-off"></i> Kill Switch: ${currentKillSwitchActive ? 'ACTIVE (HALTED)' : 'OFF'}`;
+      btn.style.background = currentKillSwitchActive ? '#ef4444' : 'rgba(239,68,68,0.15)';
+      btn.style.color = currentKillSwitchActive ? '#ffffff' : '#ef4444';
+    }
+  } catch (_) {}
+}
+
+async function toggleGlobalKillSwitch() {
+  try {
+    await fetch('/api/v2/risk/kill-switch', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ active: !currentKillSwitchActive, scope: 'GLOBAL', reason: 'Command Center toggle' })
+    });
+    await refreshKillSwitchStatus();
+  } catch (e) { console.warn('Kill switch toggle error:', e); }
+}
 </script>
 
 </body>

@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from backend.config import settings
 from backend.database import db_manager
-from backend.routers import admin, auth, billing_academy, dashboard, journal, paper_v2, users
+from backend.routers import admin, agents_v2, auth, billing_academy, dashboard, journal, paper_v2, users
 from backend.wsgi_bridge import WSGIToASGI
 
 
@@ -44,6 +44,7 @@ app.include_router(paper_v2.router)
 app.include_router(journal.router)
 app.include_router(admin.router)
 app.include_router(billing_academy.router)
+app.include_router(agents_v2.router)
 
 
 @app.get("/api/v2/health", tags=["System"])

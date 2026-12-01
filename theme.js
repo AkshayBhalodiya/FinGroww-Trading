@@ -47,10 +47,46 @@
     }
   }
 
-  // Global fetch() JWT Bearer injector + auto-refresh + 401 redirect guard
+  // Global fetch() JWT Bearer injector + single-flight auto-refresh + 401 redirect guard
   if (typeof window.fetch === 'function' && !window.__fgFetchPatched) {
     const nativeFetch = window.fetch.bind(window);
     window.__fgFetchPatched = true;
+    let refreshInFlight = null;
+
+    async function refreshSessionTokenSingleFlight(failedWithToken) {
+      // If another tab or request already updated the access token, reuse it immediately
+      const latestTok = localStorage.getItem(ACCESS_TOKEN_KEY);
+      if (latestTok && failedWithToken && latestTok !== failedWithToken) {
+        return { ok: true, access_token: latestTok, authRejected: false };
+      }
+      if (refreshInFlight) return refreshInFlight;
+
+      refreshInFlight = (async () => {
+        const rt = localStorage.getItem(REFRESH_TOKEN_KEY);
+        if (!rt) return { ok: false, authRejected: true };
+        try {
+          const refRes = await nativeFetch('/api/v2/auth/refresh', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ refresh_token: rt }),
+          });
+          if (refRes.ok) {
+            const refJson = await refRes.json();
+            if (refJson.access_token) localStorage.setItem(ACCESS_TOKEN_KEY, refJson.access_token);
+            if (refJson.refresh_token) localStorage.setItem(REFRESH_TOKEN_KEY, refJson.refresh_token);
+            if (refJson.user) localStorage.setItem('fg_auth_user', JSON.stringify(refJson.user));
+            return { ok: true, access_token: refJson.access_token, authRejected: false };
+          }
+          // Only treat explicit 401/403 from refresh endpoint as dead session (ignore 502/503/504 transient errors)
+          return { ok: false, authRejected: (refRes.status === 401 || refRes.status === 403) };
+        } catch (_) {
+          return { ok: false, authRejected: false };
+        } finally {
+          refreshInFlight = null;
+        }
+      })();
+      return refreshInFlight;
+    }
 
     window.fetch = async function(input, init) {
       const urlStr = typeof input === 'string' ? input : (input && input.url ? input.url : '');
@@ -58,12 +94,13 @@
       const isAuthEndpoint = urlStr.includes('/api/v2/auth/login') || urlStr.includes('/api/v2/auth/register') || urlStr.includes('/api/v2/auth/refresh') || urlStr.includes('/api/auth/login') || urlStr.includes('/api/auth/register');
 
       const nextInit = init ? { ...init } : {};
+      let usedToken = null;
       if (isApiCall && !isAuthEndpoint) {
-        const token = localStorage.getItem(ACCESS_TOKEN_KEY);
-        if (token) {
+        usedToken = localStorage.getItem(ACCESS_TOKEN_KEY);
+        if (usedToken) {
           const headers = new Headers(nextInit.headers || (input instanceof Request ? input.headers : undefined) || {});
           if (!headers.has('Authorization')) {
-            headers.set('Authorization', 'Bearer ' + token);
+            headers.set('Authorization', 'Bearer ' + usedToken);
           }
           nextInit.headers = headers;
         }
@@ -72,28 +109,15 @@
       let response = await nativeFetch(input, nextInit);
 
       if (response.status === 401 && isApiCall && !isAuthEndpoint) {
-        const rt = localStorage.getItem(REFRESH_TOKEN_KEY);
-        if (rt) {
-          try {
-            const refRes = await nativeFetch('/api/v2/auth/refresh', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ refresh_token: rt }),
-            });
-            if (refRes.ok) {
-              const refJson = await refRes.json();
-              if (refJson.access_token) localStorage.setItem(ACCESS_TOKEN_KEY, refJson.access_token);
-              if (refJson.refresh_token) localStorage.setItem(REFRESH_TOKEN_KEY, refJson.refresh_token);
-              if (refJson.user) localStorage.setItem('fg_auth_user', JSON.stringify(refJson.user));
-              const retryHeaders = new Headers(nextInit.headers || {});
-              retryHeaders.set('Authorization', 'Bearer ' + refJson.access_token);
-              nextInit.headers = retryHeaders;
-              response = await nativeFetch(input, nextInit);
-            }
-          } catch (_) {}
+        const refResult = await refreshSessionTokenSingleFlight(usedToken);
+        if (refResult && refResult.ok && refResult.access_token) {
+          const retryHeaders = new Headers(nextInit.headers || {});
+          retryHeaders.set('Authorization', 'Bearer ' + refResult.access_token);
+          nextInit.headers = retryHeaders;
+          response = await nativeFetch(input, nextInit);
         }
 
-        if (response.status === 401 && isProtectedPage()) {
+        if (response.status === 401 && refResult && refResult.authRejected && isProtectedPage()) {
           localStorage.removeItem(ACCESS_TOKEN_KEY);
           localStorage.removeItem(REFRESH_TOKEN_KEY);
           localStorage.removeItem('fg_auth_user');

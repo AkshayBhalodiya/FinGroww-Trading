@@ -588,8 +588,14 @@ def refresh_tokens(refresh_token: str, ip_address: str = "unknown", user_agent: 
     if not session_doc or session_doc.get("is_revoked"):
         raise AuthError("Session has been revoked", 401)
 
-    if session_doc.get("refresh_token_hash") != hash_token_identifier(refresh_token):
-        # Token reuse detected: revoke session immediately for safety
+    incoming_hash = hash_token_identifier(refresh_token)
+    stored_hash = session_doc.get("refresh_token_hash")
+    prev_hash = session_doc.get("prev_refresh_token_hash")
+    prev_at = float(session_doc.get("prev_refresh_at") or 0.0)
+    in_grace_window = bool(prev_hash and prev_hash == incoming_hash and (time.time() - prev_at) <= 15.0)
+
+    if stored_hash != incoming_hash and not in_grace_window:
+        # Token reuse detected outside multi-tab grace window: revoke session immediately for safety
         sessions_col.update_one({"session_id": session_id}, {"$set": {"is_revoked": True}})
         raise AuthError("Refresh token mismatch — session revoked", 401)
 
@@ -610,6 +616,8 @@ def refresh_tokens(refresh_token: str, ip_address: str = "unknown", user_agent: 
         {"session_id": session_id},
         {
             "$set": {
+                "prev_refresh_token_hash": stored_hash,
+                "prev_refresh_at": time.time(),
                 "refresh_token_hash": hash_token_identifier(new_refresh),
                 "refresh_jti": new_jti,
                 "last_used_at": _now_iso(),

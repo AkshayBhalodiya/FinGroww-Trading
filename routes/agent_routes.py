@@ -65,3 +65,56 @@ def reset_swarm_circuit_breaker():
         return jsonify({"ok": False, "error": "Swarm orchestrator not initialized"}), 503
     srv.swarm_orchestrator.reset_circuit_breaker()
     return jsonify({"ok": True, "message": "Circuit breaker reset successfully."})
+
+
+@agent_bp.get("/api/v2/agents/overview")
+def v2_agents_overview_parity():
+    from backend.routers.agents_v2 import agents_overview
+    return jsonify(agents_overview())
+
+
+@agent_bp.post("/api/v2/agents/run-cycle")
+def v2_agents_run_cycle_parity():
+    from backend.routers.agents_v2 import RunCycleRequest, agents_run_cycle
+    payload = request.get_json(silent=True) or {}
+    return jsonify(agents_run_cycle(RunCycleRequest(**payload)))
+
+
+@agent_bp.get("/api/v2/agents/consensus/<symbol>")
+def v2_agents_consensus_parity(symbol):
+    from backend.routers.agents_v2 import agents_consensus
+    user_id = request.args.get("user_id", "default")
+    return jsonify(agents_consensus(symbol=symbol, user_id=user_id))
+
+
+@agent_bp.get("/api/v2/agents/executions")
+def v2_agents_executions_parity():
+    from backend.routers.agents_v2 import agents_executions
+    limit = int(request.args.get("limit", 40))
+    return jsonify(agents_executions(limit=limit))
+
+
+@agent_bp.get("/api/v2/agents/performance")
+def v2_agents_performance_parity():
+    from backend.routers.agents_v2 import agents_performance
+    return jsonify(agents_performance())
+
+
+@agent_bp.get("/api/v2/risk/status")
+def v2_risk_status_parity():
+    from backend.routers.agents_v2 import risk_status
+    return jsonify(risk_status(user_id=request.args.get("user_id")))
+
+
+@agent_bp.post("/api/v2/risk/kill-switch")
+def v2_risk_kill_switch_parity():
+    from backend.routers.agents_v2 import KillSwitchRequest, risk_kill_switch
+    payload = request.get_json(silent=True) or {}
+    return jsonify(risk_kill_switch(KillSwitchRequest(**payload)))
+
+
+@agent_bp.get("/api/v2/risk/events")
+def v2_risk_events_parity():
+    from backend.routers.agents_v2 import risk_events
+    limit = int(request.args.get("limit", 50))
+    return jsonify(risk_events(limit=limit))

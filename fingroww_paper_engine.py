@@ -403,7 +403,7 @@ def _is_fresh_nse_quote(quote, max_age_seconds=180):
     if not isinstance(quote, dict):
         return False
     source = quote.get("source")
-    if source and source != "NSE":
+    if source and source not in ("NSE", "NSE Official Live"):
         return False
     try:
         price = float(quote.get("lastPrice") or 0.0)
@@ -1109,10 +1109,14 @@ class PaperTradingSession:
                             setup.get("option_type") or ("PE" if "PE" in sym.upper() else "CE"),
                             setup.get("expiry_date"),
                         )
-                        if opt_q and float(opt_q.get("lastPrice") or 0) > 0:
+                        if opt_q and _is_fresh_nse_quote(opt_q) and float(opt_q.get("lastPrice") or 0) > 0:
                             raw_entry = float(opt_q["lastPrice"])
+                        elif not is_manual:
+                            return None, f"Could not get a fresh live NSE option quote for {sym}; no trade was opened."
                     except Exception as exc:
                         logger.warning("Live option entry quote failed for %s: %s", sym, exc)
+                        if not is_manual:
+                            return None, f"Live option quote error for {sym}; no trade was opened."
 
                 orig_scanned_entry = float(setup.get("entry_price") or 0.0)
                 structural_tp = float(setup.get("target_price") or 0.0)
