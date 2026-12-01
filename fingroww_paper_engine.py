@@ -1069,6 +1069,14 @@ class PaperTradingSession:
     def execute_trade(self, setup, quote_resolver=None, market_is_open=False, option_quote_resolver=None, is_manual=False):
         """Executes a paper order with realistic slippage, margin allocation, and charges."""
         is_manual = is_manual or setup.get("is_manual", False) or setup.get("allow_offline", False)
+        if not is_manual:
+            try:
+                from agents.decision_execution_agents import RiskManagerAgent
+                ks = RiskManagerAgent.get_kill_switch(getattr(self, "user_name", None))
+                if ks and ks.active:
+                    return None, f"Kill switch active ({ks.scope}): {ks.reason or 'Auto-trading halted'}."
+            except Exception:
+                pass
         if not market_is_open and not is_manual:
             return None, "NSE market is closed or its status is unavailable; no trade was opened."
         can_trade, reason = self.can_open_new_trade(is_manual=is_manual, market_is_open=market_is_open)
@@ -3174,6 +3182,26 @@ class PaperTradingEngine:
                 ),
             }
 
+            # Evaluate 100-Point Multi-Timeframe AI Consensus Score (1H + 15M + 5M + Options OI/PCR)
+            try:
+                from agents.mtf_quant_engine import evaluate_100pt_mtf_setup
+                c1h = self.chart_resolver(sym, "1h", "5d") if self.chart_resolver else []
+                c5m = self.chart_resolver(sym, "5m", "1d") if self.chart_resolver else []
+                mtf_res = evaluate_100pt_mtf_setup(
+                    candles_1h=c1h or [],
+                    candles_15m=candles,
+                    candles_5m=c5m or [],
+                    live_price=live_price,
+                    options_data={"pcr": opt_pcr, "oi": opt_oi} if opt_pcr is not None else None,
+                )
+                sb = mtf_res.get("score_breakdown")
+                if sb is not None:
+                    setup_item["ai_consensus_score"] = sb.total_score
+                    setup_item["ai_score_breakdown"] = sb.model_dump()
+                    setup_item["ai_decision"] = mtf_res.get("decision")
+            except Exception:
+                pass
+
             # Evaluate timewise profit metrics
             t_metrics = evaluate_timewise_profit_metrics(setup_item, quote)
             setup_item["timewise_metrics"] = t_metrics
@@ -3209,6 +3237,7 @@ class PaperTradingEngine:
             0 if m.get("is_exhausted") else 1,
             affordable,
             style_fit,
+            setup.get("ai_consensus_score", 0),
             m.get("timewise_profit_score", setup.get("confidence_score", 0)),
             m.get("margin_roi_pct", 0),
             m.get("profit_potential_pct", 0),
