@@ -245,9 +245,12 @@ def paper_session_scan():
     force = bool(data.get("force", False) or request.args.get("force") in ("true", "1"))
     now_ts = time.time()
     last_scan = getattr(u_eng, "last_scan_at", 0) or 0
-    # Always run scan asynchronously in background so HTTP response is instant (<10ms)
-    # This prevents blocking Gunicorn worker threads and browser connection slots.
-    if force or not u_sess.scanned_signals or (now_ts - last_scan > 60):
+    if force or not u_sess.scanned_signals:
+        try:
+            u_eng.scan_and_evaluate_setups(force=True)
+        except Exception:
+            pass
+    elif now_ts - last_scan > 60:
         def _bg_scan():
             try:
                 u_eng.scan_and_evaluate_setups(force=True)

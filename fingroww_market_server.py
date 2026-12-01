@@ -293,7 +293,8 @@ def nse_get(path, params=None, referer=None, timeout=2.5):
             timeout=req_timeout,
         )
         if r.status_code in (401, 403):
-            _last_nse_fail = time.time()
+            if not path.startswith("/api/quote-equity"):
+                _last_nse_fail = time.time()
             return None
         if r.status_code == 200:
             _last_nse_fail = 0
@@ -328,7 +329,7 @@ def fetch_yahoo_chart(ticker, interval="15m", range_="1mo"):
     now = time.time()
     with _yahoo_chart_mem_lock:
         cached = _yahoo_chart_mem_cache.get(cache_key)
-        if cached and (now - cached.get("fetched_at", 0) < 30.0):
+        if cached and (now - cached.get("fetched_at", 0) < 5.0):
             return list(cached["rows"]), dict(cached["meta"])
 
     try:
@@ -485,6 +486,54 @@ def quote_from_yahoo(symbol):
     }
 
 
+_groww_blocked_until = 0.0
+
+
+def quote_from_groww(symbol):
+    """Fetches real-time NSE equity LTP & OHLC from Groww's live CASH feed."""
+    global _groww_blocked_until
+    if time.time() < _groww_blocked_until:
+        return None
+    sym = normalize_symbol(symbol)
+    if sym in INDEX_ALIASES or sym in ("NIFTY 50", "NIFTY BANK", "FINNIFTY", "MIDCPNIFTY", "SENSEX"):
+        return None
+    try:
+        url = f"https://groww.in/v1/api/stocks_data/v1/accord_points/exchange/NSE/segment/CASH/latest_prices_ohlc/{url_quote(sym)}"
+        r = requests.get(url, headers={**HEADERS, "Accept": "application/json"}, timeout=2.5)
+        if r.status_code in (401, 403, 429):
+            _groww_blocked_until = time.time() + 30.0
+            return None
+        if r.status_code != 200:
+            return None
+        d = r.json() or {}
+        ltp = d.get("ltp")
+        if ltp is None or float(ltp) <= 0:
+            return None
+        now_ts = time.time()
+        exch_ts = d.get("tsInMillis")
+        if exch_ts and float(exch_ts) > 1e12:
+            exch_ts = float(exch_ts) / 1000.0
+        else:
+            exch_ts = now_ts
+        return {
+            "source": "NSE",
+            "symbol": sym,
+            "company": sym,
+            "lastPrice": float(ltp),
+            "change": d.get("dayChange"),
+            "pChange": d.get("dayChangePerc"),
+            "open": d.get("open"),
+            "dayHigh": d.get("high"),
+            "dayLow": d.get("low"),
+            "previousClose": d.get("close"),
+            "timestamp": time.strftime("%d-%b-%Y %H:%M:%S IST"),
+            "exchange_timestamp": exch_ts,
+            "fetched_at": now_ts,
+        }
+    except Exception:
+        return None
+
+
 DEFAULT_SPOTS = {
     "RELIANCE": 1350.00,
     "NIFTY 50": 25350.00,
@@ -534,6 +583,14 @@ def resolve_quote(symbol):
                 except Exception:
                     pass
 
+        if not res and symbol not in INDEX_ALIASES and symbol not in ("NIFTY 50", "NIFTY BANK", "SENSEX"):
+            try:
+                q = quote_from_groww(symbol)
+                if q and q.get("lastPrice"):
+                    res = q
+            except Exception:
+                pass
+
         if not res and symbol == "SENSEX":
             try:
                 res = quote_from_yahoo(symbol)
@@ -570,9 +627,9 @@ def resolve_quote(symbol):
             }
         return res
 
-    cached = _general_quote_cache.get_or_fetch(symbol, _fetch, ttl=10.0)
+    cached = _general_quote_cache.get_or_fetch(symbol, _fetch, ttl=3.0)
     if cached and redis_bridge.is_connected:
-        redis_bridge.set(symbol, cached, ttl=10)
+        redis_bridge.set(symbol, cached, ttl=3)
     return cached or _fetch()
 
 
@@ -584,20 +641,22 @@ def resolve_live_quote(symbol):
         market_is_open = bool(st and st.get("is_trading_hours"))
     except Exception:
         pass
-    # 15s during market hours, 300s when market is closed (saves 95% redundant HTTP requests)
-    cache_ttl = 15.0 if market_is_open else 300.0
+    # 3s during market hours for real-time LTP accuracy, 120s when market is closed
+    cache_ttl = 3.0 if market_is_open else 120.0
 
     def _fetch_live():
-        if not is_nse_supported():
-            return None
         quote = None
         try:
             if symbol in INDEX_ALIASES or symbol in ("NIFTY 50", "NIFTY BANK"):
-                quote = quote_from_nse_index(symbol)
+                if is_nse_supported():
+                    quote = quote_from_nse_index(symbol)
             elif symbol == "SENSEX":
                 quote = None
             else:
-                quote = quote_from_nse_equity(symbol)
+                if is_nse_supported():
+                    quote = quote_from_nse_equity(symbol)
+                if not quote or not quote.get("lastPrice"):
+                    quote = quote_from_groww(symbol)
             if quote and quote.get("lastPrice"):
                 quote["fetched_at"] = time.time()
                 if redis_bridge.is_connected:
@@ -645,7 +704,7 @@ def paper_chart_resolver(symbol, interval="15m", range_="5d"):
     now = time.time()
     with paper_quote_cache_lock:
         cached = paper_chart_cache.get(cache_key)
-        if cached and now - cached["fetched_at"] < 120:
+        if cached and now - cached["fetched_at"] < 20:
             return list(cached["rows"])
     rows, _ = fetch_yahoo_chart(yahoo_ticker(symbol), interval, range_)
     if rows:
@@ -1523,7 +1582,7 @@ def _refresh_scanner_quotes_async():
 def get_scanner_live_quotes():
     global scanner_quotes_cache
     now = time.time()
-    if now - scanner_quotes_cache["at"] > 60:
+    if now - scanner_quotes_cache["at"] > 15:
         import threading
         threading.Thread(target=_refresh_scanner_quotes_async, daemon=True).start()
     return dict(scanner_quotes_cache.get("quotes", {}))
