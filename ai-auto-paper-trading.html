@@ -8218,7 +8218,13 @@ async function switchTradingMode(mode) {
       });
     } catch (_) {}
     await refreshBrokerStatus();
-    try { await fetchState(); } catch (_) {}
+    try {
+      const tRes = await fetchPaperApi("/api/paper/session/tick", {
+        method: "POST",
+        body: JSON.stringify({ user_name: currentUserName })
+      });
+      if (tRes && tRes.state) updateUiWithState(tRes.state);
+    } catch (_) {}
     const isConnected = !!(activeBrokerData && (activeBrokerData.connected || (activeBrokerData.status && activeBrokerData.status.is_connected)));
     if (isConnected) {
       if (viewPaper) viewPaper.style.setProperty("display", "block", "important");
@@ -8508,14 +8514,15 @@ async function submitBrokerConnection() {
 }
 
 function disconnectBroker() {
-  openModal("modalDisconnectBroker");
+  const modal = document.getElementById("modalDisconnectBroker");
+  if (modal) modal.classList.add("active");
 }
 
 async function confirmDisconnectBroker() {
   const btn = document.getElementById("btnConfirmDisconnectBroker");
   await withActionLock("disconnect_broker", async () => {
     try {
-      const res = await fetchPaperApi("/api/broker/disconnect", {
+      const res = await fetchPaperApi(`/api/broker/disconnect?user=${encodeURIComponent(currentUserName)}`, {
         method: "POST",
         body: JSON.stringify({ user: currentUserName })
       });
@@ -8528,7 +8535,13 @@ async function confirmDisconnectBroker() {
         if (realBanner) realBanner.style.setProperty("display", "none", "important");
         await refreshBrokerStatus();
         await switchTradingMode("paper");
-        try { await fetchState(); } catch (_) {}
+        try {
+          const tRes = await fetchPaperApi("/api/paper/session/tick", {
+            method: "POST",
+            body: JSON.stringify({ user_name: currentUserName })
+          });
+          if (tRes && tRes.state) updateUiWithState(tRes.state);
+        } catch (_) {}
         showToast("Live broker disconnected. Moved to Paper Trading mode.", "info");
       } else {
         showToast((res && res.error) || "Failed to disconnect broker.", "error");
