@@ -271,13 +271,13 @@ if (typeof LightweightCharts === "undefined") {
   <!-- Header Breadcrumb & Title -->
   <div style="margin-bottom: 24px; padding-top: 20px;">
     <div class="tag-badge" style="margin-bottom: 16px;">
-      <i class="fa-solid fa-network-wired"></i> AUTONOMOUS MULTI-AGENT SWARM · 5 COOPERATING AGENTS · REAL-TIME NSE PIPELINE
+      <i class="fa-solid fa-network-wired"></i> AUTONOMOUS MULTI-AGENT COMMAND CENTER · 12 SPECIALIZED AI AGENTS · REAL-TIME NSE PIPELINE
     </div>
     <h1 style="font-size: clamp(2.1rem, 4.2vw, 3.15rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.12; margin-bottom: 14px;">
       AI Multi-Agent <span style="color: var(--accent-gold-ink, #17243B);">Swarm Command Center</span>
     </h1>
     <p class="swarm-hero-desc" style="font-size: 1.02rem; color: var(--text-muted); max-width: 780px; line-height: 1.6;">
-      Instead of relying on a single trading bot, FinGroww separates market responsibilities into 5 specialized micro-agents: Continuous Scanner, Confluence Evaluator, Sub-second Sniper, Dynamic TSL Guardian, and Platform Risk Supervisor.
+      FinGroww coordinates 12 specialized AI agents—from Market Master, Sector, News, Stock Scanner, Technical (1H/15M/5M), Options OI/PCR, and Breakout Analyst to Risk Manager (Final Veto &amp; Kill Switch) and Paper Execution—using real-time NSE data.
     </p>
   </div>
 
@@ -1206,6 +1206,21 @@ document.addEventListener('DOMContentLoaded', () => {
 
 let currentKillSwitchActive = false;
 
+const AGENT_ROLE_DESCRIPTIONS = {
+  market_master: 'NSE/BSE market status, NIFTY & BANKNIFTY regime',
+  sector_intelligence: 'IT, Banking, Energy & Auto sector rotation',
+  news_event: 'Corporate news, earnings & macro risk flags',
+  stock_scanner: 'Scans live NSE universe for liquid movers',
+  technical_analyst: '1H/15M/5M EMA, VWAP, RSI, MACD & Supertrend',
+  options_intelligence: 'Live Option Chain OI, PCR & IV liquidity filter',
+  breakout_momentum: 'S/R breakout, volume surge & Fibonacci levels',
+  risk_manager: 'Final Veto: daily loss limit, sizing & Kill Switch',
+  trade_decision: 'Aggregates 100-pt consensus & evidence',
+  paper_execution: 'Paper-only order execution (zero live risk)',
+  performance_analyst: 'Evaluates win rate, net P&L & accuracy',
+  user_intelligence: 'Adapts thresholds to trader risk profile',
+};
+
 async function load12AgentOverview() {
   try {
     const r = await fetch('/api/v2/agents/overview');
@@ -1213,12 +1228,13 @@ async function load12AgentOverview() {
     const grid = document.getElementById('ccAgentsGrid');
     if (!grid || !d.ok) return;
     grid.innerHTML = (d.agents || []).map((a, idx) => `
-      <div style="padding:11px 13px; border-radius:10px; background:var(--bg-surface); border:1px solid var(--border-subtle);">
+      <div style="padding:12px 14px; border-radius:10px; background:var(--bg-surface); border:1px solid var(--border-subtle);">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
           <span style="font-weight:800; font-size:12px; color:var(--text-main);">#${idx + 1} ${a.agent_name}</span>
           <span style="font-size:10px; font-weight:700; padding:2px 7px; border-radius:999px; background:${a.last_status === 'OK' ? 'rgba(16,185,129,0.15)' : 'rgba(239,68,68,0.15)'}; color:${a.last_status === 'OK' ? '#10b981' : '#ef4444'};">${a.last_status}</span>
         </div>
-        <div style="font-size:11px; color:var(--text-dim);">Timeout: ${a.timeout_sec}s · Runs: ${a.run_count} · ${a.last_duration_ms || 0}ms</div>
+        <div style="font-size:11px; color:var(--text-muted); margin-bottom:6px; line-height:1.35;">${AGENT_ROLE_DESCRIPTIONS[a.agent_id] || 'Autonomous trading intelligence module'}</div>
+        <div style="font-size:10.5px; color:var(--text-dim);">Timeout: ${a.timeout_sec}s · Runs: ${a.run_count} · ${a.last_duration_ms || 0}ms</div>
       </div>
     `).join('');
   } catch (e) { console.warn('12-agent overview error:', e); }
@@ -1238,17 +1254,25 @@ async function run12AgentCycle() {
     const c = d.consensus || {};
     const sb = c.score_breakdown || {};
     const rk = d.risk || {};
+    const total = sb.total_score ?? 0;
+    const barColor = total >= 70 ? '#10b981' : (total >= 55 ? '#D5A64A' : '#ef4444');
     if (box) {
       box.innerHTML = `
-        <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; align-items:center;">
+        <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:8px;">
           <div>
-            <strong style="color:var(--text-main); font-size:14px;">${d.symbol} → ${c.decision || 'NO_TRADE'}</strong>
-            <span style="margin-left:10px; font-weight:700; color:var(--accent-gold);">100-Pt Score: ${sb.total_score ?? 0}/100</span>
-            <span style="margin-left:10px; font-size:11px;">(1H: ${sb.trend_1h ?? 0}/20 · 15M: ${sb.structure_15m ?? 0}/30 · Breakout/Vol/Fib: ${sb.breakout_volume_fib ?? 0}/25 · 5M: ${sb.entry_5m ?? 0}/15 · OI/PCR: ${sb.options_oi_pcr ?? 0}/10)</span>
+            <strong style="color:var(--text-main); font-size:14.5px;">${d.symbol} → ${c.decision || 'NO_TRADE'}</strong>
+            ${c.entry_price ? `<span style="margin-left:10px; font-size:12px; color:var(--text-main);">LTP: ₹${c.entry_price} · SL: ₹${c.stop_loss || 0} · Target: ₹${c.target_price || 0}</span>` : ''}
           </div>
           <div style="font-weight:800; color:${rk.approved ? '#10b981' : '#ef4444'};">
             Risk Manager: ${rk.approved ? `APPROVED (Qty ${rk.recommended_qty})` : `VETOED (${rk.veto_reason || 'Blocked'})`}
           </div>
+        </div>
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <span style="font-weight:800; color:${barColor}; min-width:110px;">Score: ${total}/100</span>
+          <div style="flex:1; min-width:160px; height:8px; background:rgba(148,163,184,0.2); border-radius:999px; overflow:hidden;">
+            <div style="width:${Math.min(100, total)}%; height:100%; background:${barColor};"></div>
+          </div>
+          <span style="font-size:11px; color:var(--text-dim);">1H: ${sb.trend_1h ?? 0}/20 · 15M: ${sb.structure_15m ?? 0}/30 · Breakout/Vol/Fib: ${sb.breakout_volume_fib ?? 0}/25 · 5M: ${sb.entry_5m ?? 0}/15 · OI/PCR: ${sb.options_oi_pcr ?? 0}/10</span>
         </div>
       `;
     }
