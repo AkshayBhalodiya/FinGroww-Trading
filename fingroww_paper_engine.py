@@ -3527,11 +3527,15 @@ class PaperTradingEngine:
                 except Exception as ex:
                     logger.warning("Immediate fresh scan after trade close failed: %s", ex)
 
-            # Ultra-fast live setup adaptation (< 5ms): Re-evaluate active suggestions against current quotes
+            # Ultra-fast live setup adaptation (< 500ms budget): Re-evaluate active suggestions without blocking HTTP tick
             if self.session.scanned_signals and self.quote_resolver:
                 trading_style = self.session.config.get("trading_style", "HIGH_WINRATE")
                 updated_signals = []
-                for s in self.session.scanned_signals:
+                adapt_t0 = time.time()
+                for idx_sig, s in enumerate(self.session.scanned_signals):
+                    if time.time() - adapt_t0 > 0.5:
+                        updated_signals.extend(self.session.scanned_signals[idx_sig:])
+                        break
                     base_sym = s.get("base_symbol") or s.get("symbol")
                     try:
                         q = self.quote_resolver(base_sym)
