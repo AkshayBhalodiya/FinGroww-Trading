@@ -3253,15 +3253,13 @@ class PaperTradingEngine:
                 ),
             }
 
-            # Evaluate 100-Point Multi-Timeframe AI Consensus Score (1H + 15M + 5M + Options OI/PCR)
+            # Evaluate 100-Point Multi-Timeframe AI Consensus Score (using already-fetched 15m candles + live price + OI/PCR for zero-lag scan)
             try:
                 from agents.mtf_quant_engine import evaluate_100pt_mtf_setup
-                c1h = self.chart_resolver(sym, "1h", "5d") if self.chart_resolver else []
-                c5m = self.chart_resolver(sym, "5m", "1d") if self.chart_resolver else []
                 mtf_res = evaluate_100pt_mtf_setup(
-                    candles_1h=c1h or [],
+                    candles_1h=[],
                     candles_15m=candles,
-                    candles_5m=c5m or [],
+                    candles_5m=[],
                     live_price=live_price,
                     options_data={"pcr": opt_pcr, "oi": opt_oi} if opt_pcr is not None else None,
                 )
@@ -3450,7 +3448,7 @@ class PaperTradingEngine:
                     executor.submit(self._eval_single_item, it, tg, allowed_market_caps, is_long_term_style, min_rr): it
                     for it, tg in batch
                 }
-                done_futs, _ = wait(future_to_item.keys(), timeout=4.5)
+                done_futs, _ = wait(future_to_item.keys(), timeout=12.0)
                 for fut in done_futs:
                     try:
                         res = fut.result()
@@ -3576,8 +3574,9 @@ class PaperTradingEngine:
 
                 setups = self.session.scanned_signals
                 if self.session.status == "RUNNING":
-                    can_trade, _reason = self.session.can_open_new_trade()
-                    if can_trade and setups:
+                    can_trade, _reason = self.session.can_open_new_trade(market_is_open=market_is_open)
+                    if can_trade:
+                        setups = setups or []
                         trading_style = self.session.config.get("trading_style", "HIGH_WINRATE")
                         open_symbols = {p["symbol"] for p in self.session.positions}
                         now_tick = time.time()
