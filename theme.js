@@ -53,7 +53,7 @@
     window.__fgFetchPatched = true;
     let refreshInFlight = null;
 
-    async function refreshSessionTokenSingleFlight(failedWithToken) {
+    async function refreshSessionTokenSingleFlight(failedWithToken, requestUrl) {
       // If another tab or request already updated the access token, reuse it immediately
       const latestTok = localStorage.getItem(ACCESS_TOKEN_KEY);
       if (latestTok && failedWithToken && latestTok !== failedWithToken) {
@@ -62,25 +62,57 @@
       if (refreshInFlight) return refreshInFlight;
 
       refreshInFlight = (async () => {
-        const rt = localStorage.getItem(REFRESH_TOKEN_KEY);
-        if (!rt) return { ok: false, authRejected: true };
         try {
-          const refRes = await nativeFetch('/api/v2/auth/refresh', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ refresh_token: rt }),
-          });
-          if (refRes.ok) {
-            const refJson = await refRes.json();
-            if (refJson.access_token) localStorage.setItem(ACCESS_TOKEN_KEY, refJson.access_token);
-            if (refJson.refresh_token) localStorage.setItem(REFRESH_TOKEN_KEY, refJson.refresh_token);
-            if (refJson.user) localStorage.setItem('fg_auth_user', JSON.stringify(refJson.user));
-            return { ok: true, access_token: refJson.access_token, authRejected: false };
+          const rt = localStorage.getItem(REFRESH_TOKEN_KEY);
+          if (!rt) return { ok: false, authRejected: true };
+
+          // Resolve the refresh endpoint against the actual API host (critical when frontend
+          // on fingroww.tech calls api.fingroww.tech cross-origin).
+          const refreshUrls = [];
+          try {
+            if (requestUrl && /^https?:\/\//i.test(requestUrl)) {
+              refreshUrls.push(new URL(requestUrl).origin + '/api/v2/auth/refresh');
+            }
+          } catch (_) {}
+          try {
+            const warmHost = sessionStorage.getItem('fingroww_active_api_host');
+            if (warmHost && /^https?:\/\//i.test(warmHost)) {
+              const u = warmHost.replace(/\/+$/, '') + '/api/v2/auth/refresh';
+              if (!refreshUrls.includes(u)) refreshUrls.push(u);
+            }
+          } catch (_) {}
+          if (!refreshUrls.includes('/api/v2/auth/refresh')) {
+            refreshUrls.push('/api/v2/auth/refresh');
           }
-          // Only treat explicit 401/403 from refresh endpoint as dead session (ignore 502/503/504 transient errors)
-          return { ok: false, authRejected: (refRes.status === 401 || refRes.status === 403) };
-        } catch (_) {
-          return { ok: false, authRejected: false };
+
+          let sawAuthRejected = false;
+          for (const refreshUrl of refreshUrls) {
+            try {
+              const refRes = await nativeFetch(refreshUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ refresh_token: rt }),
+              });
+              if (refRes.ok) {
+                const ct = (refRes.headers.get('content-type') || '').toLowerCase();
+                if (!ct.includes('application/json')) continue;
+                const refJson = await refRes.json();
+                if (refJson && refJson.access_token) {
+                  localStorage.setItem(ACCESS_TOKEN_KEY, refJson.access_token);
+                  if (refJson.refresh_token) localStorage.setItem(REFRESH_TOKEN_KEY, refJson.refresh_token);
+                  if (refJson.user) localStorage.setItem('fg_auth_user', JSON.stringify(refJson.user));
+                  return { ok: true, access_token: refJson.access_token, authRejected: false };
+                }
+              }
+              if (refRes.status === 401 || refRes.status === 403) {
+                sawAuthRejected = true;
+                break;
+              }
+            } catch (_) {
+              // Try next candidate refresh URL
+            }
+          }
+          return { ok: false, authRejected: sawAuthRejected };
         } finally {
           refreshInFlight = null;
         }
@@ -92,6 +124,13 @@
       const urlStr = typeof input === 'string' ? input : (input && input.url ? input.url : '');
       const isApiCall = urlStr.includes('/api/');
       const isAuthEndpoint = urlStr.includes('/api/v2/auth/login') || urlStr.includes('/api/v2/auth/register') || urlStr.includes('/api/v2/auth/refresh') || urlStr.includes('/api/auth/login') || urlStr.includes('/api/auth/register');
+
+      if (window.__fgAuthDead && isApiCall && !isAuthEndpoint) {
+        return new Response(JSON.stringify({ ok: false, error: 'Session expired' }), {
+          status: 401,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
 
       const nextInit = init ? { ...init } : {};
       let usedToken = null;
@@ -109,15 +148,19 @@
       let response = await nativeFetch(input, nextInit);
 
       if (response.status === 401 && isApiCall && !isAuthEndpoint) {
-        const refResult = await refreshSessionTokenSingleFlight(usedToken);
+        const refResult = await refreshSessionTokenSingleFlight(usedToken, urlStr);
+        let retriedAfterRefresh = false;
         if (refResult && refResult.ok && refResult.access_token) {
+          retriedAfterRefresh = true;
           const retryHeaders = new Headers(nextInit.headers || {});
           retryHeaders.set('Authorization', 'Bearer ' + refResult.access_token);
           nextInit.headers = retryHeaders;
           response = await nativeFetch(input, nextInit);
         }
 
-        if (response.status === 401 && refResult && refResult.authRejected && isProtectedPage()) {
+        // Redirect if refresh explicitly rejected auth, or if retry with freshly refreshed token still 401s
+        if (response.status === 401 && ((refResult && refResult.authRejected) || retriedAfterRefresh) && isProtectedPage()) {
+          window.__fgAuthDead = true;
           localStorage.removeItem(ACCESS_TOKEN_KEY);
           localStorage.removeItem(REFRESH_TOKEN_KEY);
           localStorage.removeItem('fg_auth_user');

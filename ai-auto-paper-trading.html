@@ -5496,6 +5496,9 @@ let activePaperApiHost = window.FinGrowwApi ? window.FinGrowwApi.getActiveHost()
 
 // API Helper adhering to FinGroww dual-host pattern
 async function fetchPaperApi(path, options = {}) {
+  if (window.__fgAuthDead || !localStorage.getItem("fg_access_token")) {
+    return null;
+  }
   if (window.FinGrowwApi && window.FinGrowwApi.fetch) {
     return await window.FinGrowwApi.fetch(path, options);
   }
@@ -7954,6 +7957,10 @@ function initSSEConnection() {
   sseEventSource.onerror = () => {
     const badge = document.getElementById("sseStatusBadge");
     if (badge) badge.style.display = "none";
+    if (window.__fgAuthDead || !localStorage.getItem("fg_access_token")) {
+      try { sseEventSource.close(); } catch (_) {}
+      sseEventSource = null;
+    }
   };
 }
 
