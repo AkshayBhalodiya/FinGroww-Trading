@@ -57,14 +57,19 @@ def paper_update_config():
 
     # Input validation
     if "initial_capital" in data:
-        try:
-            val = float(data["initial_capital"])
-            if val < 5000.0:
-                return jsonify({"error": "Initial virtual capital must be at least ₹5,000."}), 400
-            if u_sess.status == "IDLE":
-                u_sess.reset(initial_capital=val)
-        except (ValueError, TypeError):
-            return jsonify({"error": "Invalid initial capital amount."}), 400
+        if getattr(u_sess, "trading_mode", "PAPER") == "REAL":
+            # In REAL broker mode, capital comes from the live broker wallet (which may be < ₹5,000);
+            # do not block config updates or overwrite virtual paper capital.
+            data.pop("initial_capital", None)
+        else:
+            try:
+                val = float(data["initial_capital"])
+                if val < 5000.0:
+                    return jsonify({"error": "Initial virtual capital must be at least ₹5,000."}), 400
+                if u_sess.status == "IDLE":
+                    u_sess.reset(initial_capital=val)
+            except (ValueError, TypeError):
+                return jsonify({"error": "Invalid initial capital amount."}), 400
 
     # Support minutes, hours, days, weeks, and months
     if "duration_val" in data and "duration_unit" in data:

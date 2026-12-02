@@ -5578,7 +5578,7 @@ function getFormConfig() {
 
   return {
     user_name: currentUserName,
-    initial_capital: cap,
+    ...(currentTradingMode === "real" ? {} : { initial_capital: cap }),
     instruments: instruments.length ? instruments : ["EQUITY"],
     market_caps: marketCaps.length ? marketCaps : ["LARGE_CAP", "MID_CAP", "SMALL_CAP"],
     market: market,
@@ -6523,9 +6523,11 @@ function syncConfigFormWithState(state) {
   if (!state || !state.config) return;
   const cfg = state.config;
 
-  // Capital input
+  // Capital input (preserve virtual capital setting even when REAL broker balance is shown on account cards)
   if (document.getElementById("inpCapital")) {
-    const cap = state.account ? state.account.initial_capital : (cfg.initial_capital || 100000);
+    const cap = (state.account && state.account.virtual_initial_capital != null)
+      ? state.account.virtual_initial_capital
+      : (cfg.initial_capital || (state.account ? state.account.initial_capital : 100000));
     document.getElementById("inpCapital").value = cap;
     document.querySelectorAll(".preset-chips .chip-btn").forEach(b => {
       b.classList.toggle("active", b.textContent.includes(Math.round(cap/1000) + "k") || (cap === 100000 && b.textContent.includes("1 Lakh")));
@@ -8703,6 +8705,23 @@ async function submitRealQuickOrder() {
   }, btn, "Sending to Broker...");
 }
 
+let _brokerStatusSyncInFlight = false;
+function handleBrokerDisconnectedResponse(res) {
+  if (!res) return false;
+  const err = String(res.error || "").toLowerCase();
+  if (res.status === 400 && err.includes("no broker connected")) {
+    if (activeBrokerData) activeBrokerData.connected = false;
+    if (!_brokerStatusSyncInFlight) {
+      _brokerStatusSyncInFlight = true;
+      Promise.resolve(refreshBrokerStatus()).finally(() => {
+        _brokerStatusSyncInFlight = false;
+      });
+    }
+    return true;
+  }
+  return false;
+}
+
 async function syncRealTerminalAll(btnEl = null, silent = false) {
   if (!activeBrokerData || !activeBrokerData.connected) return;
   const run = async () => {
@@ -8906,6 +8925,7 @@ async function refreshBrokerStatus() {
 async function fetchBrokerFunds() {
   try {
     const res = await fetchPaperApi(`/api/broker/funds?user=${encodeURIComponent(currentUserName)}`);
+    if (handleBrokerDisconnectedResponse(res)) return;
     if (res && (res.ok || res.success) && res.funds) {
       const f = res.funds;
       realLastFundsData = f;
@@ -8931,6 +8951,7 @@ async function fetchBrokerFunds() {
 async function fetchBrokerPositions() {
   try {
     const res = await fetchPaperApi(`/api/broker/positions?user=${encodeURIComponent(currentUserName)}`);
+    if (handleBrokerDisconnectedResponse(res)) return;
     const tbody = document.getElementById("tblRealBrokerPositions");
     const countEl = document.getElementById("lblRealBrokerPositionsCount");
     const pnlEl = document.getElementById("lblRealBrokerPnl");
@@ -8994,6 +9015,7 @@ async function fetchBrokerPositions() {
 async function fetchBrokerOrders() {
   try {
     const res = await fetchPaperApi(`/api/broker/orders?user=${encodeURIComponent(currentUserName)}`);
+    if (handleBrokerDisconnectedResponse(res)) return;
     if (res && (res.ok || res.success) && Array.isArray(res.orders)) {
       cachedRealBrokerOrders = res.orders;
     } else {

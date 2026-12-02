@@ -39,7 +39,78 @@ class BrokerManager:
     def __init__(self):
         self._clients: Dict[str, BaseBrokerClient] = {}  # {user_name: BaseBrokerClient}
         self._user_modes: Dict[str, str] = {}            # {user_name: "PAPER" | "REAL"}
+        self._restore_attempted: set = set()
         self._manager_lock = threading.RLock()
+
+    def _broker_col(self):
+        try:
+            from backend.database import db_manager
+            return db_manager.collection("broker_sessions")
+        except Exception:
+            return None
+
+    def _persist_session(self, uname: str, broker_name: str, credentials: Dict[str, Any], mode: str) -> None:
+        col = self._broker_col()
+        if col is None:
+            return
+        try:
+            col.update_one(
+                {"user_name": uname},
+                {
+                    "$set": {
+                        "user_name": uname,
+                        "broker_name": broker_name,
+                        "credentials": dict(credentials or {}),
+                        "mode": mode,
+                        "updated_at": time.time(),
+                    }
+                },
+                upsert=True,
+            )
+        except Exception as exc:
+            logger.warning("Could not persist broker session for [%s]: %s", uname, exc)
+
+    def _delete_persisted_session(self, uname: str) -> None:
+        col = self._broker_col()
+        if col is None:
+            return
+        try:
+            col.delete_one({"user_name": uname})
+        except Exception as exc:
+            logger.warning("Could not delete persisted broker session for [%s]: %s", uname, exc)
+
+    def _try_restore_session(self, uname: str) -> Optional[BaseBrokerClient]:
+        with self._manager_lock:
+            if uname in self._clients:
+                return self._clients[uname]
+            if uname in self._restore_attempted:
+                return None
+            self._restore_attempted.add(uname)
+
+        col = self._broker_col()
+        if col is None:
+            return None
+        try:
+            doc = col.find_one({"user_name": uname})
+        except Exception:
+            return None
+        if not doc or not doc.get("broker_name") or not doc.get("credentials"):
+            return None
+
+        ok, _msg, _info = self.connect_broker(
+            uname,
+            doc["broker_name"],
+            doc["credentials"],
+            _persist=False,
+        )
+        if ok:
+            saved_mode = str(doc.get("mode") or "PAPER").upper().strip()
+            if saved_mode in ("PAPER", "REAL"):
+                with self._manager_lock:
+                    self._user_modes[uname] = saved_mode
+            logger.info("Restored persisted [%s] broker session for [%s] (mode=%s)", doc["broker_name"], uname, saved_mode)
+            return self.get_client(uname)
+        return None
 
     @classmethod
     def get_instance(cls) -> "BrokerManager":
@@ -51,10 +122,20 @@ class BrokerManager:
     def get_client(self, user_name: str) -> Optional[BaseBrokerClient]:
         uname = (user_name or "Akshay").strip()
         with self._manager_lock:
-            return self._clients.get(uname)
+            client = self._clients.get(uname)
+            already_tried = uname in self._restore_attempted
+        if client is not None or already_tried:
+            return client
+        return self._try_restore_session(uname)
 
     def get_trading_mode(self, user_name: str) -> str:
         uname = (user_name or "Akshay").strip()
+        with self._manager_lock:
+            if uname in self._user_modes:
+                return self._user_modes[uname]
+            already_tried = uname in self._restore_attempted
+        if not already_tried:
+            self._try_restore_session(uname)
         with self._manager_lock:
             return self._user_modes.get(uname, "PAPER")
 
@@ -81,20 +162,27 @@ class BrokerManager:
         if clean_mode not in ("PAPER", "REAL"):
             return False, "Invalid trading mode. Must be 'PAPER' or 'REAL'."
 
+        client = self.get_client(uname)
         with self._manager_lock:
-            client = self._clients.get(uname)
             if clean_mode == "REAL":
                 if not client or not client.is_connected:
                     return False, "Cannot switch to REAL mode without an active connected broker (Zerodha, Angel One, Dhan, or Upstox)."
             self._user_modes[uname] = clean_mode
             logger.info("Switched trading mode for [%s] to %s", uname, clean_mode)
-            return True, f"Trading mode successfully set to {clean_mode}."
+        col = self._broker_col()
+        if col is not None:
+            try:
+                col.update_one({"user_name": uname}, {"$set": {"mode": clean_mode, "updated_at": time.time()}})
+            except Exception:
+                pass
+        return True, f"Trading mode successfully set to {clean_mode}."
 
     def connect_broker(
         self,
         user_name: str,
         broker_name: str,
-        credentials: Dict[str, Any]
+        credentials: Dict[str, Any],
+        _persist: bool = True,
     ) -> Tuple[bool, str, Dict[str, Any]]:
         uname = (user_name or "Akshay").strip()
         b_name = str(broker_name or "").upper().strip()
@@ -135,6 +223,10 @@ class BrokerManager:
         if success:
             with self._manager_lock:
                 self._clients[uname] = client
+                self._restore_attempted.discard(uname)
+                cur_mode = self._user_modes.get(uname, "PAPER")
+            if _persist:
+                self._persist_session(uname, b_name, credentials, cur_mode)
             logger.info("Broker [%s] successfully connected for user [%s]", client.broker_name, uname)
             return True, msg, {
                 "broker": client.broker_name,
@@ -153,13 +245,15 @@ class BrokerManager:
                 client.is_connected = False
             # Revert mode to PAPER
             self._user_modes[uname] = "PAPER"
+            self._restore_attempted.add(uname)
+        self._delete_persisted_session(uname)
         logger.info("Broker disconnected for user [%s]", uname)
         return True, "Broker successfully disconnected. Switched to Paper Trading."
 
     def get_status(self, user_name: str) -> Dict[str, Any]:
         uname = (user_name or "Akshay").strip()
+        client = self.get_client(uname)
         with self._manager_lock:
-            client = self._clients.get(uname)
             mode = self._user_modes.get(uname, "PAPER")
             if client and client.is_connected:
                 status = client.get_status()
