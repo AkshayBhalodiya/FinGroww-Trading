@@ -4333,6 +4333,8 @@ class MultiUserPaperSessionManager:
         with self._manager_lock:
             items = [(uname, sess, self.engines.get(uname)) for uname, sess in self.sessions.items()]
         for uname, sess, eng in items:
+            if uname.startswith(("UnitTest_", "E2E_", "CC_", "AutoTradeLiveCheck", "RestApi_")):
+                continue
             try:
                 if sess.status in ("RUNNING", "STOPPED_NEW_TRADES") and eng:
                     results[uname] = eng.tick()

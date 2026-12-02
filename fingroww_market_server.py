@@ -1638,6 +1638,7 @@ _last_keepalive_ping_at = time.time()
 def paper_background_worker():
     """Autonomous background supervisor to evaluate active user sessions and pre-compute radar setups in background."""
     global _last_mongo_retry_at, _last_bg_radar_scan_at
+    time.sleep(5.0)  # Let Gunicorn bind to PORT and pass Render health check first
     while True:
         try:
             if mongo_db is None and raw_mongo_url and "<db_username>" not in raw_mongo_url and (time.time() - _last_mongo_retry_at >= 60.0):
