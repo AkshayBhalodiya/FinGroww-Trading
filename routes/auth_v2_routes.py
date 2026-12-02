@@ -57,10 +57,13 @@ def require_jwt_auth(fn):
 @auth_v2_bp.get("/api/v2/health")
 def v2_health_flask():
     db_manager.init()
+    from backend.config import settings
     return jsonify({
         "ok": True,
         "engine": "Flask-FastAPI Hybrid Bridge",
         "db_mode": db_manager.mode,
+        "mongo_configured": bool(settings.MONGODB_URI and "<db_username>" not in settings.MONGODB_URI),
+        "mongo_error": getattr(db_manager, "_last_error", None) if db_manager.mode != "mongodb_atlas" else None,
     })
 
 

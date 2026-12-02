@@ -301,6 +301,7 @@ class DatabaseManager:
         self._mongo_client = None
         self._mongo_db = None
         self.mode = "initializing"
+        self._last_error: Optional[str] = None
         self._local_collections: Dict[str, LocalCollection] = {}
         self._initialized = False
         self._forced_local = False
@@ -327,9 +328,9 @@ class DatabaseManager:
             try:
                 from pymongo import MongoClient
                 base_opts: Dict[str, Any] = {
-                    "serverSelectionTimeoutMS": 2500,
-                    "connectTimeoutMS": 2500,
-                    "socketTimeoutMS": 4000,
+                    "serverSelectionTimeoutMS": 6000,
+                    "connectTimeoutMS": 6000,
+                    "socketTimeoutMS": 8000,
                     "maxPoolSize": 20,
                 }
                 candidates: List[Tuple[str, Dict[str, Any]]] = []
@@ -361,9 +362,12 @@ class DatabaseManager:
                 if mongo_db is None:
                     raise last_exc or RuntimeError("MongoDB Atlas connection failed")
             except Exception as exc:
+                self._last_error = str(exc)[:240]
                 logger.warning("MongoDB Atlas unavailable (%s), using resilient local store.", exc)
                 mongo_db = None
                 mode = "local_fallback"
+        else:
+            self._last_error = "MONGODB_URI / MONGO_URL not configured"
 
         with self._lock:
             if self._initialized and not force_local:
