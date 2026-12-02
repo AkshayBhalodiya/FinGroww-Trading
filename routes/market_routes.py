@@ -98,6 +98,10 @@ import concurrent.futures
 _ticker_cache = {"ts": 0.0, "items": []}
 _ticker_cache_lock = concurrent.futures.thread.threading.Lock() if hasattr(concurrent.futures, 'thread') else None
 
+import threading
+_ticker_refresh_lock = threading.Lock()
+
+
 @market_bp.get("/api/market/ticker")
 @market_bp.get("/api/market/all")
 def get_market_ticker():
@@ -107,65 +111,86 @@ def get_market_ticker():
         items = _ticker_cache["items"]
         return jsonify({"ok": True, "count": len(items), "data": items, "rows": items})
 
-    symbols = [
-        "NIFTY 50", "BANK NIFTY", "SENSEX", "FINNIFTY", "MIDCPNIFTY",
-        "RELIANCE", "HDFCBANK", "INFY", "TCS", "ICICIBANK", "SBIN", "BHARTIARTL"
-    ]
-
-    def _fetch_one(sym):
-        try:
-            q = srv.resolve_quote(sym)
-            if q and q.get("lastPrice"):
-                lp = float(q["lastPrice"])
-                pchg = float(q.get("pChange") or 0.0)
-                chg = float(q.get("change") or (lp * pchg / 100.0) if pchg else 0.0)
-                high = float(q.get("dayHigh") or q.get("high") or (lp * 1.006))
-                low = float(q.get("dayLow") or q.get("low") or (lp * 0.994))
-                return {
-                    "symbol": sym,
-                    "name": sym,
-                    "lastPrice": lp,
-                    "ltp": lp,
-                    "pChange": pchg,
-                    "change": chg,
-                    "changePct": pchg,
-                    "high": high,
-                    "low": low,
-                    "dayHigh": high,
-                    "dayLow": low,
-                    "pChangeFormatted": f"{'+' if pchg >= 0 else ''}{pchg:.2f}%",
-                    "source": q.get("source", "Real NSE/Yahoo Feed"),
-                    "up": pchg >= 0
-                }
-        except Exception:
-            pass
-        return None
+    # Single-flight guard: if another thread is already refreshing and we have cached items, return immediately
+    acquired = _ticker_refresh_lock.acquire(blocking=False)
+    if not acquired:
+        if _ticker_cache["items"]:
+            items = _ticker_cache["items"]
+            return jsonify({"ok": True, "count": len(items), "data": items, "rows": items})
+        _ticker_refresh_lock.acquire()
+        acquired = True
 
     try:
-        executor = concurrent.futures.ThreadPoolExecutor(max_workers=12)
+        # Re-check cache after acquiring lock
+        if _ticker_cache["items"] and (time.time() - _ticker_cache["ts"] < 15.0):
+            items = _ticker_cache["items"]
+            return jsonify({"ok": True, "count": len(items), "data": items, "rows": items})
+
+        symbols = [
+            "NIFTY 50", "BANK NIFTY", "SENSEX", "FINNIFTY", "MIDCPNIFTY",
+            "RELIANCE", "HDFCBANK", "INFY", "TCS", "ICICIBANK", "SBIN", "BHARTIARTL"
+        ]
+
+        def _fetch_one(sym):
+            try:
+                q = srv.resolve_quote(sym)
+                if q and q.get("lastPrice"):
+                    lp = float(q["lastPrice"])
+                    pchg = float(q.get("pChange") or 0.0)
+                    chg = float(q.get("change") or (lp * pchg / 100.0) if pchg else 0.0)
+                    high = float(q.get("dayHigh") or q.get("high") or (lp * 1.006))
+                    low = float(q.get("dayLow") or q.get("low") or (lp * 0.994))
+                    return {
+                        "symbol": sym,
+                        "name": sym,
+                        "lastPrice": lp,
+                        "ltp": lp,
+                        "pChange": pchg,
+                        "change": chg,
+                        "changePct": pchg,
+                        "high": high,
+                        "low": low,
+                        "dayHigh": high,
+                        "dayLow": low,
+                        "pChangeFormatted": f"{'+' if pchg >= 0 else ''}{pchg:.2f}%",
+                        "source": q.get("source", "Real NSE/Yahoo Feed"),
+                        "up": pchg >= 0
+                    }
+            except Exception:
+                pass
+            return None
+
         try:
-            futs = [executor.submit(_fetch_one, s) for s in symbols]
-            done, _ = concurrent.futures.wait(futs, timeout=3.5)
+            executor = concurrent.futures.ThreadPoolExecutor(max_workers=12)
+            try:
+                futs = [executor.submit(_fetch_one, s) for s in symbols]
+                done, _ = concurrent.futures.wait(futs, timeout=3.5)
+                items = []
+                for f in done:
+                    try:
+                        res = f.result()
+                        if res is not None:
+                            items.append(res)
+                    except Exception:
+                        pass
+            finally:
+                executor.shutdown(wait=False, cancel_futures=True)
+        except Exception:
             items = []
-            for f in done:
-                try:
-                    res = f.result()
-                    if res is not None:
-                        items.append(res)
-                except Exception:
-                    pass
-        finally:
-            executor.shutdown(wait=False, cancel_futures=True)
-    except Exception:
-        items = []
 
-    if items:
-        _ticker_cache["ts"] = now
-        _ticker_cache["items"] = items
-    elif _ticker_cache["items"]:
-        items = _ticker_cache["items"]
+        if items:
+            _ticker_cache["ts"] = time.time()
+            _ticker_cache["items"] = items
+        elif _ticker_cache["items"]:
+            items = _ticker_cache["items"]
 
-    return jsonify({"ok": True, "count": len(items), "data": items, "rows": items})
+        return jsonify({"ok": True, "count": len(items), "data": items, "rows": items})
+    finally:
+        if acquired:
+            try:
+                _ticker_refresh_lock.release()
+            except RuntimeError:
+                pass
 
 
 @market_bp.get("/api/chart")

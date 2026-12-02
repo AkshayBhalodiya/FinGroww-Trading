@@ -214,6 +214,8 @@ def handle_preflight():
         return resp
 
 
+import gzip
+
 @app.after_request
 def add_cors(resp):
     origin = request.headers.get("Origin") or "*"
@@ -223,6 +225,33 @@ def add_cors(resp):
     if resp.mimetype in ("text/html", "application/javascript", "text/javascript"):
         resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
         resp.headers["Pragma"] = "no-cache"
+    elif (resp.mimetype or "").startswith(("image/", "font/")):
+        resp.headers.setdefault("Cache-Control", "public, max-age=86400")
+
+    # Gzip compress large JSON/HTML/CSS/JS payloads (skip SSE streams & already-encoded responses)
+    try:
+        if (
+            resp.mimetype != "text/event-stream"
+            and not resp.is_streamed
+            and "Content-Encoding" not in resp.headers
+            and "gzip" in (request.headers.get("Accept-Encoding") or "").lower()
+            and resp.status_code < 300
+            and (resp.mimetype or "") in (
+                "application/json", "text/html", "text/css",
+                "application/javascript", "text/javascript", "text/plain",
+            )
+        ):
+            resp.direct_passthrough = False
+            raw = resp.get_data()
+            if len(raw) > 1024:
+                compressed = gzip.compress(raw, compresslevel=5)
+                if len(compressed) < len(raw):
+                    resp.set_data(compressed)
+                    resp.headers["Content-Encoding"] = "gzip"
+                    resp.headers["Content-Length"] = str(len(compressed))
+                    resp.headers["Vary"] = "Accept-Encoding"
+    except Exception:
+        pass
     return resp
 
 
