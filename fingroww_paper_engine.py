@@ -3974,33 +3974,38 @@ class MultiUserPaperSessionManager:
             return sess, eng
 
     def set_db(self, db):
-        """Attaches or refreshes MongoDB handle after startup and syncs profiles."""
+        """Attaches or refreshes MongoDB handle after startup and syncs profiles without holding _manager_lock."""
         if db is None:
             return
         with self._manager_lock:
             self.db = db
-            for sess in list(self.sessions.values()):
-                sess.db = db
-                # If a profile was created/updated locally while MongoDB was offline, push or restore it
-                try:
-                    existing_doc = db["paper_profiles"].find_one({"user_name": sess.user_name})
-                    if existing_doc:
-                        # Profile exists in MongoDB! If in-memory session was a fallback blank, restore true state from MongoDB
-                        if not getattr(sess, "_restored_from_db", False):
-                            sess.load_from_db()
-                            logger.info("Successfully reloaded persisted profile [%s] from MongoDB Atlas (status: %s)", sess.user_name, sess.status)
-                    else:
-                        sess.save_to_db()
-                except Exception as exc:
-                    logger.warning("Could not sync local profile %s to MongoDB: %s", sess.user_name, exc)
-            # Discover any profiles present in MongoDB that aren't in memory yet
+            sess_list = list(self.sessions.values())
+            existing_names = set(self.sessions.keys())
+
+        for sess in sess_list:
+            uname = getattr(sess, "user_name", "") or ""
+            if uname.startswith(("UnitTest_", "E2E_", "CC_", "AutoTradeLiveCheck", "RestApi_")):
+                continue
+            sess.db = db
             try:
-                for doc in db["paper_profiles"].find({}, {"_id": 0, "user_name": 1}):
-                    uname = (doc.get("user_name") or "").strip()
-                    if uname and uname not in self.sessions:
-                        self._hydrate_existing_profile(uname)
+                existing_doc = db["paper_profiles"].find_one({"user_name": uname})
+                if existing_doc:
+                    if not getattr(sess, "_restored_from_db", False):
+                        sess.load_from_db()
+                        logger.info("Successfully reloaded persisted profile [%s] from MongoDB Atlas (status: %s)", uname, sess.status)
+                else:
+                    sess.save_to_db()
             except Exception as exc:
-                logger.warning("Could not discover MongoDB profiles during reconnect: %s", exc)
+                logger.warning("Could not sync local profile %s to MongoDB: %s", uname, exc)
+
+        try:
+            for doc in db["paper_profiles"].find({}, {"_id": 0, "user_name": 1}).limit(50):
+                uname = (doc.get("user_name") or "").strip()
+                if uname and uname not in existing_names and not uname.startswith(("UnitTest_", "E2E_", "CC_", "AutoTradeLiveCheck", "RestApi_")):
+                    self._hydrate_existing_profile(uname)
+                    existing_names.add(uname)
+        except Exception as exc:
+            logger.warning("Could not discover MongoDB profiles during reconnect: %s", exc)
 
     def _init_defaults(self):
         """Discovers and restores all user profiles from MongoDB Atlas, SQLite, & disk store."""
