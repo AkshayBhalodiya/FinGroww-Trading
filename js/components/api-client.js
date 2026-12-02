@@ -8,48 +8,89 @@ const FinGrowwAPI = (() => {
                   window.location.protocol === "file:" || 
                   !window.location.hostname;
                   
-  const BASE_URLS = [
+  const API_CLIENT_BASE_URLS = Array.from(new Set([
     isLocal ? "http://127.0.0.1:8787" : "https://api.fingroww.tech",
-    "https://api.fingroww.tech",
     "https://fingroww-trading-y3na.onrender.com"
-  ].filter(Boolean);
+  ].filter(Boolean)));
 
-  let activeBase = BASE_URLS[0] || "";
+  let activeBase = API_CLIENT_BASE_URLS[0] || "";
+  const _inFlightGet = new Map();
+  const _shortGetCache = new Map();
+  const PUBLIC_PATHS = new Set(["/api/health", "/api/ping", "/api/v2/health"]);
+
+  function _getToken() {
+    try { return localStorage.getItem("fg_access_token") || ""; } catch (_) { return ""; }
+  }
 
   async function request(endpoint, options = {}) {
+    const method = (options.method || "GET").toUpperCase();
+    const token = _getToken();
+    const isPublic = PUBLIC_PATHS.has(endpoint.split("?")[0]);
+    if (!token && !isPublic) {
+      return null;
+    }
+
+    if (method === "GET") {
+      const cached = _shortGetCache.get(endpoint);
+      if (cached && (Date.now() - cached.ts < 5000)) {
+        return cached.data;
+      }
+      if (_inFlightGet.has(endpoint)) {
+        return _inFlightGet.get(endpoint);
+      }
+    }
+
     const defaultHeaders = {
       "Accept": "application/json",
       "Content-Type": "application/json"
     };
+    if (token) {
+      defaultHeaders["Authorization"] = `Bearer ${token}`;
+    }
 
     const config = {
       ...options,
       headers: { ...defaultHeaders, ...(options.headers || {}) }
     };
 
-    // Try primary base, fallback if unavailable
-    for (const base of BASE_URLS) {
-      try {
-        const fullUrl = `${base}${endpoint}`;
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 6000);
-        
-        const response = await fetch(fullUrl, {
-          ...config,
-          signal: controller.signal
-        });
-        clearTimeout(timeoutId);
+    const exec = async () => {
+      for (const base of API_CLIENT_BASE_URLS) {
+        try {
+          const fullUrl = `${base}${endpoint}`;
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 8000);
 
-        if (response.ok) {
-          activeBase = base;
-          return await response.json();
+          const response = await fetch(fullUrl, {
+            ...config,
+            signal: controller.signal
+          });
+          clearTimeout(timeoutId);
+
+          if (response.ok) {
+            activeBase = base;
+            const data = await response.json();
+            if (method === "GET") {
+              _shortGetCache.set(endpoint, { ts: Date.now(), data });
+            }
+            return data;
+          }
+          // Do not retry on client/auth errors (401/403/404/422)
+          if (response.status >= 400 && response.status < 500) {
+            return null;
+          }
+        } catch (err) {
+          // Try next fallback URL only on network/5xx error
         }
-      } catch (err) {
-        // Try next fallback URL
       }
-    }
+      return null;
+    };
 
-    return null;
+    if (method === "GET") {
+      const p = exec().finally(() => _inFlightGet.delete(endpoint));
+      _inFlightGet.set(endpoint, p);
+      return p;
+    }
+    return exec();
   }
 
   return {

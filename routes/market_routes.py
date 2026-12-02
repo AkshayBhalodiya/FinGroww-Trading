@@ -142,9 +142,20 @@ def get_market_ticker():
         return None
 
     try:
-        with concurrent.futures.ThreadPoolExecutor(max_workers=12) as executor:
-            resolved = list(executor.map(_fetch_one, symbols))
-        items = [r for r in resolved if r is not None]
+        executor = concurrent.futures.ThreadPoolExecutor(max_workers=12)
+        try:
+            futs = [executor.submit(_fetch_one, s) for s in symbols]
+            done, _ = concurrent.futures.wait(futs, timeout=3.5)
+            items = []
+            for f in done:
+                try:
+                    res = f.result()
+                    if res is not None:
+                        items.append(res)
+                except Exception:
+                    pass
+        finally:
+            executor.shutdown(wait=False, cancel_futures=True)
     except Exception:
         items = []
 

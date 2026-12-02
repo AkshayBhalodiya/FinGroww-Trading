@@ -18,8 +18,9 @@ const MarketOverviewController = (() => {
     await syncLiveMarketData();
     await syncInstitutionalOutlook();
     
-    // Live interval: 15s refresh
+    // Live interval: 15s refresh (skip when tab is hidden)
     setInterval(async () => {
+      if (document.hidden) return;
       await syncLiveMarketData();
       await syncInstitutionalOutlook();
     }, 15000);

@@ -1130,6 +1130,7 @@
 
   // Live Global Market Ticker Hydrator
   async function hydrateGlobalTicker() {
+    if (document.hidden) return;
     const track = document.querySelector('.global-ticker-bar .ticker-track');
     if (!track) return;
     const token = window.FinGrowwAuth && typeof window.FinGrowwAuth.getAccessToken === 'function'
@@ -1137,12 +1138,20 @@
       : '';
     if (!token) return;
     try {
-      const res = await fetch('/api/market/ticker', {
-        headers: { 'Authorization': 'Bearer ' + token }
-      });
-      if (!res.ok) return;
-      const data = await res.json();
-      const rows = (data && (data.rows || data.data)) || [];
+      let tickerData = null;
+      if (typeof FinGrowwAPI !== 'undefined' && typeof FinGrowwAPI.getMarketTicker === 'function') {
+        tickerData = await FinGrowwAPI.getMarketTicker();
+      } else {
+        const base = (window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost')
+          ? 'http://127.0.0.1:8787'
+          : 'https://api.fingroww.tech';
+        const res = await fetch(base + '/api/market/ticker', {
+          headers: { 'Authorization': 'Bearer ' + token }
+        });
+        if (!res.ok) return;
+        tickerData = await res.json();
+      }
+      const rows = (tickerData && (tickerData.rows || tickerData.data)) || [];
       if (!rows.length) return;
       const isIndex = (sym) => /NIFTY|SENSEX/i.test(sym || '');
       const fmtPrice = (val, sym) => {

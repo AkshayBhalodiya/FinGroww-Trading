@@ -224,8 +224,10 @@ const StockScannerController = (() => {
     renderScannerTable();
     await syncLiveQuotesAndScans();
 
-    // 15-second live refresh cycle
-    setInterval(syncLiveQuotesAndScans, 15000);
+    // 15-second live refresh cycle (skip when tab is hidden)
+    setInterval(() => {
+      if (!document.hidden) syncLiveQuotesAndScans();
+    }, 15000);
 
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") {
