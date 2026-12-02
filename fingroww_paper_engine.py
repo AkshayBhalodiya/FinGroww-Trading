@@ -3344,7 +3344,8 @@ class PaperTradingEngine:
         if not force and (now_ts - last_scan < cache_cooldown) and getattr(self, "_last_scan_cache_key", None) == cache_key and getattr(self, "session", None) and self.session.scanned_signals:
             return list(self.session.scanned_signals)
 
-        if not force and not self._scan_lock.acquire(blocking=False):
+        acquired_scan_lock = self._scan_lock.acquire(blocking=False)
+        if not acquired_scan_lock:
             # Another scan is already active; reuse cached setups without blocking
             return list(self.session.scanned_signals)
 
@@ -3481,7 +3482,7 @@ class PaperTradingEngine:
             self.session.scanned_signals = setups
             return setups
         finally:
-            if not force:
+            if acquired_scan_lock:
                 try:
                     self._scan_lock.release()
                 except RuntimeError:
@@ -3519,13 +3520,19 @@ class PaperTradingEngine:
             position_just_closed = (closed_count_after > closed_count_before)
 
             # If a position just exited and market is open, immediately trigger a fresh live scan
-            # so the vacated slot is filled with fresh, zero-drift setups instead of stale ones!
+            # in background so the vacated slot is filled without blocking the HTTP tick!
             if position_just_closed and market_is_open and self.session.status == "RUNNING":
                 self.last_scan_at = 0.0
-                try:
-                    self.scan_and_evaluate_setups(force=True)
-                except Exception as ex:
-                    logger.warning("Immediate fresh scan after trade close failed: %s", ex)
+                if not self._scan_in_flight:
+                    self._scan_in_flight = True
+                    def _bg_exit_scan():
+                        try:
+                            self.scan_and_evaluate_setups(force=True)
+                        except Exception as ex:
+                            logger.warning("Immediate fresh scan after trade close failed: %s", ex)
+                        finally:
+                            self._scan_in_flight = False
+                    threading.Thread(target=_bg_exit_scan, daemon=True).start()
 
             # Ultra-fast live setup adaptation (< 500ms budget): Re-evaluate active suggestions without blocking HTTP tick
             if self.session.scanned_signals and self.quote_resolver:
@@ -3561,10 +3568,8 @@ class PaperTradingEngine:
 
             # Step 2: Live 15m setup radar + autonomous entry evaluation (strictly only when NSE is open)
             if market_is_open:
-                # Cold scan immediately synchronous, then in background every 20s
-                if not self.session.scanned_signals:
-                    self.scan_and_evaluate_setups()
-                elif time.time() - self.last_scan_at >= 20:
+                # Always run setup radar scan in background so HTTP /tick never stalls
+                if not self.session.scanned_signals or (time.time() - self.last_scan_at >= 20):
                     if not self._scan_in_flight:
                         self._scan_in_flight = True
                         def _bg_scan_runner():
@@ -3958,21 +3963,25 @@ class MultiUserPaperSessionManager:
         self._init_defaults()
 
     def _hydrate_existing_profile(self, uname):
-        """Loads an already-persisted profile into memory without overwriting DB."""
+        """Loads an already-persisted profile into memory without overwriting DB or holding _manager_lock during I/O."""
         uname = (uname or "").strip()
         if not uname:
             return None, None
         with self._manager_lock:
             if uname in self.sessions:
                 return self.sessions[uname], self.engines[uname]
-            sess = PaperTradingSession(user_name=uname, db=self.db)
-            eng = PaperTradingEngine(
-                session=sess,
-                quote_resolver=self.quote_resolver,
-                chart_resolver=self.chart_resolver,
-                market_status_resolver=self.market_status_resolver,
-                option_quote_resolver=self.option_quote_resolver,
-            )
+            db_ref = self.db
+        sess = PaperTradingSession(user_name=uname, db=db_ref)
+        eng = PaperTradingEngine(
+            session=sess,
+            quote_resolver=self.quote_resolver,
+            chart_resolver=self.chart_resolver,
+            market_status_resolver=self.market_status_resolver,
+            option_quote_resolver=self.option_quote_resolver,
+        )
+        with self._manager_lock:
+            if uname in self.sessions:
+                return self.sessions[uname], self.engines[uname]
             self.sessions[uname] = sess
             self.engines[uname] = eng
             return sess, eng
@@ -4107,28 +4116,41 @@ class MultiUserPaperSessionManager:
 
     def get_session(self, user_name="Akshay"):
         uname = (user_name or "Akshay").strip()
+        need_restore_sess = None
         with self._manager_lock:
             if uname in self.sessions:
                 sess = self.sessions[uname]
+                eng = self.engines[uname]
                 if self.db is not None and not getattr(sess, "_restored_from_db", False):
                     sess.db = self.db
-                    sess.load_from_db()
-                return sess, self.engines[uname]
+                    need_restore_sess = sess
+                else:
+                    return sess, eng
+            db_ref = self.db
 
-            sess = PaperTradingSession(user_name=uname, db=self.db)
-            eng = PaperTradingEngine(
-                session=sess,
-                quote_resolver=self.quote_resolver,
-                chart_resolver=self.chart_resolver,
-                market_status_resolver=self.market_status_resolver,
-                option_quote_resolver=self.option_quote_resolver,
-            )
+        if need_restore_sess is not None:
+            need_restore_sess.load_from_db()
+            return need_restore_sess, eng
+
+        sess = PaperTradingSession(user_name=uname, db=db_ref)
+        eng = PaperTradingEngine(
+            session=sess,
+            quote_resolver=self.quote_resolver,
+            chart_resolver=self.chart_resolver,
+            market_status_resolver=self.market_status_resolver,
+            option_quote_resolver=self.option_quote_resolver,
+        )
+        created_new = False
+        with self._manager_lock:
+            if uname in self.sessions:
+                return self.sessions[uname], self.engines[uname]
             self.sessions[uname] = sess
             self.engines[uname] = eng
-            # Only persist a newly created default/requested profile if nothing existed AND no DB read failed
-            if not sess._restored_from_db and not sess._db_load_error:
-                sess.save_to_db()
-            return sess, eng
+            created_new = True
+        # Only persist a newly created default/requested profile if nothing existed AND no DB read failed
+        if created_new and not sess._restored_from_db and not sess._db_load_error:
+            sess.save_to_db()
+        return sess, eng
 
     def create_profile(self, user_name, config=None):
         uname = (user_name or "").strip()
@@ -4204,15 +4226,18 @@ class MultiUserPaperSessionManager:
             self._persisted_profiles_cache = {u: dict(d) for u, d in prof_map.items()}
             self._persisted_cache_at = now
 
-        # 4. Synchronize with active in-memory sessions and self-heal any running profiles not yet hydrated
+        # 4. Synchronize with active in-memory sessions and self-heal any running profiles outside _manager_lock
         with self._manager_lock:
-            for uname, pdata in list(prof_map.items()):
-                if uname not in self.sessions and pdata.get("status") in ("RUNNING", "STOPPED_NEW_TRADES"):
-                    try:
-                        self._hydrate_existing_profile(uname)
-                    except Exception:
-                        logger.exception("Failed self-healing running profile %s", uname)
+            existing_names = set(self.sessions.keys())
 
+        for uname, pdata in list(prof_map.items()):
+            if uname not in existing_names and pdata.get("status") in ("RUNNING", "STOPPED_NEW_TRADES"):
+                try:
+                    self._hydrate_existing_profile(uname)
+                except Exception:
+                    logger.exception("Failed self-healing running profile %s", uname)
+
+        with self._manager_lock:
             session_snapshot = list(self.sessions.items())
 
         for uname, sess in session_snapshot:
