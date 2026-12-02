@@ -16,6 +16,11 @@ from typing import Any, Dict, List, Optional, Tuple
 from backend.config import settings
 from backend.security import ROLE_PERMISSIONS, hash_password, verify_password
 
+try:
+    from pymongo import MongoClient
+except Exception:
+    MongoClient = None  # type: ignore
+
 logger = logging.getLogger("FinGroww.Database")
 
 # Official 24+ Collection Registry
@@ -326,7 +331,8 @@ class DatabaseManager:
 
         if uri and "<db_username>" not in uri:
             try:
-                from pymongo import MongoClient
+                if MongoClient is None:
+                    raise ImportError("pymongo.MongoClient unavailable")
                 base_opts: Dict[str, Any] = {
                     "serverSelectionTimeoutMS": 6000,
                     "connectTimeoutMS": 6000,

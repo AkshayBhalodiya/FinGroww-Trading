@@ -48,6 +48,10 @@ option_chain_lock = threading.Lock()
 
 # -------------------------------------------------------------------------
 # MONGODB ATLAS & RESILIENT DATASTORE CONFIGURATION (PHASE 2)
+try:
+    from pymongo import MongoClient as _ServerMongoClient
+except Exception:
+    _ServerMongoClient = None
 # -------------------------------------------------------------------------
 mongo_client = None
 mongo_db = None
@@ -75,7 +79,9 @@ def _init_mongo_connection():
         if mongo_db is not None:
             return mongo_db
 
-        from pymongo import MongoClient
+        MongoClient = _ServerMongoClient
+        if MongoClient is None:
+            from pymongo import MongoClient
         ca_file = None
         try:
             import certifi
