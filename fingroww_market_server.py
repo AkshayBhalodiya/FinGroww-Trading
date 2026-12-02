@@ -1663,11 +1663,12 @@ def paper_background_worker():
             now_ts = time.time()
             st = get_nse_market_status()
             market_is_open = bool(st and st.get("is_trading_hours"))
-            scan_interval = 35.0 if market_is_open else 90.0
+            scan_interval = (60.0 if IS_RENDER else 35.0) if market_is_open else 180.0
             if now_ts - _last_bg_radar_scan_at >= scan_interval:
                 _last_bg_radar_scan_at = now_ts
                 try:
-                    paper_engine.scan_and_evaluate_setups(force=True)
+                    if not getattr(paper_engine, "_scan_in_flight", False):
+                        paper_engine.scan_and_evaluate_setups(force=True)
                 except Exception:
                     pass
 
@@ -1678,12 +1679,12 @@ def paper_background_worker():
                 render_ext_url = os.getenv("RENDER_EXTERNAL_URL") or "https://fingroww-trading-y3na.onrender.com"
                 if render_ext_url and "onrender.com" in render_ext_url:
                     try:
-                        session.get(f"{render_ext_url.rstrip('/')}/api/health", timeout=4.0)
+                        requests.get(f"{render_ext_url.rstrip('/')}/api/health", timeout=4.0)
                     except Exception:
                         pass
         except Exception:
             app.logger.exception("Paper trading background supervisor failed")
-        time.sleep(10.0)
+        time.sleep(15.0)
 
 paper_bg_thread = threading.Thread(target=paper_background_worker, daemon=True)
 paper_bg_thread.start()
