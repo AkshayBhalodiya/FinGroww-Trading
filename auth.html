@@ -1382,6 +1382,11 @@ async function renderAuthenticatedDashboard() {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+  // Pre-warm backend API in background while user types credentials (eliminates cold-start delay)
+  try {
+    const base = FinGrowwAuth.getApiBase ? FinGrowwAuth.getApiBase() : "";
+    if (base) fetch(base + "/api/health", { mode: "cors", keepalive: true }).catch(() => {});
+  } catch (_) {}
   try {
     const m = (new URLSearchParams(window.location.search).get("mode") || "").toLowerCase();
     if (["register", "verify", "forgot"].includes(m)) switchAuthMode(m);
