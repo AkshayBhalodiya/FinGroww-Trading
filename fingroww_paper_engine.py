@@ -3442,13 +3442,13 @@ class PaperTradingEngine:
 
             raw_setups = []
             from concurrent.futures import ThreadPoolExecutor, wait
-            executor = ThreadPoolExecutor(max_workers=8)
+            executor = ThreadPoolExecutor(max_workers=4)
             try:
                 future_to_item = {
                     executor.submit(self._eval_single_item, it, tg, allowed_market_caps, is_long_term_style, min_rr): it
                     for it, tg in batch
                 }
-                done_futs, _ = wait(future_to_item.keys(), timeout=12.0)
+                done_futs, _ = wait(future_to_item.keys(), timeout=6.0)
                 for fut in done_futs:
                     try:
                         res = fut.result()
@@ -3588,15 +3588,17 @@ class PaperTradingEngine:
                             and (now_tick - float(s.get("scanned_at") or now_tick) <= 300)
                         ]
                         if can_trade and not viable_setups and market_is_open:
-                            # No fresh unexhausted setups viable; immediately trigger a fresh scan
-                            self.last_scan_at = 0.0
-                            fresh_setups = self.scan_and_evaluate_setups(force=True)
-                            viable_setups = [
-                                s for s in (fresh_setups or [])
-                                if s.get("status") == "VALIDATED"
-                                and s.get("symbol") not in open_symbols
-                                and not s.get("timewise_metrics", {}).get("is_exhausted", False)
-                            ]
+                            # Trigger background refresh without blocking Gunicorn HTTP threads
+                            if not self._scan_in_flight and (time.time() - self.last_scan_at >= 10):
+                                self._scan_in_flight = True
+                                def _bg_refresh():
+                                    try:
+                                        self.scan_and_evaluate_setups(force=True)
+                                    except Exception:
+                                        pass
+                                    finally:
+                                        self._scan_in_flight = False
+                                threading.Thread(target=_bg_refresh, daemon=True).start()
 
                         viable_setups.sort(
                             key=lambda s: self._rank_setup_key(s, trading_style, available_balance=self.session.available_balance),

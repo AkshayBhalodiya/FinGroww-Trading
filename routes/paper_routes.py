@@ -245,18 +245,19 @@ def paper_session_scan():
     force = bool(data.get("force", False) or request.args.get("force") in ("true", "1"))
     now_ts = time.time()
     last_scan = getattr(u_eng, "last_scan_at", 0) or 0
-    if force or not u_sess.scanned_signals:
-        try:
-            u_eng.scan_and_evaluate_setups(force=True)
-        except Exception:
-            pass
-    elif now_ts - last_scan > 60:
-        def _bg_scan():
-            try:
-                u_eng.scan_and_evaluate_setups(force=True)
-            except Exception:
-                pass
-        threading.Thread(target=_bg_scan, daemon=True).start()
+    # Always run scan asynchronously in background (guarded by _scan_in_flight) so HTTP response is instant (<10ms)
+    # and never starves Gunicorn worker threads on Render.
+    if force or not u_sess.scanned_signals or (now_ts - last_scan > 45):
+        if not getattr(u_eng, "_scan_in_flight", False):
+            u_eng._scan_in_flight = True
+            def _bg_scan():
+                try:
+                    u_eng.scan_and_evaluate_setups(force=True)
+                except Exception:
+                    pass
+                finally:
+                    u_eng._scan_in_flight = False
+            threading.Thread(target=_bg_scan, daemon=True).start()
 
     market_status = srv.get_nse_market_status()
 

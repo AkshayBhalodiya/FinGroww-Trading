@@ -505,9 +505,9 @@ def quote_from_groww(symbol):
         return None
     try:
         url = f"https://groww.in/v1/api/stocks_data/v1/accord_points/exchange/NSE/segment/CASH/latest_prices_ohlc/{url_quote(sym)}"
-        r = requests.get(url, headers={**HEADERS, "Accept": "application/json"}, timeout=2.5)
+        r = requests.get(url, headers={**HEADERS, "Accept": "application/json"}, timeout=1.5)
         if r.status_code in (401, 403, 429):
-            _groww_blocked_until = time.time() + 30.0
+            _groww_blocked_until = time.time() + 120.0
             return None
         if r.status_code != 200:
             return None
