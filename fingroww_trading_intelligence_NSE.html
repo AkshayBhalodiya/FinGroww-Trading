@@ -2362,7 +2362,7 @@ function renderBacktestPanel(bt){
 }
 
 const CLOUD_API="https://api.fingroww.tech";
-const PRIMARY_RENDER_API="https://fingroww-trading-y3na.onrender.com";
+const PRIMARY_RENDER_API="https://fingroww-trading.onrender.com";
 const LOCAL_API="http://127.0.0.1:8787";
 
 async function fetchWithTimeout(url, options = {}, timeoutMs = 12000) {
@@ -2393,11 +2393,11 @@ async function fetchApi(path, options = {}) {
   } else if (isLocalHost) {
     candidateHosts.push("http://127.0.0.1:8787");
     candidateHosts.push("https://api.fingroww.tech");
-    candidateHosts.push("https://fingroww-trading-y3na.onrender.com");
+    candidateHosts.push("https://fingroww-trading.onrender.com");
   } else {
     // Production on fingroww.tech: Direct to fast custom API first
     candidateHosts.push("https://api.fingroww.tech");
-    candidateHosts.push("https://fingroww-trading-y3na.onrender.com");
+    candidateHosts.push("https://fingroww-trading.onrender.com");
   }
 
   for (const host of candidateHosts) {

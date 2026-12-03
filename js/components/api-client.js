@@ -10,7 +10,7 @@ const FinGrowwAPI = (() => {
                   
   const API_CLIENT_BASE_URLS = Array.from(new Set([
     isLocal ? "http://127.0.0.1:8787" : "https://api.fingroww.tech",
-    "https://fingroww-trading-y3na.onrender.com"
+    "https://fingroww-trading.onrender.com"
   ].filter(Boolean)));
 
   let activeBase = API_CLIENT_BASE_URLS[0] || "";

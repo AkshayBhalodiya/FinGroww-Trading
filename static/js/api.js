@@ -7,20 +7,20 @@
   'use strict';
 
   // Master Endpoint Registry
-  const PRIMARY_RENDER_URL = "https://fingroww-trading-y3na.onrender.com";
+  const PRIMARY_RENDER_URL = "https://fingroww-trading.onrender.com";
   const CUSTOM_DOMAIN_API = "https://api.fingroww.tech";
   const LOCAL_DEV_API = "http://127.0.0.1:8787";
   const CACHE_STORAGE_KEY = "fingroww_active_api_host";
 
-  // Prohibited / suspended legacy domains
+  // Prohibited / retired legacy domains
   const DEAD_HOST_FRAGMENTS = [
-    "fingroww-trading.onrender.com" // Suspended Render service (returns 503 without CORS)
+    "fingroww-trading-y3na.onrender.com"
   ];
 
   function isHostDead(host) {
     if (!host) return false;
     for (const dead of DEAD_HOST_FRAGMENTS) {
-      if (host.includes(dead) && !host.includes("fingroww-trading-y3na.onrender.com")) {
+      if (host.includes(dead)) {
         return true;
       }
     }

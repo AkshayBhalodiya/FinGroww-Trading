@@ -1900,7 +1900,7 @@ def paper_background_worker():
             global _last_keepalive_ping_at
             if now_ts - _last_keepalive_ping_at >= 600.0:
                 _last_keepalive_ping_at = now_ts
-                render_ext_url = os.getenv("RENDER_EXTERNAL_URL") or "https://fingroww-trading-y3na.onrender.com"
+                render_ext_url = os.getenv("RENDER_EXTERNAL_URL") or "https://fingroww-trading.onrender.com"
                 if render_ext_url and "onrender.com" in render_ext_url:
                     try:
                         requests.get(f"{render_ext_url.rstrip('/')}/api/health", timeout=4.0)
