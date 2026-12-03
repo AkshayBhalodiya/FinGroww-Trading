@@ -403,7 +403,7 @@ def _is_fresh_nse_quote(quote, max_age_seconds=180):
     if not isinstance(quote, dict):
         return False
     source = quote.get("source")
-    if source and source not in ("NSE", "NSE Official Live"):
+    if source and source not in ("NSE", "NSE Official Live", "Groww NSE Live"):
         return False
     try:
         price = float(quote.get("lastPrice") or 0.0)
@@ -3120,7 +3120,7 @@ class PaperTradingEngine:
                 if self.option_quote_resolver:
                     try:
                         opt_q = self.option_quote_resolver(sym, strike, opt_type)
-                        if opt_q and float(opt_q.get("lastPrice") or 0) > 0:
+                        if opt_q and _is_fresh_nse_quote(opt_q) and float(opt_q.get("lastPrice") or 0) > 0:
                             opt_premium = round(float(opt_q["lastPrice"]), 2)
                             if opt_q.get("strike"):
                                 ms = float(opt_q["strike"])

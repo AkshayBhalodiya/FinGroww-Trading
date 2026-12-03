@@ -1121,10 +1121,195 @@ def _extract_leg_ltp(leg):
     return float(ltp or 0.0)
 
 
+_groww_oc_slug_cache = {
+    "NIFTY 50": "nifty",
+    "NIFTY": "nifty",
+    "BANK NIFTY": "nifty-bank",
+    "BANKNIFTY": "nifty-bank",
+    "NIFTY BANK": "nifty-bank",
+    "FINNIFTY": "nifty-financial-services",
+    "MIDCPNIFTY": "nifty-midcap-select",
+    "NIFTY NEXT 50": "nifty-next-50",
+    "NIFTYNXT50": "nifty-next-50",
+}
+
+
+def _resolve_groww_option_slug(sym):
+    key = normalize_symbol(sym)
+    if key in _groww_oc_slug_cache:
+        return _groww_oc_slug_cache[key]
+    nse_sym = "NIFTY" if key == "NIFTY 50" else ("BANKNIFTY" if key in ("BANK NIFTY", "NIFTY BANK") else key)
+    try:
+        r = requests.get(
+            "https://groww.in/v1/api/search/v1/entity",
+            params={"app": "false", "page": 0, "q": nse_sym, "size": 5},
+            headers={**HEADERS, "Accept": "application/json"},
+            timeout=2.5,
+        )
+        if r.status_code == 200:
+            items = (r.json() or {}).get("content") or []
+            for it in items:
+                if str(it.get("nse_scrip_code") or "").upper() == nse_sym and it.get("search_id"):
+                    _groww_oc_slug_cache[key] = str(it["search_id"])
+                    return _groww_oc_slug_cache[key]
+            for it in items:
+                if it.get("search_id") and "-" in str(it.get("search_id")) and "---" not in str(it.get("search_id")):
+                    _groww_oc_slug_cache[key] = str(it["search_id"])
+                    return _groww_oc_slug_cache[key]
+    except Exception:
+        pass
+    return None
+
+
+def _groww_exp_to_nse_fmt(exp_iso):
+    try:
+        return datetime.strptime(str(exp_iso).strip(), "%Y-%m-%d").strftime("%d-%b-%Y")
+    except Exception:
+        return str(exp_iso)
+
+
+def _nse_exp_to_iso_fmt(exp_str):
+    if not exp_str:
+        return None
+    s = str(exp_str).strip()
+    if len(s) == 10 and s[4] == "-" and s[7] == "-":
+        return s
+    for fmt in ("%d-%b-%Y", "%d-%B-%Y", "%d-%m-%Y"):
+        try:
+            return datetime.strptime(s.title(), fmt).strftime("%Y-%m-%d")
+        except Exception:
+            continue
+    return None
+
+
+def fetch_option_chain_from_groww(sym, expiry=None):
+    """Fetches real-time NSE option chain (LTP, OI, volume, expiries) from Groww's live option chain feed."""
+    global _groww_blocked_until
+    if time.time() < _groww_blocked_until:
+        return None
+    slug = _resolve_groww_option_slug(sym)
+    if not slug:
+        return None
+    iso_exp = _nse_exp_to_iso_fmt(expiry)
+    url = f"https://groww.in/v1/api/option_chain_service/v1/option_chain/{slug}"
+    params = {"expiry": iso_exp} if iso_exp else None
+    try:
+        r = requests.get(url, params=params, headers={**HEADERS, "Accept": "application/json"}, timeout=3.5)
+        if r.status_code in (401, 403, 429):
+            _groww_blocked_until = time.time() + 120.0
+            return None
+        if r.status_code != 200:
+            return None
+        payload = r.json() or {}
+        oc = payload.get("optionChain") or {}
+        raw_chains = oc.get("optionChains") or []
+        if not raw_chains:
+            return None
+
+        exp_dto = oc.get("expiryDetailsDto") or {}
+        raw_expiries = exp_dto.get("expiryDates") or []
+        full_exp_list = _filter_unexpired_expiries([_groww_exp_to_nse_fmt(e) for e in raw_expiries if e])
+        curr_iso = exp_dto.get("currentExpiry") or (raw_expiries[0] if raw_expiries else None)
+        chosen_exp = _groww_exp_to_nse_fmt(curr_iso) if curr_iso else (full_exp_list[0] if full_exp_list else "CURRENT")
+
+        quote_data = resolve_quote(sym) or {}
+        underlying = float(quote_data.get("lastPrice") or 0.0)
+        if underlying <= 0:
+            live_spot = oc.get("livePrice", {}).get("value") if isinstance(oc.get("livePrice"), dict) else None
+            underlying = float(live_spot or 0.0)
+        if underlying <= 0:
+            underlying = 25000.0 if "NIFTY" in sym else 2500.0
+
+        rows = []
+        ce_tot_oi = 0
+        pe_tot_oi = 0
+        for item in raw_chains:
+            if not isinstance(item, dict):
+                continue
+            raw_strike = item.get("strikePrice")
+            if raw_strike is None:
+                continue
+            strike = float(raw_strike) / 100.0
+            if strike <= 0:
+                continue
+            if underlying > 0 and abs(strike - underlying) / underlying > 0.18:
+                continue
+            ce = item.get("callOption") or {}
+            pe = item.get("putOption") or {}
+            ce_oi = int(ce.get("openInterest") or 0)
+            pe_oi = int(pe.get("openInterest") or 0)
+            ce_tot_oi += ce_oi
+            pe_tot_oi += pe_oi
+            rows.append({
+                "strikePrice": int(strike) if strike == int(strike) else strike,
+                "CE": {
+                    "ltp": round(float(ce.get("ltp") or 0.0), 2),
+                    "change": round(float(ce.get("dayChange") or 0.0), 2),
+                    "pChange": round(float(ce.get("dayChangePerc") or 0.0), 2),
+                    "oi": ce_oi,
+                    "changeOi": int((ce.get("openInterest") or 0) - (ce.get("prevOpenInterest") or 0)),
+                    "vol": int(ce.get("volume") or 0),
+                    "iv": 0,
+                },
+                "PE": {
+                    "ltp": round(float(pe.get("ltp") or 0.0), 2),
+                    "change": round(float(pe.get("dayChange") or 0.0), 2),
+                    "pChange": round(float(pe.get("dayChangePerc") or 0.0), 2),
+                    "oi": pe_oi,
+                    "changeOi": int((pe.get("openInterest") or 0) - (pe.get("prevOpenInterest") or 0)),
+                    "vol": int(pe.get("volume") or 0),
+                    "iv": 0,
+                },
+            })
+
+        if not rows:
+            return None
+        rows.sort(key=lambda x: x["strikePrice"])
+        atm_strike = min(rows, key=lambda x: abs(x["strikePrice"] - underlying))["strikePrice"]
+        pcr = round(pe_tot_oi / ce_tot_oi, 2) if ce_tot_oi > 0 else 1.0
+        chosen_kind = _classify_expiry_kind(chosen_exp, full_exp_list)
+        expiries_meta = _build_expiries_meta(full_exp_list, limit=6)
+        return {
+            "source": "Groww NSE Live",
+            "symbol": sym,
+            "spotPrice": underlying,
+            "expiries": (full_exp_list or [])[:6],
+            "expiriesMeta": expiries_meta,
+            "selectedExpiry": chosen_exp,
+            "selectedExpiryKind": chosen_kind,
+            "selectedExpiryLabel": f"{chosen_kind} ({chosen_exp})",
+            "atmStrike": atm_strike,
+            "pcr": pcr,
+            "totalCeOi": ce_tot_oi,
+            "totalPeOi": pe_tot_oi,
+            "chain": rows,
+            "fetched_at": time.time(),
+        }
+    except Exception:
+        return None
+
+
 def fetch_option_chain(symbol, expiry=None):
     sym = normalize_symbol(symbol)
     is_index = sym in ("NIFTY 50", "NIFTY", "BANK NIFTY", "BANKNIFTY", "FINNIFTY", "MIDCPNIFTY", "NIFTY NEXT 50", "NIFTYNXT50")
-    if sym == "SENSEX" or not is_nse_supported():
+    if sym == "SENSEX":
+        quote_data = resolve_quote(sym) or {}
+        spot = quote_data.get("lastPrice") or 80000.0
+        return generate_fallback_option_chain(sym, spot)
+
+    if not is_nse_supported():
+        now = time.time()
+        norm_exp = _nse_exp_to_iso_fmt(expiry) or "DEFAULT"
+        cache_key = f"{sym}::GROWW::{norm_exp}"
+        with option_chain_lock:
+            cached_oc = option_chain_cache.get(cache_key)
+            if cached_oc and (now - cached_oc["at"] < 4.0):
+                return cached_oc["data"]
+        groww_oc = fetch_option_chain_from_groww(sym, expiry=expiry)
+        if groww_oc:
+            with option_chain_lock:
+                option_chain_cache[cache_key] = {"at": now, "data": groww_oc}
+            return groww_oc
         quote_data = resolve_quote(sym) or {}
         spot = quote_data.get("lastPrice") or (25350.0 if "NIFTY" in sym else 2500.0)
         return generate_fallback_option_chain(sym, spot)
@@ -1269,6 +1454,16 @@ def fetch_option_chain(symbol, expiry=None):
                         option_chain_cache.pop(k, None)
                 option_chain_cache[cache_key] = {"at": now, "data": result}
             return result
+
+    groww_oc = fetch_option_chain_from_groww(sym, expiry=expiry)
+    if groww_oc:
+        with option_chain_lock:
+            if len(option_chain_cache) > 30:
+                oldest = sorted(option_chain_cache.keys(), key=lambda k: option_chain_cache[k]["at"])[:15]
+                for k in oldest:
+                    option_chain_cache.pop(k, None)
+            option_chain_cache[cache_key] = {"at": now, "data": groww_oc}
+        return groww_oc
 
     fallback_chain = generate_fallback_option_chain(sym, spot)
     with option_chain_lock:
