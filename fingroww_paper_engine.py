@@ -1120,11 +1120,29 @@ class PaperTradingSession:
                         if opt_q and _is_fresh_nse_quote(opt_q) and float(opt_q.get("lastPrice") or 0) > 0:
                             raw_entry = float(opt_q["lastPrice"])
                         elif not is_manual:
-                            return None, f"Could not get a fresh live NSE option quote for {sym}; no trade was opened."
+                            scan_age = time.time() - float(setup.get("scanned_at") or 0.0)
+                            if scan_age <= 90.0 and raw_entry > 0:
+                                spot_now = float(live_quote.get("lastPrice") or 0.0)
+                                spot_scan = float(setup.get("underlying_entry_price") or setup.get("underlying_price") or spot_now)
+                                opt_type_str = (setup.get("option_type") or ("PE" if "PE" in sym.upper() else "CE")).upper()
+                                delta_sign = -1.0 if opt_type_str == "PE" else 1.0
+                                delta_val = float(setup.get("delta") or 0.50)
+                                raw_entry = max(0.05, round(raw_entry + (spot_now - spot_scan) * delta_val * delta_sign, 2))
+                            else:
+                                return None, f"Could not get a fresh live NSE option quote for {sym}; no trade was opened."
                     except Exception as exc:
                         logger.warning("Live option entry quote failed for %s: %s", sym, exc)
                         if not is_manual:
-                            return None, f"Live option quote error for {sym}; no trade was opened."
+                            scan_age = time.time() - float(setup.get("scanned_at") or 0.0)
+                            if scan_age <= 90.0 and raw_entry > 0:
+                                spot_now = float(live_quote.get("lastPrice") or 0.0)
+                                spot_scan = float(setup.get("underlying_entry_price") or setup.get("underlying_price") or spot_now)
+                                opt_type_str = (setup.get("option_type") or ("PE" if "PE" in sym.upper() else "CE")).upper()
+                                delta_sign = -1.0 if opt_type_str == "PE" else 1.0
+                                delta_val = float(setup.get("delta") or 0.50)
+                                raw_entry = max(0.05, round(raw_entry + (spot_now - spot_scan) * delta_val * delta_sign, 2))
+                            else:
+                                return None, f"Live option quote error for {sym}; no trade was opened."
 
                 orig_scanned_entry = float(setup.get("entry_price") or 0.0)
                 structural_tp = float(setup.get("target_price") or 0.0)
@@ -3614,6 +3632,8 @@ class PaperTradingEngine:
                             reverse=True,
                         )
 
+                        last_skip_err = None
+                        executed_any = False
                         for candidate in viable_setups:
                             pos, err = self.session.execute_trade(
                                 candidate,
@@ -3622,7 +3642,15 @@ class PaperTradingEngine:
                                 option_quote_resolver=self.option_quote_resolver,
                             )
                             if pos:
+                                executed_any = True
                                 break # Executed top-ranked candidate trade
+                            if err and not last_skip_err:
+                                last_skip_err = err
+                        if not executed_any and last_skip_err:
+                            now_log = time.time()
+                            if now_log - getattr(self, "_last_auto_skip_log_at", 0.0) >= 60.0:
+                                self._last_auto_skip_log_at = now_log
+                                self.session.log_event("AUTO_ENTRY_SKIPPED", f"Auto-trade skipped: {last_skip_err}")
 
             return self.session.get_state()
         finally:
