@@ -73,8 +73,17 @@
     return hosts;
   }
 
+  const RETRYABLE_STATUSES = new Set([502, 503, 504]);
+  function isUnsafeMutation(path, method) {
+    const m = String(method || "GET").toUpperCase();
+    if (m === "GET" || m === "HEAD" || m === "OPTIONS") return false;
+    return /\/(order|manual-order|place|close|square-off|create|register|pay|webhook)/i.test(path || "");
+  }
+
   async function requestApi(path, options = {}) {
     const candidateHosts = getCandidateHosts();
+    const method = (options.method || "GET").toUpperCase();
+    const allowRetry = options.retry !== false && !isUnsafeMutation(path, method);
 
     // Smart adaptive timeout: heavy scans/backtests get 60s, normal calls get 20s
     let timeoutMs = 20000;
@@ -85,38 +94,47 @@
     }
 
     for (const host of candidateHosts) {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), timeoutMs);
-      try {
-        const url = host ? (host + path) : path;
-        const fetchOptions = {
-          ...options,
-          signal: controller.signal,
-          headers: {
-            "Content-Type": "application/json",
-            "Accept": "application/json, text/plain, */*",
-            ...(options.headers || {})
-          }
-        };
-
-        const res = await fetch(url, fetchOptions);
-        clearTimeout(timer);
-
-        if (res && (res.ok || (res.status >= 400 && res.status < 500 && res.status !== 404))) {
-          if (host && !isHostDead(host)) {
-            activeWorkingHost = host;
-            try { sessionStorage.setItem(CACHE_STORAGE_KEY, host); } catch (_) {}
-          }
-          // Try parsing JSON; fallback to raw response if not JSON
-          try {
-            return await res.json();
-          } catch (_) {
-            return res;
-          }
+      const maxAttempts = allowRetry ? 2 : 1;
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        if (attempt > 0) {
+          await new Promise(r => setTimeout(r, 350 * Math.pow(2, attempt - 1)));
         }
-      } catch (err) {
-        clearTimeout(timer);
-        // Continue to next candidate host
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        try {
+          const url = host ? (host + path) : path;
+          const fetchOptions = {
+            ...options,
+            signal: controller.signal,
+            headers: {
+              "Content-Type": "application/json",
+              "Accept": "application/json, text/plain, */*",
+              ...(options.headers || {})
+            }
+          };
+
+          const res = await fetch(url, fetchOptions);
+          clearTimeout(timer);
+
+          if (res && (res.ok || (res.status >= 400 && res.status < 500 && res.status !== 404))) {
+            if (host && !isHostDead(host)) {
+              activeWorkingHost = host;
+              try { sessionStorage.setItem(CACHE_STORAGE_KEY, host); } catch (_) {}
+            }
+            // Try parsing JSON; fallback to raw response if not JSON
+            try {
+              return await res.json();
+            } catch (_) {
+              return res;
+            }
+          }
+          if (!res || !RETRYABLE_STATUSES.has(res.status)) {
+            break;
+          }
+        } catch (err) {
+          clearTimeout(timer);
+          if (!allowRetry) break;
+        }
       }
     }
 

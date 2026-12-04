@@ -218,6 +218,12 @@ import gzip
 
 @app.after_request
 def add_cors(resp):
+    cf_ray = request.headers.get("CF-Ray") or request.headers.get("cf-ray")
+    if cf_ray:
+        resp.headers["X-CF-Ray"] = cf_ray
+        if resp.status_code >= 500:
+            app.logger.warning("HTTP %s on %s %s [CF-Ray: %s]", resp.status_code, request.method, request.path, cf_ray)
+
     origin = request.headers.get("Origin") or "*"
     resp.headers["Access-Control-Allow-Origin"] = origin
     resp.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS, PUT, DELETE, PATCH"
