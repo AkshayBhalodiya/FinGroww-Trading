@@ -659,6 +659,7 @@ def logout_user(session_id: str, user_id: str, ip_address: str = "unknown") -> D
         {"session_id": session_id, "user_id": user_id},
         {"$set": {"is_revoked": True, "revoked_at": _now_iso()}},
     )
+    _invalidate_token_cache(user_id=user_id, session_id=session_id)
     record_audit_log(user_id, "trader", "USER_LOGOUT", f"sessions/{session_id}", ip_address)
     return {"ok": True, "message": "Logged out successfully"}
 
@@ -723,7 +724,38 @@ def reset_password(token: str, new_password: str, ip_address: str = "unknown") -
     return {"ok": True, "message": "Password reset successfully. Please log in with your new password."}
 
 
+import threading as _auth_threading
+import time as _auth_time
+
+_ACCESS_TOKEN_CACHE: Dict[str, Tuple[float, Dict[str, Any]]] = {}
+_ACCESS_TOKEN_CACHE_LOCK = _auth_threading.Lock()
+
+
+def _invalidate_token_cache(user_id: Optional[str] = None, session_id: Optional[str] = None) -> None:
+    with _ACCESS_TOKEN_CACHE_LOCK:
+        if not user_id and not session_id:
+            _ACCESS_TOKEN_CACHE.clear()
+            return
+        to_del = [
+            k for k, (_exp, u) in _ACCESS_TOKEN_CACHE.items()
+            if (user_id and u.get("user_id") == user_id) or (session_id and u.get("session_id") == session_id)
+        ]
+        for k in to_del:
+            _ACCESS_TOKEN_CACHE.pop(k, None)
+
+
 def get_user_from_access_token(token: str) -> Optional[Dict[str, Any]]:
+    if not token:
+        return None
+    now_ts = _auth_time.time()
+    tok_key = hash_token_identifier(token)
+    with _ACCESS_TOKEN_CACHE_LOCK:
+        cached = _ACCESS_TOKEN_CACHE.get(tok_key)
+        if cached and cached[0] > now_ts:
+            return dict(cached[1])
+        elif cached:
+            _ACCESS_TOKEN_CACHE.pop(tok_key, None)
+
     decoded = decode_jwt(token, expected_type="access")
     if not decoded:
         return None
@@ -742,7 +774,7 @@ def get_user_from_access_token(token: str) -> Optional[Dict[str, Any]]:
     if not user_doc:
         # Resilient fallback from verified signed JWT claims if local store was reset
         if decoded.get("email"):
-            return {
+            result = {
                 "user_id": user_id,
                 "email": decoded.get("email"),
                 "username": decoded.get("username") or decoded.get("email").split("@")[0],
@@ -750,12 +782,23 @@ def get_user_from_access_token(token: str) -> Optional[Dict[str, Any]]:
                 "account_status": "active",
                 "session_id": session_id,
             }
+            exp_ts = min(now_ts + 15.0, float(decoded.get("exp") or (now_ts + 15.0)))
+            with _ACCESS_TOKEN_CACHE_LOCK:
+                if len(_ACCESS_TOKEN_CACHE) > 500:
+                    _ACCESS_TOKEN_CACHE.clear()
+                _ACCESS_TOKEN_CACHE[tok_key] = (exp_ts, dict(result))
+            return result
         return None
     if user_doc.get("account_status") in ("suspended", "banned", "deleted"):
         return None
 
     sanitized = _sanitize_user(user_doc)
     sanitized["session_id"] = session_id
+    exp_ts = min(now_ts + 15.0, float(decoded.get("exp") or (now_ts + 15.0)))
+    with _ACCESS_TOKEN_CACHE_LOCK:
+        if len(_ACCESS_TOKEN_CACHE) > 500:
+            _ACCESS_TOKEN_CACHE.clear()
+        _ACCESS_TOKEN_CACHE[tok_key] = (exp_ts, dict(sanitized))
     return sanitized
 
 

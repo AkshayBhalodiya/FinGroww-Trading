@@ -23,6 +23,23 @@ load_dotenv()
 logger = logging.getLogger("FinGrowwServer")
 
 app = Flask(__name__, static_folder=".", static_url_path="")
+
+# Ultra-fast WSGI health check fast-path so Render's 5s probe never waits on Flask/locks/Mongo
+_ORIG_WSGI_APP = app.wsgi_app
+def _fast_health_wsgi(environ, start_response):
+    path = environ.get("PATH_INFO", "")
+    method = environ.get("REQUEST_METHOD", "GET")
+    if path in ("/api/health", "/api/ping") and method in ("GET", "HEAD"):
+        body = b'{"ok":true,"status":"healthy","service":"FinGroww-Trading"}'
+        headers = [
+            ("Content-Type", "application/json"),
+            ("Content-Length", str(len(body))),
+            ("Access-Control-Allow-Origin", environ.get("HTTP_ORIGIN") or "*"),
+        ]
+        start_response("200 OK", headers)
+        return [b""] if method == "HEAD" else [body]
+    return _ORIG_WSGI_APP(environ, start_response)
+app.wsgi_app = _fast_health_wsgi
 NSE = "https://www.nseindia.com"
 session = requests.Session()
 lock = threading.Lock()
