@@ -1,0 +1,16 @@
+{
+  "name": "fingroww-next",
+  "version": "2.0.0",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:api": "npm --workspace=@fingroww/api run dev",
+    "dev:web": "npm --workspace=@fingroww/web run dev",
+    "build": "npm --workspace=@fingroww/shared run build && npm --workspace=@fingroww/api run build && npm --workspace=@fingroww/web run build",
+    "test:api": "npm --workspace=@fingroww/api test",
+    "test:shared": "npm --workspace=@fingroww/shared test"
+  }
+}
