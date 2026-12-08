@@ -1,3 +1,4 @@
+import dns from "node:dns";
 import mongoose from "mongoose";
 import { env } from "../config/env.js";
 
@@ -16,6 +17,12 @@ class DatabaseState {
     }
 
     try {
+      // Ensure reliable SRV lookup on Windows/local DNS resolvers
+      try {
+        dns.setServers(["8.8.8.8", "1.1.1.1"]);
+      } catch {
+        // Ignore if environment disallows overriding DNS servers
+      }
       await mongoose.connect(env.MONGODB_URI, {
         dbName: env.MONGODB_DB_NAME,
         serverSelectionTimeoutMS: 6000,
