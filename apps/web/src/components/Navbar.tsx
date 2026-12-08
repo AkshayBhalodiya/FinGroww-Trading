@@ -10,6 +10,7 @@ export function Navbar() {
   const router = useRouter();
   const [theme, setTheme] = useState<"light" | "dark">("dark");
   const [user, setUser] = useState<Record<string, any> | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   useEffect(() => {
     const saved = (localStorage.getItem("fingroww_theme") as "light" | "dark") || "dark";
@@ -31,18 +32,22 @@ export function Navbar() {
 
   const handleLogout = () => {
     clearAuthSession();
+    setDrawerOpen(false);
     router.push("/auth");
   };
 
-  const isAdmin = user && ["super_admin", "admin", "support", "analyst"].includes(String(user.role || "").toLowerCase());
+  const isAdmin =
+    user && ["super_admin", "admin", "support", "analyst"].includes(String(user.role || "").toLowerCase());
 
   const links = [
     { href: "/", label: "Home" },
+    { href: "/terminal", label: "Live Arena" },
     { href: "/ai-auto-paper-trading", label: "AI Paper" },
-    { href: "/dashboard", label: "Dashboard" },
+    { href: "/today-options", label: "Today's Options" },
     { href: "/options", label: "Options Chain" },
+    { href: "/trades", label: "Stock Radar" },
+    { href: "/backtest", label: "Backtest" },
     { href: "/ai-agents", label: "AI Swarm" },
-    { href: "/journal", label: "Journal" },
     { href: "/pricing", label: "Plans" },
   ];
   if (isAdmin) links.push({ href: "/admin", label: "Admin" });
@@ -50,8 +55,9 @@ export function Navbar() {
   return (
     <header className="site-header">
       <div className="container nav-wrap">
-        <Link href="/" style={{ fontWeight: 900, fontSize: 18, letterSpacing: "-0.02em" }}>
-          Fin<span style={{ color: "var(--accent-gold)" }}>Groww</span>
+        <Link href="/" className="brand" title="FinGroww Home">
+          <img src="/img/fingroww-logo-dark.png" alt="FinGroww" className="brand-logo-img brand-logo-dark" />
+          <img src="/img/fingroww-logo.png" alt="FinGroww" className="brand-logo-img brand-logo-light" />
         </Link>
 
         <ul className="nav-links">
@@ -70,9 +76,9 @@ export function Navbar() {
           </button>
           {user ? (
             <>
-              <span style={{ fontSize: 12, color: "var(--text-muted)", fontWeight: 700 }}>
+              <Link href="/dashboard" className="btn" title="Trader Workspace">
                 {user.full_name || user.username}
-              </span>
+              </Link>
               <button type="button" className="btn" onClick={handleLogout}>
                 Logout
               </button>
@@ -85,7 +91,30 @@ export function Navbar() {
           <Link href="/ai-auto-paper-trading" className="btn btn-gold">
             AI Paper
           </Link>
+          <button
+            type="button"
+            className="btn mobile-toggle"
+            aria-label="Menu"
+            onClick={() => setDrawerOpen((v) => !v)}
+          >
+            ☰
+          </button>
         </div>
+      </div>
+
+      <div className={`mobile-drawer ${drawerOpen ? "open" : ""}`}>
+        {links.map((l) => (
+          <Link
+            key={l.href}
+            href={l.href}
+            className={pathname === l.href ? "active" : ""}
+            onClick={() => setDrawerOpen(false)}
+          >
+            {l.label}
+          </Link>
+        ))}
+        <Link href="/journal" onClick={() => setDrawerOpen(false)}>Trading Journal</Link>
+        <Link href="/accuracy" onClick={() => setDrawerOpen(false)}>Accuracy &amp; Telemetry</Link>
       </div>
     </header>
   );

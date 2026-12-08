@@ -165,6 +165,28 @@ export async function registerPlatformRoutes(app: FastifyInstance): Promise<void
     return { ok: true, courses };
   });
 
+  // 4b. Support Ticket Submission
+  app.post("/api/v2/support/ticket", async (request, reply) => {
+    const user = await authenticateRequest(request, reply).catch(() => null);
+    const body = (request.body as Record<string, unknown>) || {};
+    const subject = String(body.subject || "").trim();
+    const message = String(body.message || "").trim();
+    if (!subject || !message) {
+      return reply.code(400).send({ ok: false, error: "Subject and message are required" });
+    }
+    const ticket = {
+      ticket_id: "TKT-" + crypto.randomBytes(4).toString("hex").toUpperCase(),
+      user_id: user?.user_id || "GUEST",
+      email: String(body.email || user?.email || ""),
+      subject,
+      message,
+      status: "open",
+      created_at: new Date().toISOString(),
+    };
+    await SupportTicketModel.create(ticket);
+    return reply.code(201).send({ ok: true, ticket });
+  });
+
   // 5. Admin & Super Admin Control Centre
   app.get(
     "/api/v2/admin/users",
