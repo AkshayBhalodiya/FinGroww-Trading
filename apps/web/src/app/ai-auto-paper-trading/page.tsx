@@ -2,7 +2,17 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import CandlestickChart, { CandlePoint } from "@/components/CandlestickChart";
 import { apiRequest, getAccessToken, getApiBase } from "@/lib/api";
+
+const inputStyle: React.CSSProperties = {
+  padding: "8px 10px",
+  borderRadius: 8,
+  background: "var(--bg-body)",
+  color: "var(--text-main)",
+  border: "1px solid var(--border-subtle)",
+  fontSize: 13,
+};
 
 export default function AiAutoPaperTradingPage() {
   const router = useRouter();
@@ -17,6 +27,34 @@ export default function AiAutoPaperTradingPage() {
   const [loading, setLoading] = useState(true);
   const [scanning, setScanning] = useState(false);
 
+  // Trading Configuration Deck
+  const [riskProfile, setRiskProfile] = useState("BALANCED");
+  const [tradingStyle, setTradingStyle] = useState("INTRADAY");
+  const [holdingMins, setHoldingMins] = useState(45);
+  const [tslMode, setTslMode] = useState("STEP_LOCK");
+  const [instruments, setInstruments] = useState<string[]>(["STOCKS", "OPTIONS"]);
+  const [marketCaps, setMarketCaps] = useState<string[]>(["LARGE_CAP", "MID_CAP"]);
+  const [configMsg, setConfigMsg] = useState("");
+
+  // Manual Paper Order Ticket
+  const [manualSymbol, setManualSymbol] = useState("RELIANCE");
+  const [manualSide, setManualSide] = useState<"BUY" | "SELL">("BUY");
+  const [manualInstType, setManualInstType] = useState("EQUITY");
+  const [manualEntry, setManualEntry] = useState("");
+  const [manualSL, setManualSL] = useState("");
+  const [manualTarget, setManualTarget] = useState("");
+  const [manualMsg, setManualMsg] = useState("");
+
+  // Candlestick Chart Modal / Viewer
+  const [chartTarget, setChartTarget] = useState<{
+    symbol: string;
+    entry?: number;
+    sl?: number;
+    target?: number;
+  } | null>(null);
+  const [chartCandles, setChartCandles] = useState<CandlePoint[]>([]);
+  const [chartLoading, setChartLoading] = useState(false);
+
   async function loadAll() {
     try {
       const [st, sc, br] = await Promise.all([
@@ -25,6 +63,15 @@ export default function AiAutoPaperTradingPage() {
         apiRequest("/api/broker/status"),
       ]);
       setState(st.state);
+      const cfg = st.state?.config;
+      if (cfg) {
+        if (cfg.risk_profile) setRiskProfile(cfg.risk_profile);
+        if (cfg.trading_style) setTradingStyle(cfg.trading_style);
+        if (cfg.holding_duration_mins) setHoldingMins(Number(cfg.holding_duration_mins));
+        if (cfg.tsl_mode) setTslMode(cfg.tsl_mode);
+        if (Array.isArray(cfg.instruments)) setInstruments(cfg.instruments);
+        if (Array.isArray(cfg.market_caps)) setMarketCaps(cfg.market_caps);
+      }
       setSetups(sc.scanned_signals || []);
       setNoTrades(sc.no_trade_decisions || []);
       setBrokerStatus(br);
@@ -87,6 +134,81 @@ export default function AiAutoPaperTradingPage() {
     setState(res.state);
   }
 
+  async function handleApplyConfig(e: React.FormEvent) {
+    e.preventDefault();
+    setConfigMsg("");
+    try {
+      const res = await apiRequest("/api/paper/config", {
+        method: "POST",
+        body: JSON.stringify({
+          risk_profile: riskProfile,
+          trading_style: tradingStyle,
+          holding_duration_mins: holdingMins,
+          tsl_mode: tslMode,
+          instruments,
+          market_caps: marketCaps,
+        }),
+      });
+      setState(res.state);
+      setConfigMsg("Configuration applied to live paper engine.");
+    } catch (err) {
+      setConfigMsg(err instanceof Error ? err.message : "Failed to apply config");
+    }
+  }
+
+  async function handleManualOrder(e: React.FormEvent) {
+    e.preventDefault();
+    setManualMsg("");
+    try {
+      const entry = Number(manualEntry);
+      if (!entry || entry <= 0) {
+        setManualMsg("Enter a valid positive entry price.");
+        return;
+      }
+      const sl = Number(manualSL) || (manualSide === "BUY" ? entry * 0.988 : entry * 1.012);
+      const t1 = Number(manualTarget) || (manualSide === "BUY" ? entry * 1.018 : entry * 0.982);
+      const res = await apiRequest("/api/paper/order/execute", {
+        method: "POST",
+        body: JSON.stringify({
+          symbol: manualSymbol.trim().toUpperCase(),
+          side: manualSide,
+          instrument_type: manualInstType,
+          entry_price: entry,
+          stop_loss: sl,
+          t1,
+          t2: t1,
+          t3: t1,
+          is_manual: true,
+        }),
+      });
+      setState(res.state);
+      setManualMsg(`Manual ${manualSide} order placed for ${manualSymbol.toUpperCase()}.`);
+    } catch (err) {
+      setManualMsg(err instanceof Error ? err.message : "Order rejected");
+    }
+  }
+
+  async function openChartModal(symbol: string, entry?: number, sl?: number, target?: number) {
+    setChartTarget({ symbol, entry, sl, target });
+    setChartLoading(true);
+    try {
+      const res = await apiRequest(`/api/live?symbol=${encodeURIComponent(symbol)}&interval=15m`);
+      setChartCandles(res.candles || []);
+    } catch {
+      setChartCandles([]);
+    } finally {
+      setChartLoading(false);
+    }
+  }
+
+  function toggleArrayItem(arr: string[], setArr: (v: string[]) => void, item: string) {
+    if (arr.includes(item)) {
+      if (arr.length > 1) setArr(arr.filter((x) => x !== item));
+    } else {
+      setArr([...arr, item]);
+    }
+  }
+
   async function connectBroker(e: React.FormEvent) {
     e.preventDefault();
     setBrokerMsg("");
@@ -119,7 +241,7 @@ export default function AiAutoPaperTradingPage() {
         <div>
           <h1 style={{ fontSize: 22, fontWeight: 900 }}>AI Auto Paper Trading &amp; Real Broker Desk</h1>
           <div style={{ fontSize: 13, color: "var(--text-muted)" }}>
-            Engine: <strong>{state?.status || "IDLE"}</strong> · Broker Mode: <strong>{brokerStatus?.mode || "PAPER"}</strong>
+            Engine: <strong>{state?.status || "IDLE"}</strong> · Broker Mode: <strong>{brokerStatus?.mode || "PAPER"}</strong> · Style: <strong>{tradingStyle}</strong>
           </div>
         </div>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -135,6 +257,119 @@ export default function AiAutoPaperTradingPage() {
         <div className="card"><div style={{ fontSize: 11, color: "var(--text-dim)" }}>Total Net P&amp;L</div><div style={{ fontSize: 20, fontWeight: 900, color: (acc.total_pnl || 0) >= 0 ? "var(--accent-green)" : "var(--accent-red)" }}>₹{Number(acc.total_pnl || 0).toFixed(2)}</div></div>
         <div className="card"><div style={{ fontSize: 11, color: "var(--text-dim)" }}>Max Drawdown</div><div style={{ fontSize: 20, fontWeight: 900 }}>{Number(acc.max_drawdown_pct || 0).toFixed(2)}%</div></div>
       </div>
+
+      {/* Trading Configuration Deck & Manual Paper Order Ticket */}
+      <section className="grid-cards">
+        <form onSubmit={handleApplyConfig} className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <h2 style={{ fontSize: 16, fontWeight: 800 }}>Trading Configuration Deck</h2>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+            <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12 }}>
+              Risk Profile
+              <select value={riskProfile} onChange={(e) => setRiskProfile(e.target.value)} style={inputStyle}>
+                <option value="CONSERVATIVE">Conservative</option>
+                <option value="BALANCED">Balanced</option>
+                <option value="AGGRESSIVE">Aggressive</option>
+              </select>
+            </label>
+            <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12 }}>
+              Trading Style
+              <select value={tradingStyle} onChange={(e) => setTradingStyle(e.target.value)} style={inputStyle}>
+                <option value="SCALPING">Scalping (5m/15m)</option>
+                <option value="INTRADAY">Intraday (15m/1H)</option>
+                <option value="SWING">Swing (1D)</option>
+              </select>
+            </label>
+            <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12 }}>
+              Holding Duration (mins)
+              <input type="number" min={5} max={1440} value={holdingMins} onChange={(e) => setHoldingMins(Number(e.target.value))} style={inputStyle} />
+            </label>
+            <label style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12 }}>
+              Trailing SL Mode
+              <select value={tslMode} onChange={(e) => setTslMode(e.target.value)} style={inputStyle}>
+                <option value="STEP_LOCK">Step Lock</option>
+                <option value="ATR_TRAIL">ATR Trail</option>
+                <option value="FIXED">Fixed SL</option>
+              </select>
+            </label>
+          </div>
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", fontSize: 12 }}>
+            {["STOCKS", "FUTURES", "OPTIONS"].map((inst) => (
+              <button
+                key={inst}
+                type="button"
+                className={`btn ${instruments.includes(inst) ? "btn-gold" : ""}`}
+                style={{ padding: "4px 10px", fontSize: 11.5 }}
+                onClick={() => toggleArrayItem(instruments, setInstruments, inst)}
+              >
+                {inst}
+              </button>
+            ))}
+            {["LARGE_CAP", "MID_CAP", "SMALL_CAP"].map((cap) => (
+              <button
+                key={cap}
+                type="button"
+                className={`btn ${marketCaps.includes(cap) ? "btn-gold" : ""}`}
+                style={{ padding: "4px 10px", fontSize: 11.5 }}
+                onClick={() => toggleArrayItem(marketCaps, setMarketCaps, cap)}
+              >
+                {cap.replace("_", " ")}
+              </button>
+            ))}
+          </div>
+          <button type="submit" className="btn btn-gold">Apply Config</button>
+          {configMsg && <div style={{ fontSize: 12, color: "var(--accent-green)" }}>{configMsg}</div>}
+        </form>
+
+        <form onSubmit={handleManualOrder} className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <h2 style={{ fontSize: 16, fontWeight: 800 }}>Manual Paper Order Ticket</h2>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8 }}>
+            <input value={manualSymbol} onChange={(e) => setManualSymbol(e.target.value)} placeholder="Symbol (e.g. RELIANCE)" required style={inputStyle} />
+            <select value={manualSide} onChange={(e) => setManualSide(e.target.value as "BUY" | "SELL")} style={inputStyle}>
+              <option value="BUY">BUY</option>
+              <option value="SELL">SELL</option>
+            </select>
+            <select value={manualInstType} onChange={(e) => setManualInstType(e.target.value)} style={inputStyle}>
+              <option value="EQUITY">EQUITY</option>
+              <option value="OPTION">OPTION</option>
+              <option value="FUTURES">FUTURES</option>
+            </select>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8 }}>
+            <input type="number" step="0.05" value={manualEntry} onChange={(e) => setManualEntry(e.target.value)} placeholder="Entry Price" required style={inputStyle} />
+            <input type="number" step="0.05" value={manualSL} onChange={(e) => setManualSL(e.target.value)} placeholder="Stop Loss (opt)" style={inputStyle} />
+            <input type="number" step="0.05" value={manualTarget} onChange={(e) => setManualTarget(e.target.value)} placeholder="Target (opt)" style={inputStyle} />
+          </div>
+          <div style={{ display: "flex", gap: 8 }}>
+            <button type="submit" className="btn btn-gold" style={{ flex: 1 }}>Place Manual Order</button>
+            <button type="button" className="btn" onClick={() => openChartModal(manualSymbol.trim().toUpperCase() || "NIFTY")}>
+              View 15m Chart
+            </button>
+          </div>
+          {manualMsg && <div style={{ fontSize: 12, color: "var(--accent-gold)" }}>{manualMsg}</div>}
+        </form>
+      </section>
+
+      {/* Expandable 15m Candlestick Chart Viewer */}
+      {chartTarget && (
+        <section className="card">
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+            <h2 style={{ fontSize: 16, fontWeight: 800 }}>15-Minute Candlestick Chart — {chartTarget.symbol}</h2>
+            <button type="button" className="btn" onClick={() => setChartTarget(null)}>Close Chart</button>
+          </div>
+          {chartLoading ? (
+            <div style={{ fontSize: 13, color: "var(--text-dim)" }}>Loading OHLC candles...</div>
+          ) : (
+            <CandlestickChart
+              candles={chartCandles}
+              symbol={chartTarget.symbol}
+              interval="15m"
+              entryPrice={chartTarget.entry}
+              stopLoss={chartTarget.sl}
+              targetPrice={chartTarget.target}
+            />
+          )}
+        </section>
+      )}
 
       {/* Confirmed 15-Minute Setups */}
       <section className="card">
@@ -165,9 +400,18 @@ export default function AiAutoPaperTradingPage() {
                     LTP ₹{s.entry_price} | SL ₹{s.stop_loss} | T1 ₹{s.t1} · T2 ₹{s.t2} · T3 ₹{s.t3}
                   </div>
                 </div>
-                <button type="button" className="btn btn-gold" onClick={() => handleExecuteSetup(s)}>
-                  Execute Paper
-                </button>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={() => openChartModal(s.symbol, s.entry_price, s.stop_loss, s.t1)}
+                  >
+                    15m Chart
+                  </button>
+                  <button type="button" className="btn btn-gold" onClick={() => handleExecuteSetup(s)}>
+                    Execute Paper
+                  </button>
+                </div>
               </div>
             ))}
           </div>
@@ -184,18 +428,42 @@ export default function AiAutoPaperTradingPage() {
       <section className="grid-cards">
         <div className="card">
           <h2 style={{ fontSize: 16, fontWeight: 800, marginBottom: 10 }}>Active Positions ({positions.length})</h2>
-          {positions.length === 0 ? <div style={{ color: "var(--text-dim)", fontSize: 13 }}>No open positions.</div> : positions.map((p) => (
-            <div key={p.trade_id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 0", borderBottom: "1px solid var(--border-subtle)" }}>
-              <div style={{ fontSize: 13 }}><strong>{p.symbol}</strong> ({p.side}×{p.quantity}) @ ₹{p.entry_price}</div>
-              <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                <span style={{ fontWeight: 800, color: p.unrealized_pnl >= 0 ? "var(--accent-green)" : "var(--accent-red)" }}>₹{Number(p.unrealized_pnl || 0).toFixed(2)}</span>
-                <button type="button" className="btn" onClick={async () => {
-                  const res = await apiRequest("/api/paper/position/close", { method: "POST", body: JSON.stringify({ trade_id: p.trade_id }) });
-                  setState(res.state);
-                }}>Exit</button>
+          {positions.length === 0 ? <div style={{ color: "var(--text-dim)", fontSize: 13 }}>No open positions.</div> : positions.map((p) => {
+            const sl = Number(p.stop_loss || 0);
+            const t1 = Number(p.t1 || p.target_price || 0);
+            const cur = Number(p.current_price || p.entry_price || 0);
+            const span = Math.abs(t1 - sl);
+            const pct = span > 0 ? Math.max(0, Math.min(100, ((cur - sl) / (t1 - sl)) * 100)) : 50;
+            return (
+              <div key={p.trade_id} style={{ padding: "8px 0", borderBottom: "1px solid var(--border-subtle)" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <div style={{ fontSize: 13 }}>
+                    <strong>{p.symbol}</strong> ({p.side}×{p.quantity}) @ ₹{p.entry_price} · LTP ₹{cur.toFixed(2)}
+                  </div>
+                  <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                    <span style={{ fontWeight: 800, color: p.unrealized_pnl >= 0 ? "var(--accent-green)" : "var(--accent-red)" }}>
+                      ₹{Number(p.unrealized_pnl || 0).toFixed(2)}
+                    </span>
+                    <button type="button" className="btn" onClick={async () => {
+                      const res = await apiRequest("/api/paper/position/close", { method: "POST", body: JSON.stringify({ trade_id: p.trade_id }) });
+                      setState(res.state);
+                    }}>Exit</button>
+                  </div>
+                </div>
+                {span > 0 && (
+                  <div style={{ marginTop: 6 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10.5, color: "var(--text-dim)" }}>
+                      <span>SL ₹{sl.toFixed(1)}</span>
+                      <span>T1 ₹{t1.toFixed(1)}</span>
+                    </div>
+                    <div style={{ height: 5, borderRadius: 4, background: "var(--bg-body)", overflow: "hidden", marginTop: 2 }}>
+                      <div style={{ width: `${pct}%`, height: "100%", background: p.unrealized_pnl >= 0 ? "var(--accent-green)" : "var(--accent-red)" }} />
+                    </div>
+                  </div>
+                )}
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
 
         <div className="card">
@@ -213,11 +481,11 @@ export default function AiAutoPaperTradingPage() {
       <section className="grid-cards">
         <form onSubmit={connectBroker} className="card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           <h2 style={{ fontSize: 16, fontWeight: 800 }}>Real Broker Connect (Encrypted)</h2>
-          <select value={brokerId} onChange={(e) => setBrokerId(e.target.value)} style={{ padding: 8, borderRadius: 8, background: "var(--bg-body)", color: "var(--text-main)", border: "1px solid var(--border-subtle)" }}>
+          <select value={brokerId} onChange={(e) => setBrokerId(e.target.value)} style={inputStyle}>
             {(brokerStatus?.brokers || []).map((b: any) => <option key={b.id} value={b.id}>{b.name}</option>)}
           </select>
-          <input value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder="Broker API Key" required style={{ padding: 8, borderRadius: 8, background: "var(--bg-body)", color: "var(--text-main)", border: "1px solid var(--border-subtle)" }} />
-          <input type="password" value={apiSecret} onChange={(e) => setApiSecret(e.target.value)} placeholder="Broker API Secret" required style={{ padding: 8, borderRadius: 8, background: "var(--bg-body)", color: "var(--text-main)", border: "1px solid var(--border-subtle)" }} />
+          <input value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder="Broker API Key" required style={inputStyle} />
+          <input type="password" value={apiSecret} onChange={(e) => setApiSecret(e.target.value)} placeholder="Broker API Secret" required style={inputStyle} />
           <button type="submit" className="btn btn-gold">Save &amp; Encrypt Credentials</button>
           {brokerMsg && <div style={{ fontSize: 12, color: "var(--accent-gold)" }}>{brokerMsg}</div>}
         </form>

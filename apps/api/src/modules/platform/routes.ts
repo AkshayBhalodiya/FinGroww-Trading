@@ -62,6 +62,14 @@ export async function registerPlatformRoutes(app: FastifyInstance): Promise<void
     return { ok: true, kill_switch: { active, reason } };
   });
 
+  app.post("/api/agents/scan", async (request, reply) => {
+    const user = await authenticateRequest(request, reply);
+    if (!user) return;
+    const sess = paperManager.getSession(user.trading_profile_name, user.user_id);
+    const signals = await sess.scanAndEvaluateSetups(true);
+    return { ok: true, count: signals.length, signals, no_trade_decisions: sess.noTradeDecisions };
+  });
+
   // 2. Indian Brokers (PAPER vs REAL mode + encrypted keys)
   app.get("/api/broker/list", async (request, reply) => {
     if (!(await authenticateRequest(request, reply))) return;
@@ -152,6 +160,29 @@ export async function registerPlatformRoutes(app: FastifyInstance): Promise<void
     };
     await TradingJournalModel.create(entry);
     return reply.code(201).send({ ok: true, entry });
+  });
+
+  app.post("/api/v2/watchlists", async (request, reply) => {
+    const user = await authenticateRequest(request, reply);
+    if (!user) return;
+    const sym = String((request.body as Record<string, unknown>)?.symbol || "").trim().toUpperCase();
+    if (!sym) return reply.code(400).send({ ok: false, error: "Symbol is required" });
+    await WatchlistModel.updateOne(
+      { user_id: user.user_id, symbol: sym },
+      { $setOnInsert: { user_id: user.user_id, symbol: sym, created_at: new Date().toISOString() } },
+      { upsert: true }
+    );
+    const items = await WatchlistModel.find({ user_id: user.user_id }, { _id: 0 }).lean();
+    return reply.code(201).send({ ok: true, watchlists: items });
+  });
+
+  app.delete("/api/v2/watchlists/:symbol", async (request, reply) => {
+    const user = await authenticateRequest(request, reply);
+    if (!user) return;
+    const { symbol } = request.params as { symbol: string };
+    await WatchlistModel.deleteOne({ user_id: user.user_id, symbol: symbol.trim().toUpperCase() });
+    const items = await WatchlistModel.find({ user_id: user.user_id }, { _id: 0 }).lean();
+    return { ok: true, watchlists: items };
   });
 
   // 4. Plans & Academy LMS (Public catalog)
@@ -251,6 +282,22 @@ export async function registerPlatformRoutes(app: FastifyInstance): Promise<void
         feature_flags: flags,
         audit_logs: auditLogs,
       };
+    }
+  );
+
+  app.patch(
+    "/api/v2/admin/flags/:key",
+    { preHandler: requireRoles("super_admin", "admin") },
+    async (request, reply) => {
+      const { key } = request.params as { key: string };
+      const enabled = Boolean((request.body as Record<string, unknown>)?.enabled);
+      await FeatureFlagModel.updateOne(
+        { key },
+        { $set: { enabled, updated_at: new Date().toISOString() } }
+      );
+      const flag = await FeatureFlagModel.findOne({ key }, { _id: 0 }).lean();
+      if (!flag) return reply.code(404).send({ ok: false, error: "Flag not found" });
+      return { ok: true, flag };
     }
   );
 }
