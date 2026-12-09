@@ -451,6 +451,36 @@ def paper_manual_close():
     return jsonify({"ok": True, "success": True, "message": msg, "state": st})
 
 
+@paper_bp.post("/api/paper/position/modify")
+@paper_bp.post("/api/paper/order/modify")
+def paper_modify_position():
+    """Modifies Stop-Loss and/or Target on an active open position (AI Auto or Manual)."""
+    data = request.get_json(silent=True) or {}
+    u_sess, _ = srv.get_user_session_and_engine(request)
+    trade_id = data.get("trade_id")
+    if not trade_id:
+        return jsonify({"error": "Missing trade_id"}), 400
+
+    clear_target = bool(data.get("clear_target", False))
+    if "target_price" in data and (data["target_price"] is None or str(data["target_price"]).strip() == ""):
+        if data.get("target_pct") is None or str(data.get("target_pct")).strip() == "":
+            clear_target = True
+
+    ok, msg = u_sess.update_position_targets(
+        trade_id=trade_id,
+        stop_loss=data.get("stop_loss") if str(data.get("stop_loss", "")).strip() != "" else None,
+        target_price=data.get("target_price") if str(data.get("target_price", "")).strip() != "" else None,
+        clear_target=clear_target,
+        sl_pct=data.get("sl_pct") if str(data.get("sl_pct", "")).strip() != "" else None,
+        target_pct=data.get("target_pct") if str(data.get("target_pct", "")).strip() != "" else None,
+    )
+    if not ok:
+        return jsonify({"ok": False, "error": msg}), 404 if msg == "Position not found." else 400
+    st = u_sess.get_state()
+    session_stream_hub.broadcast(u_sess.user_name, st)
+    return jsonify({"ok": True, "success": True, "message": msg, "state": st})
+
+
 @paper_bp.post("/api/paper/test-expire-position")
 def paper_test_expire_position():
     """Immediately triggers duration expiration for an active position to test auto-closure in real time."""

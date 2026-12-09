@@ -4514,6 +4514,66 @@ button[disabled],
   </div>
 </div>
 
+<!-- Modal for Modifying Active Trade SL & Target (AI Auto & Manual) -->
+<div id="modalEditPosition" class="modal-overlay">
+  <div class="modal-box" style="max-width:460px;">
+    <div class="modal-title" style="color:var(--accent-blue);justify-content:space-between;">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <i class="fa-solid fa-sliders"></i>
+        <span>Edit Trade SL &amp; Target</span>
+      </div>
+      <span id="editPosOriginBadge" style="font-size:11px;padding:2px 8px;border-radius:999px;background:var(--accent-blue-dim);color:var(--accent-blue);font-weight:700;">AI Auto</span>
+    </div>
+    <div id="editPosSummary" style="font-size:12.5px;color:var(--text-secondary);background:rgba(148,163,184,0.08);border:1px solid var(--border-card);border-radius:8px;padding:10px 12px;margin-bottom:14px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;">
+      <span><strong id="editPosSymbol">--</strong> (<span id="editPosSide">BUY</span>)</span>
+      <span>Entry: <strong id="editPosEntry">₹0.00</strong> • Live: <strong id="editPosLive">₹0.00</strong></span>
+    </div>
+
+    <div style="display:flex;gap:6px;margin-bottom:12px;">
+      <button type="button" id="btnEditModePrice" class="chip-btn active" style="flex:1;" onclick="setEditPosMode('price')">Custom Price (₹)</button>
+      <button type="button" id="btnEditModePct" class="chip-btn" style="flex:1;" onclick="setEditPosMode('pct')">Custom % from Entry</button>
+    </div>
+
+    <div id="editPosPriceInputs" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
+      <div>
+        <label style="display:block;font-size:11.5px;font-weight:700;color:var(--text-dim);margin-bottom:4px;">Stop-Loss Price (₹)</label>
+        <input type="number" id="inpEditSLPrice" step="0.05" min="0.05" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--border-card);background:var(--bg-input, var(--bg-card));color:var(--text-primary);font-family:var(--font-mono);font-weight:700;">
+      </div>
+      <div>
+        <label style="display:block;font-size:11.5px;font-weight:700;color:var(--text-dim);margin-bottom:4px;">Target Price (₹) <span style="font-weight:400;">(optional)</span></label>
+        <input type="number" id="inpEditTPPrice" step="0.05" min="0" placeholder="Open (Blank)" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--border-card);background:var(--bg-input, var(--bg-card));color:var(--text-primary);font-family:var(--font-mono);font-weight:700;">
+      </div>
+    </div>
+
+    <div id="editPosPctInputs" style="display:none;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
+      <div>
+        <label style="display:block;font-size:11.5px;font-weight:700;color:var(--text-dim);margin-bottom:4px;">Stop-Loss % from Entry</label>
+        <input type="number" id="inpEditSLPct" step="0.5" min="0.5" max="95" placeholder="e.g. 5" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--border-card);background:var(--bg-input, var(--bg-card));color:var(--text-primary);font-family:var(--font-mono);font-weight:700;">
+      </div>
+      <div>
+        <label style="display:block;font-size:11.5px;font-weight:700;color:var(--text-dim);margin-bottom:4px;">Target % from Entry</label>
+        <input type="number" id="inpEditTPPct" step="0.5" min="0" max="500" placeholder="Blank = Open" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--border-card);background:var(--bg-input, var(--bg-card));color:var(--text-primary);font-family:var(--font-mono);font-weight:700;">
+      </div>
+    </div>
+
+    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;">
+      <button type="button" class="chip-btn" style="font-size:11px;padding:4px 8px;" onclick="applyEditPreset('sl_breakeven')">SL Breakeven</button>
+      <button type="button" class="chip-btn" style="font-size:11px;padding:4px 8px;" onclick="applyEditPreset('sl_5')">SL 5%</button>
+      <button type="button" class="chip-btn" style="font-size:11px;padding:4px 8px;" onclick="applyEditPreset('sl_10')">SL 10%</button>
+      <button type="button" class="chip-btn" style="font-size:11px;padding:4px 8px;" onclick="applyEditPreset('tp_15')">Target +15%</button>
+      <button type="button" class="chip-btn" style="font-size:11px;padding:4px 8px;" onclick="applyEditPreset('tp_25')">Target +25%</button>
+      <button type="button" class="chip-btn" style="font-size:11px;padding:4px 8px;" onclick="applyEditPreset('tp_open')">Clear Target (Open)</button>
+    </div>
+
+    <div class="modal-actions">
+      <button type="button" class="btn btn-sm btn-outline" onclick="closeModal('modalEditPosition')">Cancel</button>
+      <button type="button" id="btnSaveEditPosition" class="btn btn-sm btn-launch" onclick="submitEditPosition()">
+        <i class="fa-solid fa-check"></i> Save SL &amp; Target
+      </button>
+    </div>
+  </div>
+</div>
+
 <!-- Confirmation Modal for Session Reset -->
 <div id="modalReset" class="modal-overlay">
   <div class="modal-box">
@@ -5835,6 +5895,137 @@ async function manualClosePosition(tradeId, btnEl = null) {
   }, btn, "Exiting...");
 }
 
+window._activePositionsById = window._activePositionsById || {};
+let _editingTradeId = null;
+let _editPosMode = "price";
+
+function setEditPosMode(mode) {
+  _editPosMode = mode === "pct" ? "pct" : "price";
+  const pDiv = document.getElementById("editPosPriceInputs");
+  const pctDiv = document.getElementById("editPosPctInputs");
+  const btnP = document.getElementById("btnEditModePrice");
+  const btnPct = document.getElementById("btnEditModePct");
+  if (pDiv) pDiv.style.display = _editPosMode === "price" ? "grid" : "none";
+  if (pctDiv) pctDiv.style.display = _editPosMode === "pct" ? "grid" : "none";
+  if (btnP) btnP.classList.toggle("active", _editPosMode === "price");
+  if (btnPct) btnPct.classList.toggle("active", _editPosMode === "pct");
+}
+
+function openEditPositionModal(tradeId) {
+  const pos = (window._activePositionsById || {})[tradeId];
+  if (!pos) {
+    showToast("Active position data not found. Please wait a second.", "warning");
+    return;
+  }
+  _editingTradeId = tradeId;
+  setEditPosMode("price");
+  const symEl = document.getElementById("editPosSymbol");
+  const sideEl = document.getElementById("editPosSide");
+  const entryEl = document.getElementById("editPosEntry");
+  const liveEl = document.getElementById("editPosLive");
+  const badgeEl = document.getElementById("editPosOriginBadge");
+  if (symEl) symEl.textContent = pos.symbol || "--";
+  if (sideEl) sideEl.textContent = pos.side || "BUY";
+  if (entryEl) entryEl.textContent = `₹${Number(pos.entry_price || 0).toFixed(2)}`;
+  if (liveEl) liveEl.textContent = `₹${Number(pos.current_price || pos.entry_price || 0).toFixed(2)}`;
+  if (badgeEl) {
+    const isManual = String(pos.execution_type || "").toUpperCase() === "MANUAL";
+    badgeEl.textContent = isManual ? "Manual" : "AI Auto";
+  }
+
+  const slInp = document.getElementById("inpEditSLPrice");
+  const tpInp = document.getElementById("inpEditTPPrice");
+  const slPctInp = document.getElementById("inpEditSLPct");
+  const tpPctInp = document.getElementById("inpEditTPPct");
+  if (slInp) slInp.value = Number(pos.stop_loss || 0).toFixed(2);
+  if (tpInp) tpInp.value = pos.target_price ? Number(pos.target_price).toFixed(2) : "";
+
+  const entry = Number(pos.entry_price || 0);
+  if (slPctInp && entry > 0 && pos.stop_loss) {
+    slPctInp.value = (Math.abs(entry - Number(pos.stop_loss)) / entry * 100).toFixed(1);
+  }
+  if (tpPctInp && entry > 0) {
+    tpPctInp.value = pos.target_price ? (Math.abs(Number(pos.target_price) - entry) / entry * 100).toFixed(1) : "";
+  }
+  openModal("modalEditPosition");
+}
+
+function applyEditPreset(preset) {
+  const pos = (window._activePositionsById || {})[_editingTradeId];
+  if (!pos) return;
+  const entry = Number(pos.entry_price || 0);
+  const isBuy = String(pos.side || "BUY").toUpperCase() === "BUY";
+  const slInp = document.getElementById("inpEditSLPrice");
+  const tpInp = document.getElementById("inpEditTPPrice");
+  const slPctInp = document.getElementById("inpEditSLPct");
+  const tpPctInp = document.getElementById("inpEditTPPct");
+
+  if (preset === "sl_breakeven" && entry > 0) {
+    setEditPosMode("price");
+    if (slInp) slInp.value = entry.toFixed(2);
+  } else if (preset === "sl_5" || preset === "sl_10") {
+    const pct = preset === "sl_5" ? 5 : 10;
+    if (slPctInp) slPctInp.value = pct;
+    if (slInp && entry > 0) slInp.value = Math.max(0.05, isBuy ? entry * (1 - pct / 100) : entry * (1 + pct / 100)).toFixed(2);
+  } else if (preset === "tp_15" || preset === "tp_25") {
+    const pct = preset === "tp_15" ? 15 : 25;
+    if (tpPctInp) tpPctInp.value = pct;
+    if (tpInp && entry > 0) tpInp.value = Math.max(0.05, isBuy ? entry * (1 + pct / 100) : entry * (1 - pct / 100)).toFixed(2);
+  } else if (preset === "tp_open") {
+    if (tpInp) tpInp.value = "";
+    if (tpPctInp) tpPctInp.value = "";
+  }
+}
+
+async function submitEditPosition() {
+  if (!_editingTradeId) return;
+  const btn = document.getElementById("btnSaveEditPosition");
+  const payload = { user_name: currentUserName, trade_id: _editingTradeId };
+
+  if (_editPosMode === "pct") {
+    const slPct = document.getElementById("inpEditSLPct")?.value?.trim();
+    const tpPct = document.getElementById("inpEditTPPct")?.value?.trim();
+    if (!slPct || Number(slPct) <= 0) {
+      showToast("Please enter a valid Stop-Loss % (> 0).", "warning");
+      return;
+    }
+    payload.sl_pct = parseFloat(slPct);
+    if (tpPct) {
+      payload.target_pct = parseFloat(tpPct);
+    } else {
+      payload.clear_target = true;
+    }
+  } else {
+    const slVal = document.getElementById("inpEditSLPrice")?.value?.trim();
+    const tpVal = document.getElementById("inpEditTPPrice")?.value?.trim();
+    if (!slVal || Number(slVal) <= 0) {
+      showToast("Please enter a valid Stop-Loss price (> 0).", "warning");
+      return;
+    }
+    payload.stop_loss = parseFloat(slVal);
+    if (tpVal && Number(tpVal) > 0) {
+      payload.target_price = parseFloat(tpVal);
+    } else {
+      payload.clear_target = true;
+    }
+  }
+
+  return withActionLock(`modify_pos_${_editingTradeId}`, async () => {
+    const res = await fetchPaperApi("/api/paper/position/modify", {
+      method: "POST",
+      body: JSON.stringify(payload)
+    });
+    if (res && res.ok && res.state) {
+      closeModal("modalEditPosition");
+      lastRenderedPositionsHash = "";
+      updateUiWithState(res.state);
+      showToast(res.message || "Trade SL & Target updated!", "success");
+    } else {
+      showToast((res && res.error) || "Could not update trade SL & Target.", "error");
+    }
+  }, btn, "Saving...");
+}
+
 async function testExpirePosition(tradeId, btnEl = null) {
   if (!tradeId) return;
   const btn = btnEl || document.getElementById(`btnExpire_${tradeId}`);
@@ -7079,7 +7270,9 @@ function renderActivePositions(positions) {
   const tbody = document.getElementById("activeTradesBody");
   if (!tbody) return;
 
-  const hash = (positions || []).map(p => `${p.trade_id}_${p.current_price}_${p.unrealized_pnl}`).join("|");
+  window._activePositionsById = {};
+  (positions || []).forEach(p => { if (p && p.trade_id) window._activePositionsById[p.trade_id] = p; });
+  const hash = (positions || []).map(p => `${p.trade_id}_${p.current_price}_${p.unrealized_pnl}_${p.stop_loss}_${p.target_price}`).join("|");
   if (hash === lastRenderedPositionsHash) return;
   lastRenderedPositionsHash = hash;
 
@@ -7192,6 +7385,10 @@ function renderActivePositions(positions) {
             <button type="button" class="btn btn-sm btn-outline" style="padding:3px 6px;font-size:11px;color:var(--accent-blue);border-color:var(--border-card);"
                     title="View 15m Institutional Candlestick Chart" onclick="openCandlestickChart('${pos.base_symbol || pos.symbol}', ${pos.entry_price}, ${pos.target_price || 0}, ${pos.stop_loss || 0}, '${pos.strategy}')">
               <i class="fa-solid fa-chart-column"></i> Chart
+            </button>
+            <button type="button" id="btnEdit_${pos.trade_id}" class="btn btn-sm btn-outline" style="padding:3px 6px;font-size:11px;color:var(--accent-green);border-color:rgba(16, 185, 129, 0.35);"
+                    title="Edit Stop-Loss &amp; Target" onclick="openEditPositionModal('${pos.trade_id}')">
+              <i class="fa-solid fa-pen-to-square"></i> Edit
             </button>
             <button type="button" id="btnExpire_${pos.trade_id}" class="btn btn-sm btn-outline" style="padding:3px 6px;font-size:11px;color:var(--accent-gold);border-color:rgba(213, 166, 74, 0.4);" title="Simulate holding duration expiry right now" onclick="testExpirePosition('${pos.trade_id}', this)">
               <i class="fa-solid fa-bolt"></i> Expire

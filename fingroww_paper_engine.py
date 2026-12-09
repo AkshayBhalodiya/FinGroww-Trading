@@ -2220,6 +2220,83 @@ class PaperTradingSession:
         return True, f"Simulated duration expiry for {target_pos['symbol']} ({trade_id}). Auto-closed with TIME_EXPIRED."
 
     @_session_locked
+    @_session_locked
+    def update_position_targets(self, trade_id, stop_loss=None, target_price=None, clear_target=False, sl_pct=None, target_pct=None):
+        """Modifies Stop-Loss and/or Target on an active open position (both AI Auto and Manual)."""
+        target_pos = None
+        for p in self.positions:
+            if p.get("trade_id") == trade_id:
+                target_pos = p
+                break
+        if not target_pos:
+            return False, "Position not found."
+
+        side = str(target_pos.get("side") or "BUY").upper()
+        entry_p = float(target_pos.get("entry_price") or 0.0)
+        new_sl = float(target_pos.get("stop_loss") or 0.0)
+        new_tp = target_pos.get("target_price")
+
+        if sl_pct is not None:
+            try:
+                pct_val = float(sl_pct)
+                if pct_val <= 0 or pct_val > 95:
+                    return False, "Stop Loss (%) must be between 0.1% and 95%."
+                if side == "BUY":
+                    new_sl = max(0.05, round(entry_p * (1.0 - pct_val / 100.0), 2))
+                else:
+                    new_sl = round(entry_p * (1.0 + pct_val / 100.0), 2)
+            except (TypeError, ValueError):
+                return False, "Invalid Stop Loss (%) value."
+        elif stop_loss is not None:
+            try:
+                new_sl = round(float(stop_loss), 2)
+            except (TypeError, ValueError):
+                return False, "Invalid Stop Loss price."
+
+        if new_sl <= 0:
+            return False, "Stop Loss must be greater than 0."
+
+        if clear_target:
+            new_tp = None
+        elif target_pct is not None:
+            try:
+                tp_pct_val = float(target_pct)
+                if tp_pct_val <= 0 or tp_pct_val > 500:
+                    return False, "Target (%) must be between 0.1% and 500%."
+                if side == "BUY":
+                    new_tp = round(entry_p * (1.0 + tp_pct_val / 100.0), 2)
+                else:
+                    new_tp = max(0.05, round(entry_p * (1.0 - tp_pct_val / 100.0), 2))
+            except (TypeError, ValueError):
+                return False, "Invalid Target (%) value."
+        elif target_price is not None:
+            try:
+                tp_val = float(target_price)
+                new_tp = round(tp_val, 2) if tp_val > 0 else None
+            except (TypeError, ValueError):
+                return False, "Invalid Target price."
+
+        if new_tp is not None:
+            if side == "BUY" and new_tp <= new_sl:
+                return False, f"For BUY trades, Target (₹{new_tp:.2f}) must be higher than Stop Loss (₹{new_sl:.2f})."
+            if side == "SELL" and new_tp >= new_sl:
+                return False, f"For SELL trades, Target (₹{new_tp:.2f}) must be lower than Stop Loss (₹{new_sl:.2f})."
+
+        target_pos["stop_loss"] = new_sl
+        target_pos["target_price"] = new_tp
+        target_pos["risk_distance"] = round(abs(entry_p - new_sl), 2)
+        target_pos["custom_modified"] = True
+        target_pos["modified_at"] = get_ist_str()
+
+        tp_label = f"₹{new_tp:.2f}" if new_tp is not None else "Open"
+        self.log_event(
+            "POSITION_MODIFIED",
+            f"Modified {target_pos.get('symbol')} ({target_pos.get('execution_type', 'AUTO')}): SL ₹{new_sl:.2f}, Target {tp_label}",
+            {"trade_id": trade_id, "stop_loss": new_sl, "target_price": new_tp},
+        )
+        self.save_to_db()
+        return True, f"Updated {target_pos.get('symbol')}: SL ₹{new_sl:.2f}, Target {tp_label}."
+
     def manual_close_position(self, trade_id, quote_resolver=None, market_is_open=False, option_quote_resolver=None, force=False):
         """Manually exits a position only with an open market and a fresh NSE quote, or if force=True."""
         target_pos = None
