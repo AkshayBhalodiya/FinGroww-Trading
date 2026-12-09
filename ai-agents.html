@@ -714,15 +714,17 @@ if (typeof LightweightCharts === "undefined") {
 let currentPendingSignalId = null;
 
 const isLocalEnv = window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost" || window.location.protocol === "file:" || !window.location.hostname;
+const isVercelEnv = (window.location.hostname || "").includes("vercel.app");
 const PRIMARY_RENDER_URL = "https://fingroww-trading.onrender.com";
 let activeAgentHost = null;
 
 async function agentFetch(path, options = {}) {
-  const candidateHosts = activeAgentHost ? [activeAgentHost] : [
-    PRIMARY_RENDER_URL,
-    isLocalEnv ? "http://127.0.0.1:8787" : "",
-    "https://api.fingroww.tech"
-  ].filter(Boolean);
+  const candidateHosts = activeAgentHost !== null ? [activeAgentHost] : [
+    isLocalEnv ? "http://127.0.0.1:8787" : null,
+    isVercelEnv ? "" : "https://fin-groww-trading.vercel.app",
+    "https://api.fingroww.tech",
+    PRIMARY_RENDER_URL
+  ].filter(v => v !== null && v !== undefined);
 
   for (const host of candidateHosts) {
     try {

@@ -8,10 +8,12 @@ const FinGrowwAPI = (() => {
                   window.location.protocol === "file:" || 
                   !window.location.hostname;
                   
+  const isVercel = (window.location.hostname || "").includes("vercel.app");
   const API_CLIENT_BASE_URLS = Array.from(new Set([
-    isLocal ? "http://127.0.0.1:8787" : "https://api.fingroww.tech",
+    isLocal ? "http://127.0.0.1:8787" : (isVercel ? "" : "https://fin-groww-trading.vercel.app"),
+    "https://api.fingroww.tech",
     "https://fingroww-trading.onrender.com"
-  ].filter(Boolean)));
+  ].filter(v => v !== null && v !== undefined)));
 
   let activeBase = API_CLIENT_BASE_URLS[0] || "";
   const _inFlightGet = new Map();

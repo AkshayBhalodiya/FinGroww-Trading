@@ -9,6 +9,7 @@
   // Master Endpoint Registry
   const PRIMARY_RENDER_URL = "https://fingroww-trading.onrender.com";
   const CUSTOM_DOMAIN_API = "https://api.fingroww.tech";
+  const VERCEL_PROXY_API = "https://fin-groww-trading.vercel.app";
   const LOCAL_DEV_API = "http://127.0.0.1:8787";
   const CACHE_STORAGE_KEY = "fingroww_active_api_host";
 
@@ -49,18 +50,21 @@
 
     const isLocalBackendServed = (hostname === "127.0.0.1" || hostname === "localhost") && port === "8787";
     const isRenderServed = hostname.includes("onrender.com");
+    const isVercelServed = hostname.includes("vercel.app");
     const isLocalDev = hostname === "127.0.0.1" || hostname === "localhost" || protocol === "file:" || !hostname;
 
-    let hosts = [CUSTOM_DOMAIN_API, PRIMARY_RENDER_URL];
+    let hosts = [VERCEL_PROXY_API, CUSTOM_DOMAIN_API, PRIMARY_RENDER_URL];
     if (isLocalBackendServed) {
-      hosts = ["", LOCAL_DEV_API, CUSTOM_DOMAIN_API, PRIMARY_RENDER_URL];
+      hosts = ["", LOCAL_DEV_API, VERCEL_PROXY_API, CUSTOM_DOMAIN_API, PRIMARY_RENDER_URL];
+    } else if (isVercelServed) {
+      hosts = ["", CUSTOM_DOMAIN_API, PRIMARY_RENDER_URL];
     } else if (isRenderServed) {
       hosts = ["", PRIMARY_RENDER_URL, CUSTOM_DOMAIN_API];
     } else if (isLocalDev) {
-      hosts = [LOCAL_DEV_API, CUSTOM_DOMAIN_API, PRIMARY_RENDER_URL];
+      hosts = [LOCAL_DEV_API, VERCEL_PROXY_API, CUSTOM_DOMAIN_API, PRIMARY_RENDER_URL];
     } else {
       // Live production static domain (e.g., fingroww.tech)
-      hosts = [CUSTOM_DOMAIN_API, PRIMARY_RENDER_URL];
+      hosts = [VERCEL_PROXY_API, CUSTOM_DOMAIN_API, PRIMARY_RENDER_URL];
     }
 
     // Filter out any dead host

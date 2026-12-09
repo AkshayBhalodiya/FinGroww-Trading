@@ -1513,11 +1513,13 @@
 <script>
 // Multi-Host Local & Production Endpoints
 const isLocalEnv = window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost" || window.location.protocol === "file:" || !window.location.hostname;
+const isVercelEnv = (window.location.hostname || "").includes("vercel.app");
 const BACKEND_HOSTS = [
-  "https://fingroww-trading.onrender.com",
-  isLocalEnv ? "http://127.0.0.1:8787" : "",
-  "https://api.fingroww.tech"
-].filter(Boolean);
+  isLocalEnv ? "http://127.0.0.1:8787" : null,
+  isVercelEnv ? "" : "https://fin-groww-trading.vercel.app",
+  "https://api.fingroww.tech",
+  "https://fingroww-trading.onrender.com"
+].filter(v => v !== null && v !== undefined);
 
 // Exact Real Market Spec Registry
 const CONTRACT_SPECS = [

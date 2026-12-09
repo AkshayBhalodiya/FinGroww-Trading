@@ -2387,15 +2387,19 @@ async function fetchApi(path, options = {}) {
                       window.location.protocol === "file:" || 
                       !hostname;
 
+  const isVercelHost = (hostname || "").includes("vercel.app");
+
   let candidateHosts = [];
-  if (activeIntelHost) {
+  if (activeIntelHost !== null) {
     candidateHosts.push(activeIntelHost);
   } else if (isLocalHost) {
     candidateHosts.push("http://127.0.0.1:8787");
+    candidateHosts.push("https://fin-groww-trading.vercel.app");
     candidateHosts.push("https://api.fingroww.tech");
     candidateHosts.push("https://fingroww-trading.onrender.com");
   } else {
-    // Production on fingroww.tech: Direct to fast custom API first
+    // Production: prefer Vercel same-origin / edge proxy first for zero-preflight speed
+    candidateHosts.push(isVercelHost ? "" : "https://fin-groww-trading.vercel.app");
     candidateHosts.push("https://api.fingroww.tech");
     candidateHosts.push("https://fingroww-trading.onrender.com");
   }
@@ -2405,7 +2409,7 @@ async function fetchApi(path, options = {}) {
       const url = host ? (host + path) : path;
       const r = await fetchWithTimeout(url, options, isLocalHost ? 2500 : 10000);
       if (r && (r.ok || (r.status >= 400 && r.status < 500 && r.status !== 404))) {
-        if (host) activeIntelHost = host;
+        activeIntelHost = host;
         return r;
       }
     } catch (e) {}

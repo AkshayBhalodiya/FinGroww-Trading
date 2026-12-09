@@ -12,11 +12,12 @@ const FinGrowwAuth = (() => {
     if (typeof FinGrowwAPI !== "undefined" && typeof FinGrowwAPI.getBaseUrl === "function") {
       return FinGrowwAPI.getBaseUrl();
     }
-    const host = window.location.hostname;
+    const host = window.location.hostname || "";
     const port = window.location.port;
     if ((host === "127.0.0.1" || host === "localhost") && port === "8787") return "";
     if (host === "127.0.0.1" || host === "localhost" || !host) return "http://127.0.0.1:8787";
-    return "https://api.fingroww.tech";
+    if (host.includes("vercel.app")) return "";
+    return "https://fin-groww-trading.vercel.app";
   }
 
   function getAccessToken() {

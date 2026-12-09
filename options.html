@@ -919,6 +919,7 @@ table.chain-table tbody tr:hover {
 </a>
 
 <script>
+const VERCEL_PROXY_API = (window.location.hostname || "").includes("vercel.app") ? "" : "https://fin-groww-trading.vercel.app";
 const CLOUD_API = "https://api.fingroww.tech";
 const PRIMARY_RENDER_API = "https://fingroww-trading.onrender.com";
 const LOCAL_API = "http://127.0.0.1:8787";
@@ -981,8 +982,8 @@ async function fetchApi(path, options = {}) {
                       window.location.protocol === "file:" || 
                       !window.location.hostname;
   const hosts = isLocalHost 
-    ? [LOCAL_API, CLOUD_API, PRIMARY_RENDER_API] 
-    : [CLOUD_API, PRIMARY_RENDER_API];
+    ? [LOCAL_API, VERCEL_PROXY_API, CLOUD_API, PRIMARY_RENDER_API] 
+    : [VERCEL_PROXY_API, CLOUD_API, PRIMARY_RENDER_API];
 
   for (const host of hosts) {
     try {
