@@ -2398,10 +2398,11 @@ async function fetchApi(path, options = {}) {
     candidateHosts.push("https://api.fingroww.tech");
     candidateHosts.push("https://fingroww-trading.onrender.com");
   } else {
-    // Production: prefer Vercel same-origin / edge proxy first for zero-preflight speed
-    candidateHosts.push(isVercelHost ? "" : "https://fin-groww-trading.vercel.app");
-    candidateHosts.push("https://api.fingroww.tech");
+    // Production: prefer Vercel same-origin when on vercel.app, else direct Render origin
+    candidateHosts.push(isVercelHost ? "" : "https://fingroww-trading.onrender.com");
     candidateHosts.push("https://fingroww-trading.onrender.com");
+    candidateHosts.push("https://fin-groww-trading.vercel.app");
+    candidateHosts.push("https://api.fingroww.tech");
   }
 
   for (const host of candidateHosts) {

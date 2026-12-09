@@ -721,9 +721,10 @@ let activeAgentHost = null;
 async function agentFetch(path, options = {}) {
   const candidateHosts = activeAgentHost !== null ? [activeAgentHost] : [
     isLocalEnv ? "http://127.0.0.1:8787" : null,
-    isVercelEnv ? "" : "https://fin-groww-trading.vercel.app",
-    "https://api.fingroww.tech",
-    PRIMARY_RENDER_URL
+    isVercelEnv ? "" : PRIMARY_RENDER_URL,
+    PRIMARY_RENDER_URL,
+    "https://fin-groww-trading.vercel.app",
+    "https://api.fingroww.tech"
   ].filter(v => v !== null && v !== undefined);
 
   for (const host of candidateHosts) {

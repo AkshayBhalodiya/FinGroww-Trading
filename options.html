@@ -982,8 +982,8 @@ async function fetchApi(path, options = {}) {
                       window.location.protocol === "file:" || 
                       !window.location.hostname;
   const hosts = isLocalHost 
-    ? [LOCAL_API, VERCEL_PROXY_API, CLOUD_API, PRIMARY_RENDER_API] 
-    : [VERCEL_PROXY_API, CLOUD_API, PRIMARY_RENDER_API];
+    ? [LOCAL_API, PRIMARY_RENDER_API, VERCEL_PROXY_API, CLOUD_API] 
+    : [((window.location.hostname || "").includes("vercel.app") ? "" : PRIMARY_RENDER_API), PRIMARY_RENDER_API, CLOUD_API];
 
   for (const host of hosts) {
     try {

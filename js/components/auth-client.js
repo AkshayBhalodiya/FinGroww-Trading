@@ -17,7 +17,7 @@ const FinGrowwAuth = (() => {
     if ((host === "127.0.0.1" || host === "localhost") && port === "8787") return "";
     if (host === "127.0.0.1" || host === "localhost" || !host) return "http://127.0.0.1:8787";
     if (host.includes("vercel.app")) return "";
-    return "https://fin-groww-trading.vercel.app";
+    return "https://fingroww-trading.onrender.com";
   }
 
   function getAccessToken() {
