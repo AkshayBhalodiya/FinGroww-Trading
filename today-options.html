@@ -1516,9 +1516,8 @@ const isLocalEnv = window.location.hostname === "127.0.0.1" || window.location.h
 const isVercelEnv = (window.location.hostname || "").includes("vercel.app");
 const BACKEND_HOSTS = [
   isLocalEnv ? "http://127.0.0.1:8787" : null,
-  isVercelEnv ? "" : "https://fingroww-trading.onrender.com",
+  isVercelEnv ? "" : "https://fin-groww-trading.vercel.app",
   "https://fingroww-trading.onrender.com",
-  "https://fin-groww-trading.vercel.app",
   "https://api.fingroww.tech"
 ].filter(v => v !== null && v !== undefined);
 

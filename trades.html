@@ -595,7 +595,7 @@ function searchTrades() {
 async function fetchDbSignalsForTrades() {
   const isLocal = window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost" || window.location.protocol === "file:" || !window.location.hostname;
   const isVercel = (window.location.hostname || "").includes("vercel.app");
-  const hosts = [isLocal ? "http://127.0.0.1:8787" : null, isVercel ? "" : "https://fingroww-trading.onrender.com", "https://fingroww-trading.onrender.com", "https://fin-groww-trading.vercel.app", "https://api.fingroww.tech"].filter(v => v !== null && v !== undefined);
+  const hosts = [isLocal ? "http://127.0.0.1:8787" : null, isVercel ? "" : "https://fin-groww-trading.vercel.app", "https://fingroww-trading.onrender.com", "https://api.fingroww.tech"].filter(v => v !== null && v !== undefined);
   let resData = null;
   for (const host of hosts) {
     try {

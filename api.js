@@ -53,18 +53,18 @@
     const isVercelServed = hostname.includes("vercel.app");
     const isLocalDev = hostname === "127.0.0.1" || hostname === "localhost" || protocol === "file:" || !hostname;
 
-    let hosts = [PRIMARY_RENDER_URL, VERCEL_PROXY_API, CUSTOM_DOMAIN_API];
+    let hosts = [VERCEL_PROXY_API, PRIMARY_RENDER_URL, CUSTOM_DOMAIN_API];
     if (isLocalBackendServed) {
-      hosts = ["", LOCAL_DEV_API, PRIMARY_RENDER_URL, VERCEL_PROXY_API, CUSTOM_DOMAIN_API];
+      hosts = ["", LOCAL_DEV_API, VERCEL_PROXY_API, PRIMARY_RENDER_URL, CUSTOM_DOMAIN_API];
     } else if (isVercelServed) {
       hosts = ["", PRIMARY_RENDER_URL, CUSTOM_DOMAIN_API];
     } else if (isRenderServed) {
       hosts = ["", PRIMARY_RENDER_URL, CUSTOM_DOMAIN_API];
     } else if (isLocalDev) {
-      hosts = [LOCAL_DEV_API, PRIMARY_RENDER_URL, VERCEL_PROXY_API, CUSTOM_DOMAIN_API];
+      hosts = [LOCAL_DEV_API, VERCEL_PROXY_API, PRIMARY_RENDER_URL, CUSTOM_DOMAIN_API];
     } else {
-      // Live production static domain (e.g., fingroww.tech)
-      hosts = [PRIMARY_RENDER_URL, VERCEL_PROXY_API, CUSTOM_DOMAIN_API];
+      // Live production static domain (e.g., fingroww.tech): Vercel edge proxy first, Render fallback
+      hosts = [VERCEL_PROXY_API, PRIMARY_RENDER_URL, CUSTOM_DOMAIN_API];
     }
 
     // Filter out any dead host

@@ -1151,7 +1151,7 @@
       } else {
         const base = (window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost')
           ? 'http://127.0.0.1:8787'
-          : ((window.location.hostname || '').includes('vercel.app') ? '' : 'https://fingroww-trading.onrender.com');
+          : ((window.location.hostname || '').includes('vercel.app') ? '' : 'https://fin-groww-trading.vercel.app');
         const res = await fetch(base + '/api/market/ticker', {
           headers: { 'Authorization': 'Bearer ' + token }
         });

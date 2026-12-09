@@ -10,9 +10,8 @@ const FinGrowwAPI = (() => {
                   
   const isVercel = (window.location.hostname || "").includes("vercel.app");
   const API_CLIENT_BASE_URLS = Array.from(new Set([
-    isLocal ? "http://127.0.0.1:8787" : (isVercel ? "" : "https://fingroww-trading.onrender.com"),
+    isLocal ? "http://127.0.0.1:8787" : (isVercel ? "" : "https://fin-groww-trading.vercel.app"),
     "https://fingroww-trading.onrender.com",
-    "https://fin-groww-trading.vercel.app",
     "https://api.fingroww.tech"
   ].filter(v => v !== null && v !== undefined)));
 
