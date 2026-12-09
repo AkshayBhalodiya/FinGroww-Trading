@@ -4,24 +4,30 @@
   const ACCESS_TOKEN_KEY = 'fg_access_token';
   const REFRESH_TOKEN_KEY = 'fg_refresh_token';
 
-  // Pages accessible without signing in (Public Landing, Auth, Info & Compliance)
+  // Pages accessible without signing in (include both .html and Vercel cleanUrls slugs)
   const PUBLIC_PAGES = new Set([
     '',
+    'index',
     'index.html',
+    'auth',
     'auth.html',
     'login',
     'register',
     'account',
+    'about',
     'about.html',
+    'contact',
     'contact.html',
+    'disclaimer',
     'disclaimer.html',
+    'pricing',
     'pricing.html',
   ]);
 
   function getCurrentRouteSlug() {
     const path = (window.location.pathname || '').replace(/\/+$/, '');
     const seg = path.split('/').pop() || '';
-    return seg.toLowerCase();
+    return seg.toLowerCase().replace(/\.html$/, '');
   }
 
   function isProtectedPage() {
@@ -29,8 +35,9 @@
   }
 
   function redirectToLogin() {
+    if (!isProtectedPage()) return;
     const nextUrl = window.location.pathname + window.location.search + window.location.hash;
-    window.location.replace('auth.html?next=' + encodeURIComponent(nextUrl || 'auth.html'));
+    window.location.replace('/auth.html?next=' + encodeURIComponent(nextUrl || '/'));
   }
 
   // Enforce strict login gate immediately on protected application pages
