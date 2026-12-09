@@ -901,14 +901,19 @@
           years: currentYears
         };
 
-        const res = await fetch("/api/paper/backtest", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
-        });
+        const _btRes = (window.FinGrowwApi && typeof window.FinGrowwApi.fetch === "function")
+          ? await window.FinGrowwApi.fetch("/api/paper/backtest", {
+              method: "POST",
+              body: JSON.stringify(payload)
+            })
+          : await fetch(((window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost") ? "http://127.0.0.1:8787" : ((window.location.hostname || "").includes("vercel.app") ? "" : "https://fin-groww-trading.vercel.app")) + "/api/paper/backtest", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(payload)
+            });
 
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
+        if (!_btRes || (_btRes.ok === false)) throw new Error(`HTTP ${_btRes ? _btRes.status : 'NET'}`);
+        const data = typeof _btRes.json === "function" ? await _btRes.json() : _btRes;
         lastBacktestResult = data;
         renderBacktestDashboard(data);
         if (window.showToast) window.showToast(`5-Year Backtest for [${sym}] completed successfully!`, "success");

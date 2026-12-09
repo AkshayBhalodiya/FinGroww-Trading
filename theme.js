@@ -447,10 +447,24 @@
       const tok = localStorage.getItem(ACCESS_TOKEN_KEY);
       if (tok) {
         try {
-          await fetch('/api/v2/auth/logout', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tok },
-          });
+          if (window.FinGrowwApi && typeof window.FinGrowwApi.fetch === 'function') {
+            await window.FinGrowwApi.fetch('/api/v2/auth/logout', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tok },
+            });
+          } else {
+            const h = window.location.hostname || '';
+            const p = window.location.port || '';
+            const base = ((h === '127.0.0.1' || h === 'localhost') && p === '8787')
+              ? ''
+              : ((h === '127.0.0.1' || h === 'localhost' || !h)
+                ? 'http://127.0.0.1:8787'
+                : (h.includes('vercel.app') ? '' : 'https://fin-groww-trading.vercel.app'));
+            await fetch(base + '/api/v2/auth/logout', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tok },
+            });
+          }
         } catch (_) {}
       }
       try {

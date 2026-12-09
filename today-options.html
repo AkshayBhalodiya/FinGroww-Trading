@@ -2305,12 +2305,21 @@ async function execute1ClickPaperTrade(setupId, btnEl) {
       option_type: setup.optionType,
       expiry_date: setup.expiry
     };
-    const res = await fetch('/api/paper/order/execute', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
-    const data = await res.json();
+    let data = null;
+    for (const host of BACKEND_HOSTS) {
+      try {
+        const res = await fetch((host ? host : '') + '/api/paper/order/execute', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (res && (res.ok || (res.status >= 400 && res.status < 500 && res.status !== 404))) {
+          data = await res.json();
+          break;
+        }
+      } catch (_) {}
+    }
+    data = data || {};
     if (data.ok) {
       if (btnEl) {
         btnEl.innerHTML = '<i class="fa-solid fa-check"></i> Paper Order Filled!';

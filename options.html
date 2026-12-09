@@ -1643,12 +1643,11 @@ async function execute1ClickFromOptions(btnEl) {
       target_price: tp,
       strategy: "Option Chain Recommended Strike 1-Click"
     };
-    const res = await fetch('/api/paper/order/execute', {
+    const data = await fetchWithFailover('/api/paper/order/execute', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     });
-    const data = await res.json();
     if (data.ok) {
       if (btnEl) {
         btnEl.innerHTML = '<i class="fa-solid fa-check"></i> Paper Order Filled!';

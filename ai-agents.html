@@ -1225,7 +1225,7 @@ const AGENT_ROLE_DESCRIPTIONS = {
 
 async function load12AgentOverview() {
   try {
-    const r = await fetch('/api/v2/agents/overview');
+    const r = await agentFetch('/api/v2/agents/overview');
     const d = await r.json();
     const grid = document.getElementById('ccAgentsGrid');
     if (!grid || !d.ok) return;
@@ -1247,7 +1247,7 @@ async function run12AgentCycle() {
   const box = document.getElementById('ccConsensusBox');
   if (box) box.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i> Running 12-agent pipeline for <strong>${sym}</strong>...`;
   try {
-    const r = await fetch('/api/v2/agents/run-cycle', {
+    const r = await agentFetch('/api/v2/agents/run-cycle', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ symbol: sym, execute_paper: false })
@@ -1286,7 +1286,7 @@ async function run12AgentCycle() {
 
 async function refreshKillSwitchStatus() {
   try {
-    const r = await fetch('/api/v2/risk/status');
+    const r = await agentFetch('/api/v2/risk/status');
     const d = await r.json();
     currentKillSwitchActive = Boolean(d?.kill_switch?.active);
     const btn = document.getElementById('btnKillSwitchToggle');
@@ -1300,7 +1300,7 @@ async function refreshKillSwitchStatus() {
 
 async function toggleGlobalKillSwitch() {
   try {
-    await fetch('/api/v2/risk/kill-switch', {
+    await agentFetch('/api/v2/risk/kill-switch', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ active: !currentKillSwitchActive, scope: 'GLOBAL', reason: 'Command Center toggle' })
