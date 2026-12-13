@@ -2410,6 +2410,7 @@ class PaperTradingSession:
         target_pos["risk_distance"] = round(abs(entry_p - new_sl), 2)
         target_pos["custom_modified"] = True
         target_pos["modified_at"] = get_ist_str()
+        self._sync_real_broker_sl(target_pos, new_sl)
 
         tp_label = f"₹{new_tp:.2f}" if new_tp is not None else "Open"
         self.log_event(

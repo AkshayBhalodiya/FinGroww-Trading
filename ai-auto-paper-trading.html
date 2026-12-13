@@ -6069,8 +6069,14 @@ async function testExpirePosition(tradeId, btnEl = null) {
   }, btn, "Expiring...");
 }
 
+function openModal(id) {
+  const el = document.getElementById(id);
+  if (el) el.classList.add("active");
+}
+
 function closeModal(id) {
-  document.getElementById(id).classList.remove("active");
+  const el = document.getElementById(id);
+  if (el) el.classList.remove("active");
 }
 
 // -------------------------------------------------------------------------
