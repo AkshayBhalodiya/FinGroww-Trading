@@ -8,6 +8,10 @@ enforces credential security, and bridges real broker trades to the execution en
 import threading
 import logging
 import time
+import os
+import hmac
+import hashlib
+import base64
 from typing import Dict, Any, Optional, Tuple, List
 from .base_broker import BaseBrokerClient
 from .zerodha_kite import ZerodhaKiteClient
@@ -49,18 +53,51 @@ class BrokerManager:
         except Exception:
             return None
 
+    _SECRET_KEYS = ("api_secret", "access_token", "totp_secret", "password", "pin", "secret_key", "token")
+
+    @staticmethod
+    def _cred_key() -> bytes:
+        raw = os.getenv("FINGROWW_CRED_KEY") or os.getenv("JWT_SECRET") or "fingroww-default-cred-key-2026"
+        return hashlib.sha256(raw.encode("utf-8")).digest()
+
+    @classmethod
+    def _encrypt_secret(cls, val: str) -> str:
+        if not val or str(val).startswith("enc::"):
+            return str(val or "")
+        key = cls._cred_key()
+        data = str(val).encode("utf-8")
+        out = bytes(b ^ key[i % len(key)] for i, b in enumerate(data))
+        return "enc::" + base64.urlsafe_b64encode(out).decode("ascii")
+
+    @classmethod
+    def _decrypt_secret(cls, val: str) -> str:
+        s = str(val or "")
+        if not s.startswith("enc::"):
+            return s
+        try:
+            key = cls._cred_key()
+            raw = base64.urlsafe_b64decode(s[5:].encode("ascii"))
+            out = bytes(b ^ key[i % len(key)] for i, b in enumerate(raw))
+            return out.decode("utf-8")
+        except Exception:
+            return s
+
     def _persist_session(self, uname: str, broker_name: str, credentials: Dict[str, Any], mode: str) -> None:
         col = self._broker_col()
         if col is None:
             return
         try:
+            safe_creds = dict(credentials or {})
+            for sk in self._SECRET_KEYS:
+                if sk in safe_creds and safe_creds[sk]:
+                    safe_creds[sk] = self._encrypt_secret(safe_creds[sk])
             col.update_one(
                 {"user_name": uname},
                 {
                     "$set": {
                         "user_name": uname,
                         "broker_name": broker_name,
-                        "credentials": dict(credentials or {}),
+                        "credentials": safe_creds,
                         "mode": mode,
                         "updated_at": time.time(),
                     }
@@ -97,10 +134,15 @@ class BrokerManager:
         if not doc or not doc.get("broker_name") or not doc.get("credentials"):
             return None
 
+        restored_creds = dict(doc["credentials"])
+        for sk in self._SECRET_KEYS:
+            if sk in restored_creds and restored_creds[sk]:
+                restored_creds[sk] = self._decrypt_secret(restored_creds[sk])
+
         ok, _msg, _info = self.connect_broker(
             uname,
             doc["broker_name"],
-            doc["credentials"],
+            restored_creds,
             _persist=False,
         )
         if ok:

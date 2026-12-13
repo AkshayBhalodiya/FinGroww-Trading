@@ -233,8 +233,26 @@ def handle_preflight():
 
 import gzip
 
+_sre_metrics = {
+    "started_at": time.time(),
+    "total_api_requests": 0,
+    "error_5xx_count": 0,
+    "bg_worker_last_beat": 0.0,
+    "bg_worker_ticks": 0,
+}
+_auth_rate_buckets = {}
+_auth_rate_lock = threading.Lock()
+
+
 @app.after_request
 def add_cors(resp):
+    resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+    resp.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    if request.path.startswith("/api/"):
+        _sre_metrics["total_api_requests"] += 1
+        if resp.status_code >= 500:
+            _sre_metrics["error_5xx_count"] += 1
     cf_ray = request.headers.get("CF-Ray") or request.headers.get("cf-ray")
     if cf_ray:
         resp.headers["X-CF-Ray"] = cf_ray
@@ -1888,6 +1906,8 @@ def paper_background_worker():
     time.sleep(5.0)  # Let Gunicorn bind to PORT and pass Render health check first
     while True:
         try:
+            _sre_metrics["bg_worker_last_beat"] = time.time()
+            _sre_metrics["bg_worker_ticks"] += 1
             if mongo_db is None and raw_mongo_url and "<db_username>" not in raw_mongo_url and (time.time() - _last_mongo_retry_at >= 60.0):
                 _last_mongo_retry_at = time.time()
                 reconnected_db = _init_mongo_connection()
@@ -2126,6 +2146,15 @@ def enforce_strict_authentication():
         return None
     if not request.path.startswith("/api/"):
         return None
+    if request.path in ("/api/v2/auth/login", "/api/v2/auth/register", "/api/v2/auth/forgot-password") and not app.testing:
+        ip = request.headers.get("X-Forwarded-For", request.remote_addr or "unknown").split(",")[0].strip()
+        now_rl = time.time()
+        with _auth_rate_lock:
+            hits = [t for t in _auth_rate_buckets.get(ip, []) if now_rl - t < 60.0]
+            if len(hits) >= 25:
+                return jsonify({"ok": False, "error": "Too many auth requests. Please wait 1 minute."}), 429
+            hits.append(now_rl)
+            _auth_rate_buckets[ip] = hits
     if app.testing and not app.config.get("ENFORCE_STRICT_AUTH_IN_TESTS", False):
         return None
     if request.path in PUBLIC_API_PATHS:

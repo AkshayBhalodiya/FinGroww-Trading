@@ -1195,10 +1195,116 @@
     } catch (_) {}
   }
 
+  function injectAgencyUxLayer() {
+    if (document.getElementById('fgCmdOverlay')) return;
+    const routes = [
+      { label: 'Home & Market Overview', url: 'index.html', tag: 'Page' },
+      { label: 'Live Market Movers & Sectors', url: 'index.html#marketMovers', tag: 'Live' },
+      { label: 'AI Auto Paper & Real Trading', url: 'ai-auto-paper-trading.html', tag: 'Core' },
+      { label: "Today's Options & Movers Radar", url: 'today-options.html', tag: 'Options' },
+      { label: 'Trader Dashboard & Accounts', url: 'dashboard.html', tag: 'Account' },
+      { label: 'Trade Journal & Analytics', url: 'journal.html', tag: 'Journal' },
+      { label: '5-Year Strategy Backtest', url: 'backtest.html', tag: 'Backtest' },
+      { label: '12-Agent AI Swarm', url: 'ai-agents.html', tag: 'AI' },
+      { label: 'Plans & Pricing', url: 'pricing.html', tag: 'Plans' },
+    ];
+
+    const overlay = document.createElement('div');
+    overlay.id = 'fgCmdOverlay';
+    overlay.className = 'fg-cmd-overlay';
+    overlay.innerHTML = `
+      <div class="fg-cmd-box" role="dialog" aria-modal="true" aria-label="Quick Navigation">
+        <div class="fg-cmd-input-wrap">
+          <i class="fa-solid fa-magnifying-glass" style="color:#D5A64A;"></i>
+          <input type="text" id="fgCmdInput" class="fg-cmd-input" placeholder="Jump to any page or action... (Esc to close)">
+          <span class="fg-cmd-hint">ESC</span>
+        </div>
+        <div class="fg-cmd-list" id="fgCmdList"></div>
+      </div>`;
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.classList.remove('open'); });
+    document.body.appendChild(overlay);
+
+    const renderCmd = (q = '') => {
+      const list = document.getElementById('fgCmdList');
+      if (!list) return;
+      const needle = q.trim().toLowerCase();
+      const matched = routes.filter(r => !needle || r.label.toLowerCase().includes(needle) || r.tag.toLowerCase().includes(needle));
+      list.innerHTML = matched.map(r => `
+        <button type="button" class="fg-cmd-item" onclick="window.location.href='${r.url}'">
+          <span>${r.label}</span>
+          <span class="fg-cmd-hint">${r.tag}</span>
+        </button>`).join('') || '<div style="padding:12px;font-size:12px;color:var(--text-muted);">No matching pages.</div>';
+    };
+    renderCmd('');
+
+    const inp = document.getElementById('fgCmdInput');
+    if (inp) inp.addEventListener('input', (e) => renderCmd(e.target.value));
+
+    const openCmdPalette = () => {
+      overlay.classList.add('open');
+      if (inp) { inp.value = ''; renderCmd(''); inp.focus(); }
+    };
+
+    // Inject uniform 36x36 Quick Jump icon button in header actions
+    const navActions = document.querySelector('header.site-header .nav-actions, .nav-actions, .header-actions');
+    if (navActions && !document.getElementById('fgCmdTriggerBtn')) {
+      const qBtn = document.createElement('button');
+      qBtn.id = 'fgCmdTriggerBtn';
+      qBtn.type = 'button';
+      qBtn.className = 'fg-cmd-trigger-pill';
+      qBtn.title = 'Quick Jump (Ctrl+K)';
+      qBtn.setAttribute('aria-label', 'Quick Jump (Ctrl+K)');
+      qBtn.innerHTML = '<i class="fa-solid fa-magnifying-glass" style="color:#D5A64A;"></i>';
+      qBtn.onclick = openCmdPalette;
+      navActions.insertBefore(qBtn, navActions.firstChild);
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        if (overlay.classList.contains('open')) overlay.classList.remove('open');
+        else openCmdPalette();
+      } else if (e.key === 'Escape' && overlay.classList.contains('open')) {
+        overlay.classList.remove('open');
+      }
+    });
+
+    // Scroll-to-Top button
+    const topBtn = document.createElement('button');
+    topBtn.type = 'button';
+    topBtn.className = 'fg-scroll-top-btn';
+    topBtn.setAttribute('aria-label', 'Scroll to top');
+    topBtn.innerHTML = '<i class="fa-solid fa-arrow-up"></i>';
+    topBtn.onclick = () => window.scrollTo({ top: 0, behavior: 'smooth' });
+    document.body.appendChild(topBtn);
+
+    // Mobile Bottom Quick-Action Dock
+    const curSlug = getCurrentRouteSlug();
+    const dock = document.createElement('nav');
+    dock.className = 'fg-mobile-dock';
+    dock.setAttribute('aria-label', 'Mobile Quick Navigation');
+    const dockItems = [
+      { slug: 'index', url: 'index.html', icon: 'fa-house', label: 'Home' },
+      { slug: 'today-options', url: 'today-options.html', icon: 'fa-bolt', label: 'Options' },
+      { slug: 'ai-auto-paper-trading', url: 'ai-auto-paper-trading.html', icon: 'fa-robot', label: 'Auto AI' },
+      { slug: 'journal', url: 'journal.html', icon: 'fa-book', label: 'Journal' },
+      { slug: 'dashboard', url: 'dashboard.html', icon: 'fa-gauge', label: 'Account' },
+    ];
+    dock.innerHTML = dockItems.map(it => `<a href="${it.url}" class="${curSlug === it.slug ? 'active' : ''}"><i class="fa-solid ${it.icon}"></i><span>${it.label}</span></a>`).join('');
+    document.body.appendChild(dock);
+
+    window.addEventListener('scroll', () => {
+      const hdr = document.querySelector('header, .site-header, nav.navbar');
+      if (hdr) hdr.classList.toggle('fg-scrolled', window.scrollY > 12);
+      topBtn.classList.toggle('visible', window.scrollY > 360);
+    }, { passive: true });
+  }
+
   function initThemeEnhancements() {
     injectAlertNavBtn();
     hydrateGlobalTicker();
     setInterval(hydrateGlobalTicker, 20000);
+    injectAgencyUxLayer();
   }
 
   if (document.readyState === 'loading') {

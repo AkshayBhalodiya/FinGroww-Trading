@@ -1092,7 +1092,11 @@ const AdminController = (() => {
       const res = await FinGrowwAuth.request("/api/v2/admin/engine-diagnostics");
       const profiles = res.profiles || [];
       if (summary) {
-        summary.textContent = `Market: ${res.market_status || "UNKNOWN"} (${res.market_is_open ? "OPEN" : "CLOSED"}) • Running Engines: ${res.running_count || 0}/${res.total_profiles || 0} • Blocked/Skipped: ${res.blocked_count || 0}`;
+        const sre = res.sre_telemetry || {};
+        const sreStr = sre.total_api_requests !== undefined
+          ? ` • SRE: ${sre.total_api_requests} API reqs (${sre.error_5xx_count || 0} 5xx) • Worker Ticks: ${sre.bg_worker_ticks || 0}`
+          : "";
+        summary.textContent = `Market: ${res.market_status || "UNKNOWN"} (${res.market_is_open ? "OPEN" : "CLOSED"}) • Running Engines: ${res.running_count || 0}/${res.total_profiles || 0} • Blocked/Skipped: ${res.blocked_count || 0}${sreStr}`;
       }
       if (!profiles.length) {
         tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:18px;">No trading profiles found.</td></tr>';

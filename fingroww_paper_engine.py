@@ -4275,6 +4275,28 @@ class PaperTradingEngine:
         win_rate = round((len(wins) / total_t) * 100, 2) if total_t > 0 else 0.0
         profit_factor = round(gross_p / gross_l, 2) if gross_l > 0 else (99.0 if gross_p > 0 else 1.0)
         sharpe_ratio = round((net_ret_pct / max(max_dd_pct, 1.0)) * 0.42, 2)
+        neg_pnls = [float(t["net_pnl"]) for t in trades if float(t["net_pnl"]) < 0]
+        downside_dev = (sum((x / cap * 100.0) ** 2 for x in neg_pnls) / max(len(neg_pnls), 1)) ** 0.5
+        sortino_ratio = round((net_ret_pct / max(downside_dev * (max(total_t, 1) ** 0.5), 1.0)), 2)
+        max_consec_wins = 0
+        max_consec_losses = 0
+        cur_w = 0
+        cur_l = 0
+        for t in trades:
+            if t["is_win"]:
+                cur_w += 1
+                cur_l = 0
+                if cur_w > max_consec_wins:
+                    max_consec_wins = cur_w
+            else:
+                cur_l += 1
+                cur_w = 0
+                if cur_l > max_consec_losses:
+                    max_consec_losses = cur_l
+        avg_win_inr = (sum(t["net_pnl"] for t in wins) / len(wins)) if wins else 0.0
+        avg_loss_inr = abs(sum(t["net_pnl"] for t in losses) / len(losses)) if losses else 0.0
+        wr_prob = (len(wins) / total_t) if total_t > 0 else 0.0
+        expectancy_inr = round((wr_prob * avg_win_inr) - ((1.0 - wr_prob) * avg_loss_inr), 2)
         period_years = years or 5.0
         cagr_pct = round(((equity / cap) ** (1.0 / max(period_years, 0.5)) - 1.0) * 100, 2)
 
@@ -4331,6 +4353,10 @@ class PaperTradingEngine:
             "max_drawdown_inr": round(max_dd_inr, 2),
             "max_drawdown_pct": round(max_dd_pct, 2),
             "sharpe_ratio": round(sharpe_ratio, 2),
+            "sortino_ratio": round(sortino_ratio, 2),
+            "max_consecutive_wins": max_consec_wins,
+            "max_consecutive_losses": max_consec_losses,
+            "expectancy_inr": expectancy_inr,
             "avg_trade_pnl": round(net_ret / max(total_t, 1), 2),
             "avg_risk_reward": round(rr_target, 2),
             "cagr_pct": round(cagr_pct, 2),

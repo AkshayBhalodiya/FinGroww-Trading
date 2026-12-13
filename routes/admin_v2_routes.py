@@ -447,9 +447,20 @@ def v2_admin_rbac_matrix(user):
 @require_any_role("super_admin", "admin", "analyst")
 def v2_admin_engine_diagnostics(user):
     try:
+        import time
         import fingroww_market_server as srv
         diag = srv.paper_manager.get_engine_diagnostics()
-        return jsonify({"ok": True, **diag})
+        sre_raw = getattr(srv, "_sre_metrics", {}) or {}
+        now_t = time.time()
+        last_beat = float(sre_raw.get("bg_worker_last_beat") or 0.0)
+        sre_telemetry = {
+            "uptime_sec": round(now_t - float(sre_raw.get("started_at") or now_t), 1),
+            "total_api_requests": int(sre_raw.get("total_api_requests") or 0),
+            "error_5xx_count": int(sre_raw.get("error_5xx_count") or 0),
+            "bg_worker_ticks": int(sre_raw.get("bg_worker_ticks") or 0),
+            "bg_worker_heartbeat_age_sec": round(now_t - last_beat, 1) if last_beat > 0 else None,
+        }
+        return jsonify({"ok": True, **diag, "sre_telemetry": sre_telemetry})
     except Exception as exc:
         return jsonify({"ok": False, "error": str(exc)}), 500
 
