@@ -80,6 +80,7 @@ const AdminController = (() => {
         loadRbacMatrix(),
         loadUsers(1),
         loadSessions(),
+        loadEngineDiagnostics(),
         loadSignals(),
         loadPlans(),
         loadPayments(),
@@ -109,7 +110,7 @@ const AdminController = (() => {
     } else {
       document.querySelectorAll(`.dash-nav-btn[data-tab="${tabId}"]`).forEach(b => b.classList.add("active"));
     }
-    if (tabId === "sessions") loadSessions();
+    if (tabId === "sessions") { loadSessions(); loadEngineDiagnostics(); }
     if (tabId === "users") loadUsers(currentPage);
     if (tabId === "signals") loadSignals();
     if (tabId === "plans") Promise.all([loadPlans(), loadPayments()]);
@@ -1083,6 +1084,52 @@ const AdminController = (() => {
     }
   }
 
+  async function loadEngineDiagnostics() {
+    const tbody = document.getElementById("admEngineDiagBody");
+    const summary = document.getElementById("admEngineDiagSummary");
+    if (!tbody) return;
+    try {
+      const res = await FinGrowwAuth.request("/api/v2/admin/engine-diagnostics");
+      const profiles = res.profiles || [];
+      if (summary) {
+        summary.textContent = `Market: ${res.market_status || "UNKNOWN"} (${res.market_is_open ? "OPEN" : "CLOSED"}) • Running Engines: ${res.running_count || 0}/${res.total_profiles || 0} • Blocked/Skipped: ${res.blocked_count || 0}`;
+      }
+      if (!profiles.length) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-muted);padding:18px;">No trading profiles found.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = profiles.map(p => {
+        const modeBadge = p.trading_mode === "REAL"
+          ? `<span class="adm-badge ${p.broker_connected ? "adm-badge-super" : "adm-badge-suspended"}">REAL (${esc(p.broker_name || "NO BROKER")}${p.broker_connected ? "" : " - DISCONNECTED"})</span>`
+          : `<span class="adm-badge adm-badge-trader">PAPER</span>`;
+        const statusBadge = p.status === "RUNNING"
+          ? `<span class="adm-badge adm-badge-active">RUNNING</span>`
+          : `<span class="adm-badge adm-badge-staff">${esc(p.status)}</span>`;
+        const blocker = !p.can_open_new_trade
+          ? `<span style="color:var(--accent-red);font-weight:700;">Blocked: ${esc(p.can_trade_reason)}</span>`
+          : (p.last_skip_reason
+            ? `<span style="color:var(--accent-gold);font-weight:700;">Waiting: ${esc(p.last_skip_reason)}</span>`
+            : `<span style="color:var(--accent-green);font-weight:700;">Ready for Auto-Entry</span>`);
+        const issues = (p.recent_issues || []).slice(0, 2).map(l =>
+          `<div style="font-size:11px;margin-bottom:3px;"><span class="mono" style="color:var(--accent-gold);">[${esc(l.type)}]</span> ${esc(l.message)}</div>`
+        ).join("") || `<span style="color:var(--text-muted);font-size:11px;">None</span>`;
+        const scanInfo = `${p.scanned_signals_count || 0} setups${p.last_scan_timed_out ? ' <span style="color:var(--accent-red);">(Timeout)</span>' : ""}${p.last_scan_duration_sec ? ` (${p.last_scan_duration_sec}s)` : ""}`;
+        return `
+          <tr>
+            <td><strong>${esc(p.user_name)}</strong>${p.circuit_breaker ? '<div style="font-size:10.5px;color:var(--accent-red);">Circuit Breaker ON</div>' : ""}</td>
+            <td class="td-center">${statusBadge}<div style="margin-top:4px;">${modeBadge}</div></td>
+            <td class="td-center mono">₹${Number(p.available_balance || 0).toLocaleString("en-IN")}<div style="font-size:11px;color:var(--text-muted);">${p.open_positions}/${p.max_open_positions} pos</div></td>
+            <td class="td-center" style="font-size:11.5px;">${scanInfo}</td>
+            <td style="font-size:12px;">${blocker}</td>
+            <td>${issues}</td>
+          </tr>
+        `;
+      }).join("");
+    } catch (err) {
+      tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--accent-red);padding:18px;">${esc(err.message || "Failed to load diagnostics.")}</td></tr>`;
+    }
+  }
+
   return {
     init,
     switchTab,
@@ -1091,6 +1138,7 @@ const AdminController = (() => {
     loadUsers,
     changeUsersPage,
     loadSessions,
+    loadEngineDiagnostics,
     revokeSession,
     revokeAllUserSessions,
     loadFeatureFlags,

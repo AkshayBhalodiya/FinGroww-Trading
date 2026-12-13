@@ -218,7 +218,8 @@ class AngelSmartApiClient(BaseBrokerClient):
         if not self.is_connected:
             return False, {}, "Angel One broker is not connected."
 
-        clean_sym = symbol.replace(" ", "").upper()
+        from brokers.symbol_mapper import format_broker_symbol
+        clean_sym = format_broker_symbol(symbol, broker="ANGEL_ONE")
         # Map product
         prod_map = {"MIS": "INTRADAY", "CNC": "DELIVERY", "NRML": "CARRYFORWARD"}
         angel_product = prod_map.get(product.upper(), "INTRADAY")

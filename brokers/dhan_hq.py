@@ -158,7 +158,8 @@ class DhanHqClient(BaseBrokerClient):
         if not self.is_connected:
             return False, {}, "Dhan broker is not connected."
 
-        clean_sym = symbol.replace(" ", "").upper()
+        from brokers.symbol_mapper import format_broker_symbol
+        clean_sym = format_broker_symbol(symbol, broker="DHAN")
         is_opt = any(w in clean_sym for w in ("CE", "PE", "FUT"))
 
         payload = {

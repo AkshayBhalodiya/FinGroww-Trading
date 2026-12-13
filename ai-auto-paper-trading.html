@@ -2761,7 +2761,22 @@ button[disabled],
           <span class="hero-session-pill"><i class="fa-solid fa-user-astronaut" style="color:var(--accent-blue);"></i> <span id="lblSessionUser">Trader</span></span>
           <span id="sseStatusBadge" style="display:none; align-items:center; gap:5px; font-size:11px; font-weight:800; color: var(--accent-gold-ink, #17243B); background:rgba(213, 166, 74, 0.15); border:1px solid rgba(213, 166, 74, 0.3); border-radius: var(--radius-pill); padding:3px 10px;"><span style="width:6px; height:6px; border-radius:50%; background:#D5A64A;"></span> SSE LIVE</span>
           <span class="hero-session-pill"><i class="fa-solid fa-fingerprint" style="color:var(--accent-purple);"></i> <span id="lblSessionId">Active</span></span>
+          <button type="button" id="btnPrivacyToggle" class="hero-session-pill" onclick="togglePrivacyMode()" style="cursor:pointer;border:1px solid var(--border-subtle);" title="Hide/Show Capital & P&L">
+            <i class="fa-solid fa-eye" id="privacyEyeIcon"></i> <span id="privacyBtnText">Hide P&amp;L</span>
+          </button>
+          <button type="button" id="btnDesktopNotif" class="hero-session-pill" onclick="enableDesktopAlerts()" style="cursor:pointer;border:1px solid var(--border-subtle);" title="Enable Browser Desktop Trade Alerts">
+            <i class="fa-solid fa-bell"></i> <span id="desktopNotifText">Desktop Alerts</span>
+          </button>
         </div>
+      </div>
+    </div>
+
+    <!-- Live Engine Health & Skip-Reason Banner -->
+    <div id="userEngineHealthBanner" style="display:none;margin:10px 0 0;padding:10px 16px;border-radius:var(--radius-sm);background:var(--bg-surface);border:1px solid var(--border-subtle);font-size:12px;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span id="userHealthDot" style="width:8px;height:8px;border-radius:50%;background:#22c55e;display:inline-block;"></span>
+        <strong id="userHealthTitle">Engine Ready</strong>
+        <span id="userHealthMsg" style="color:var(--text-muted);"></span>
       </div>
     </div>
 
@@ -3257,6 +3272,14 @@ button[disabled],
               </span>
             </label>
           </div>
+        </div>
+
+        <!-- 1-Click Strategy Presets -->
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;padding:8px 10px;background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:var(--radius-sm);">
+          <span style="font-size:11px;font-weight:800;color:var(--text-dim);text-transform:uppercase;">1-Click Presets:</span>
+          <button type="button" class="btn btn-sm btn-outline" style="font-size:11px;padding:4px 10px;" onclick="applyQuickPreset('SAFE_SWING')">🛡️ Safe Equity Swing</button>
+          <button type="button" class="btn btn-sm btn-outline" style="font-size:11px;padding:4px 10px;" onclick="applyQuickPreset('NIFTY_SCALPER')">⚡ Nifty Scalper</button>
+          <button type="button" class="btn btn-sm btn-outline" style="font-size:11px;padding:4px 10px;" onclick="applyQuickPreset('OPTIONS_PRO')">🎯 80%+ Options Pro</button>
         </div>
 
         <!-- Control Action Command Dock -->
@@ -7192,6 +7215,10 @@ function updateUiWithState(state) {
 
   // Render Closed Trades History
   renderHistoryTable(state.recent_closed_trades || []);
+
+  // Update Live Engine Health Banner & Desktop Alerts
+  updateUserEngineHealthBanner(state);
+  checkDesktopTradeNotifications(state.logs || []);
 }
 
 function formatRemainingTime(seconds) {
@@ -7514,6 +7541,13 @@ function renderSetupsCurrentPage() {
     const roiBadge = m.margin_roi_pct ? `<span class="fg-chip fg-chip-roi">+${m.profit_potential_pct}% (ROI +${m.margin_roi_pct}%)</span>` : '';
     const aiScoreBadge = (s.ai_consensus_score !== null && s.ai_consensus_score !== undefined) ? `<span class="fg-chip fg-chip-info" title="12-Agent 100-Pt MTF Score">🤖 AI ${s.ai_consensus_score}/100</span>` : '';
     const rrBadge = m.remaining_rr ? `<span class="fg-chip fg-chip-rr">R:R ${m.remaining_rr}:1</span>` : '';
+    const fp = sig.footprint || s.footprint;
+    const fpBadge = (fp && fp.available)
+      ? `<span class="fg-chip ${fp.bias === 'BULLISH' ? 'fg-chip-aligned' : fp.bias === 'BEARISH' ? 'fg-chip-exhausted' : 'fg-chip-info'}" title="Footprint Order-Flow: ${fp.signal_label || ''}">📊 ${fp.delta_pct >= 0 ? '+' : ''}${fp.delta_pct}% Δ | POC ₹${fp.poc}</span>`
+      : '';
+    const regBadge = (sig.regime && sig.regime.adx) ? `<span class="fg-chip fg-chip-neutral" title="Market Regime ADX(14)">ADX ${sig.regime.adx} (${sig.regime.regime === 'TRENDING' ? 'Trend' : sig.regime.regime === 'SIDEWAYS_CHOP' ? 'Chop' : 'Mild'})</span>` : '';
+    const htfBadge = (sig.htf_trend && sig.htf_trend !== 'NEUTRAL') ? `<span class="fg-chip ${sig.htf_trend === 'BULLISH' ? 'fg-chip-aligned' : 'fg-chip-exhausted'}" title="1H Higher-Timeframe Trend">1H ${sig.htf_trend}</span>` : '';
+    const sweepBadge = (sig.orb_sweep && sig.orb_sweep.signal) ? `<span class="fg-chip fg-chip-priority" title="PDH/PDL or ORB Trigger">⚡ ${sig.orb_sweep.signal.replace(/_/g, ' ')}</span>` : '';
     const statusBadge = m.is_exhausted ? `<span class="fg-chip fg-chip-exhausted">Exhausted</span>` : `<span class="fg-chip fg-chip-maxprofit">🔥 Max Profit</span>`;
     const priorityBadge = globalIdx === 0 ? `<span class="fg-chip fg-chip-priority">#1 Next Entry</span>` : `<span style="font-size:11px;color:var(--text-dim);font-weight:700;">#${globalIdx + 1}</span>`;
 
@@ -7535,8 +7569,13 @@ function renderSetupsCurrentPage() {
             ${mktBadge}
             ${roiBadge}
             ${rrBadge}
+            ${fpBadge}
+            ${regBadge}
+            ${htfBadge}
+            ${sweepBadge}
             ${statusBadge}
             <button type="button" class="btn btn-sm fg-chip-chart-btn" onclick="openCandlestickChart('${s.base_symbol || s.symbol}', ${s.entry_price}, ${s.target_price || 0}, ${s.stop_loss || 0}, '${s.strategy}')"><i class="fa-solid fa-chart-column"></i> 15m Chart</button>
+            <button type="button" class="btn btn-sm fg-chip-chart-btn" onclick="openFootprintChart('${s.base_symbol || s.symbol}', '${s.side}', ${s.entry_price})"><i class="fa-solid fa-layer-group"></i> Footprint</button>
           </div>
         </div>
         <div style="font-size:11px;color:var(--text-muted);margin-top:5px;">
@@ -7908,6 +7947,201 @@ let tvChartInstance = null;
 let tvCandleSeries = null;
 let tvEma9Series = null;
 let tvEma21Series = null;
+
+function togglePrivacyMode() {
+  const active = document.body.classList.toggle("fg-privacy-active");
+  try { localStorage.setItem("fg_privacy_mode", active ? "1" : "0"); } catch (_) {}
+  const icon = document.getElementById("privacyEyeIcon");
+  const txt = document.getElementById("privacyBtnText");
+  if (icon) icon.className = active ? "fa-solid fa-eye-slash" : "fa-solid fa-eye";
+  if (txt) txt.textContent = active ? "Show P&L" : "Hide P&L";
+  if (!document.getElementById("fgPrivacyStyle")) {
+    const st = document.createElement("style");
+    st.id = "fgPrivacyStyle";
+    st.textContent = "body.fg-privacy-active #metricAccountEquity, body.fg-privacy-active #metricTotalPnl, body.fg-privacy-active #metricAvailBalance, body.fg-privacy-active #metricRealizedPnl, body.fg-privacy-active #metricUnrealizedPnl { filter: blur(6px); user-select: none; }";
+    document.head.appendChild(st);
+  }
+}
+
+function enableDesktopAlerts() {
+  if (typeof Notification === "undefined") {
+    showToast("Browser desktop notifications are not supported here.", "info");
+    return;
+  }
+  Notification.requestPermission().then(perm => {
+    const txt = document.getElementById("desktopNotifText");
+    if (perm === "granted") {
+      if (txt) txt.textContent = "Alerts ON";
+      showToast("Desktop trade alerts enabled!", "success");
+      new Notification("FinGroww AI Trading", { body: "Live trade & trailing SL desktop alerts are now active." });
+    } else {
+      showToast("Notification permission denied by browser.", "info");
+    }
+  });
+}
+
+let _lastNotifiedLogId = null;
+function checkDesktopTradeNotifications(logs) {
+  if (typeof Notification === "undefined" || Notification.permission !== "granted" || !logs || !logs.length) return;
+  const top = logs[0];
+  if (!top || top.id === _lastNotifiedLogId) return;
+  if (_lastNotifiedLogId === null) { _lastNotifiedLogId = top.id; return; }
+  _lastNotifiedLogId = top.id;
+  if (["ORDER_FILLED", "PARTIAL_PROFIT_BOOKED", "SL_TRAILED_BREAKEVEN", "SL_PROFIT_LOCK", "CIRCUIT_BREAKER_TRIGGERED"].includes(top.type)) {
+    new Notification(`FinGroww: ${top.type.replace(/_/g, " ")}`, { body: top.message || "" });
+  }
+}
+
+function updateUserEngineHealthBanner(state) {
+  const banner = document.getElementById("userEngineHealthBanner");
+  if (!banner || !state) return;
+  const eh = state.engine_health || {};
+  const st = state.status || "IDLE";
+  if (st !== "RUNNING" && !eh.last_skip_reason) {
+    banner.style.display = "none";
+    return;
+  }
+  banner.style.display = "flex";
+  const dot = document.getElementById("userHealthDot");
+  const title = document.getElementById("userHealthTitle");
+  const msg = document.getElementById("userHealthMsg");
+  if (eh.last_skip_reason) {
+    if (dot) dot.style.background = "#f59e0b";
+    if (title) title.textContent = "Auto-Trade Waiting:";
+    if (msg) msg.textContent = eh.last_skip_reason;
+  } else {
+    if (dot) dot.style.background = "#22c55e";
+    if (title) title.textContent = "Auto-Trade Active:";
+    if (msg) msg.textContent = "Scanning live 15m + Footprint + HTF setups for next entry.";
+  }
+}
+
+async function applyQuickPreset(preset) {
+  const presets = {
+    SAFE_SWING: { risk_profile: "CONSERVATIVE", trading_style: "SWING", holding_duration_mins: 1440, max_open_positions: 5, tsl_mode: "TIERED", instruments: ["EQUITY"] },
+    NIFTY_SCALPER: { risk_profile: "MODERATE", trading_style: "SCALPING", holding_duration_mins: 15, max_open_positions: 4, tsl_mode: "DYNAMIC", tsl_trail_pct: 1.0, instruments: ["INDEX_OPTIONS", "INDEX_FUTURES"] },
+    OPTIONS_PRO: { risk_profile: "MODERATE", trading_style: "HIGH_WINRATE", holding_duration_mins: 60, max_open_positions: 6, tsl_mode: "TIERED", instruments: ["INDEX_OPTIONS", "STOCK_OPTIONS"] },
+  };
+  const cfg = presets[preset];
+  if (!cfg) return;
+  try {
+    await FinGrowwAuth.request("/api/paper/config", { method: "POST", body: JSON.stringify(cfg) });
+    showToast(`Applied ${preset.replace("_", " ")} preset!`, "success");
+    if (typeof refreshDashboardState === "function") refreshDashboardState();
+  } catch (err) {
+    showToast("Could not apply preset: " + (err.message || err), "error");
+  }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  try {
+    if (localStorage.getItem("fg_privacy_mode") === "1") togglePrivacyMode();
+  } catch (_) {}
+});
+
+function closeFootprintModal() {
+  const m = document.getElementById("fgFootprintModal");
+  if (m) m.style.display = "none";
+}
+
+function fmtFpVol(v) {
+  const n = Number(v || 0);
+  if (Math.abs(n) >= 1000000) return (n / 1000000).toFixed(1) + "M";
+  if (Math.abs(n) >= 1000) return (n / 1000).toFixed(1) + "K";
+  return Math.round(n).toString();
+}
+
+async function openFootprintChart(symbol, side, entryPrice) {
+  let modal = document.getElementById("fgFootprintModal");
+  if (!modal) {
+    modal = document.createElement("div");
+    modal.id = "fgFootprintModal";
+    modal.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(4,9,20,0.82);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px;";
+    modal.innerHTML = `
+      <div style="width:100%;max-width:1120px;max-height:90vh;overflow:auto;background:var(--bg-card,#0f172a);border:1px solid var(--border-subtle,#24324a);border-radius:14px;padding:18px 20px;color:var(--text-main,#e2e8f0);box-shadow:0 24px 60px rgba(0,0,0,0.5);">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
+          <div>
+            <h3 id="fgFpTitle" style="margin:0;font-size:16px;font-weight:800;">15m Order-Flow Footprint Chart</h3>
+            <div id="fgFpSub" style="font-size:12px;color:var(--text-muted,#94a3b8);margin-top:3px;">Loading Bid × Ask footprint levels...</div>
+          </div>
+          <button type="button" class="btn btn-sm btn-outline" onclick="closeFootprintModal()"><i class="fa-solid fa-xmark"></i> Close</button>
+        </div>
+        <div id="fgFpSummaryBar" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;"></div>
+        <div id="fgFpGrid" style="display:flex;gap:10px;overflow-x:auto;padding-bottom:8px;"></div>
+      </div>`;
+    modal.addEventListener("click", (e) => { if (e.target === modal) closeFootprintModal(); });
+    document.body.appendChild(modal);
+  }
+  modal.style.display = "flex";
+  document.getElementById("fgFpTitle").textContent = `${symbol} — 15m Order-Flow Footprint (${side})`;
+  document.getElementById("fgFpSub").textContent = `Fetching 1m sub-candle Bid × Ask ladder, POC, Delta & CVD...`;
+  document.getElementById("fgFpSummaryBar").innerHTML = "";
+  document.getElementById("fgFpGrid").innerHTML = `<div style="padding:24px;color:var(--text-muted);">Loading footprint data...</div>`;
+
+  try {
+    const fpUrl = `/api/paper/footprint?symbol=${encodeURIComponent(symbol)}&side=${encodeURIComponent(side || "BUY")}`;
+    const data = (typeof FinGrowwAuth !== "undefined" && FinGrowwAuth.request)
+      ? await FinGrowwAuth.request(fpUrl)
+      : await (await fetch(fpUrl)).json();
+    if (!data.ok || !data.bars || !data.bars.length) {
+      document.getElementById("fgFpSub").textContent = data.error || "Footprint data unavailable for this symbol right now.";
+      document.getElementById("fgFpGrid").innerHTML = "";
+      return;
+    }
+
+    const srcBadge = data.source === "LIVE_TICK_BID_ASK"
+      ? `<span class="fg-chip fg-chip-aligned">⚡ LIVE TICK BID×ASK</span>`
+      : `<span class="fg-chip fg-chip-info">📊 1m SUB-CANDLE PROXY</span>`;
+    document.getElementById("fgFpSub").textContent = `${data.signal_label || ""} • Entry Ref: ₹${Number(entryPrice || 0).toLocaleString("en-IN")} • Bias: ${data.bias} • CVD Trend: ${data.cvd_trend}`;
+    document.getElementById("fgFpSummaryBar").innerHTML = `
+      ${srcBadge}
+      <span class="fg-chip ${data.delta >= 0 ? 'fg-chip-aligned' : 'fg-chip-exhausted'}">Latest Delta: ${data.delta >= 0 ? '+' : ''}${fmtFpVol(data.delta)} (${data.delta_pct}%)</span>
+      <span class="fg-chip fg-chip-info">CVD: ${data.cvd >= 0 ? '+' : ''}${fmtFpVol(data.cvd)} (${data.cvd_trend})</span>
+      <span class="fg-chip fg-chip-priority">POC: ₹${data.poc} (${data.poc_shift})</span>
+      ${data.stacked_buy_imbalances >= 3 ? `<span class="fg-chip fg-chip-aligned">🔥 ${data.stacked_buy_imbalances}x Buy Imbalance</span>` : ""}
+      ${data.stacked_sell_imbalances >= 3 ? `<span class="fg-chip fg-chip-exhausted">🔻 ${data.stacked_sell_imbalances}x Sell Imbalance</span>` : ""}
+      ${data.absorption ? `<span class="fg-chip fg-chip-rr">${data.absorption.replace("_", " ")}</span>` : ""}
+      ${data.divergence ? `<span class="fg-chip fg-chip-exhausted">⚠️ ${data.divergence.replace("_", " ")}</span>` : ""}
+    `;
+
+    const bars = data.bars.slice(-8);
+    document.getElementById("fgFpGrid").innerHTML = bars.map(b => {
+      const dt = new Date(b.t);
+      const timeStr = isNaN(dt.getTime()) ? "" : dt.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false });
+      const levels = (b.levels || []).slice().reverse().slice(0, 14);
+      const isBull = b.c >= b.o;
+      const rowsHtml = levels.map(lv => {
+        const pocStyle = lv.is_poc ? "border:1px solid #f59e0b;background:rgba(245,158,11,0.14);font-weight:800;" : "border-bottom:1px solid rgba(148,163,184,0.08);";
+        const bidColor = lv.imbalance === "SELL" ? "#ef4444;font-weight:800;" : "#94a3b8;";
+        const askColor = lv.imbalance === "BUY" ? "#22c55e;font-weight:800;" : "#94a3b8;";
+        return `
+          <div style="display:grid;grid-template-columns:1fr auto 1fr;gap:4px;align-items:center;padding:2px 4px;font-size:10.5px;font-family:monospace;border-radius:4px;${pocStyle}">
+            <span style="text-align:right;color:${bidColor}">${fmtFpVol(lv.bid_vol)}</span>
+            <span style="text-align:center;color:#cbd5e1;font-size:10px;">${lv.price}</span>
+            <span style="text-align:left;color:${askColor}">${fmtFpVol(lv.ask_vol)}</span>
+          </div>`;
+      }).join("");
+      return `
+        <div style="min-width:165px;flex:1;background:var(--bg-surface,#131c31);border:1px solid ${isBull ? 'rgba(34,197,94,0.3)' : 'rgba(239,68,68,0.3)'};border-radius:10px;padding:8px;">
+          <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:700;margin-bottom:6px;">
+            <span>${timeStr}</span>
+            <span style="color:${isBull ? '#22c55e' : '#ef4444'};">${isBull ? '▲' : '▼'} ₹${b.c}</span>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr auto 1fr;font-size:9.5px;color:#64748b;padding:0 4px 4px;border-bottom:1px solid rgba(148,163,184,0.15);">
+            <span style="text-align:right;">BID</span><span style="text-align:center;">PRICE</span><span style="text-align:left;">ASK</span>
+          </div>
+          <div style="margin-top:4px;">${rowsHtml}</div>
+          <div style="margin-top:6px;padding-top:5px;border-top:1px solid rgba(148,163,184,0.15);font-size:10px;display:flex;justify-content:space-between;">
+            <span style="color:${b.delta >= 0 ? '#22c55e' : '#ef4444'};font-weight:700;">Δ ${b.delta >= 0 ? '+' : ''}${fmtFpVol(b.delta)}</span>
+            <span style="color:#94a3b8;">CVD ${fmtFpVol(b.cvd)}</span>
+          </div>
+        </div>`;
+    }).join("");
+  } catch (err) {
+    document.getElementById("fgFpSub").textContent = "Error loading footprint chart: " + (err.message || err);
+    document.getElementById("fgFpGrid").innerHTML = "";
+  }
+}
 
 async function openCandlestickChart(symbol, entryPrice, targetPrice, stopLoss, strategy) {
   const modal = document.getElementById("modalCandlestickChart");

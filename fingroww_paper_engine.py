@@ -403,7 +403,12 @@ def _is_fresh_nse_quote(quote, max_age_seconds=180):
     if not isinstance(quote, dict):
         return False
     source = quote.get("source")
-    if source and source not in ("NSE", "NSE Official Live", "Groww NSE Live"):
+    allowed_sources = (
+        "NSE", "NSE Official Live", "Groww NSE Live",
+        "ZERODHA_KITE", "ANGEL_ONE", "DHAN", "UPSTOX",
+        "GROWW", "KOTAK_NEO", "FYERS", "SHOONYA",
+    )
+    if source and source not in allowed_sources:
         return False
     try:
         price = float(quote.get("lastPrice") or 0.0)
@@ -870,6 +875,7 @@ class PaperTradingSession:
         self.scanned_signals = [] # Recent AI trade setups evaluated
         self._db_load_error = False
         self._synced_closed_trade_ids = set()
+        self._sl_cooldowns = {}   # {base_symbol: last_sl_exit_ts}
 
         # Try to restore from database if exists
         self._restored_from_db = self.load_from_db()
@@ -1022,8 +1028,8 @@ class PaperTradingSession:
             if self.total_pnl <= -float(daily_loss_limit):
                 return False, f"Daily max loss limit ₹{float(daily_loss_limit):,.2f} breached. New trades halted."
 
-        # Available capital check
-        if self.available_balance < 3000.0:
+        # Available capital check (only enforce virtual balance in PAPER mode; REAL mode checks live broker funds)
+        if not self._get_connected_real_broker() and self.available_balance < 3000.0:
             return False, "Insufficient virtual balance for required margin."
 
         return True, "All pre-trade risk checks passed."
@@ -1477,6 +1483,8 @@ class PaperTradingSession:
             stop_loss=sl,
             target_price=tp,
             tag="FINGROWW_AI_AUTO",
+            expiry_date=setup.get("expiry_date"),
+            expiry_kind=setup.get("expiry_kind"),
         )
         if real_err:
             self.allocated_margin = max(0.0, round(self.allocated_margin - allocated_capital, 2))
@@ -1491,6 +1499,9 @@ class PaperTradingSession:
             position["broker_order_id"] = real_order.get("order_id")
             if real_order.get("sl_order_id"):
                 position["broker_sl_order_id"] = real_order.get("sl_order_id")
+            if real_order.get("fill_price") and float(real_order["fill_price"]) > 0:
+                position["entry_price"] = round(float(real_order["fill_price"]), 2)
+                position["current_price"] = position["entry_price"]
 
         self.positions.append(position)
         tp_str = f"₹{tp:,.2f}" if (tp is not None and tp > 0) else "None (Open)"
@@ -1530,15 +1541,42 @@ class PaperTradingSession:
         stop_loss=None,
         target_price=None,
         tag: str = "FINGROWW_ALGO",
+        expiry_date=None,
+        expiry_kind=None,
     ):
         """Routes order to connected real broker when in REAL mode. Returns (placed_bool, order_dict, error_str)."""
+        try:
+            from brokers import broker_manager
+            is_real_mode = (broker_manager.get_trading_mode(self.user_name) == "REAL")
+        except Exception:
+            is_real_mode = False
         client = self._get_connected_real_broker()
         if not client:
+            if is_real_mode:
+                return False, None, "Real broker is disconnected or session token expired. Please reconnect your broker."
             return False, None, ""
         exch = "NFO" if ("OPTION" in str(inst_type).upper() or "FUTURE" in str(inst_type).upper()) else "NSE"
-        prod = "MIS" if str(self.config.get("holding_duration", "INTRADAY")).upper() == "INTRADAY" else "NRML"
+        style = str(self.config.get("trading_style", "HIGH_WINRATE")).upper()
+        hold_mins = float(self.config.get("holding_duration_mins", 1440))
+        if str(inst_type).upper() == "EQUITY":
+            prod = "CNC" if (style == "LONG_TERM" or hold_mins >= 375) else "MIS"
+        else:
+            prod = "NRML" if (hold_mins >= 375 or style in ("SWING", "POSITIONAL", "LONG_TERM")) else "MIS"
+
+        broker_sym = sym
+        try:
+            from brokers.symbol_mapper import format_broker_symbol
+            broker_sym = format_broker_symbol(
+                sym,
+                broker=getattr(client, "broker_name", "ZERODHA"),
+                expiry_date=expiry_date,
+                expiry_kind=expiry_kind,
+            )
+        except Exception:
+            broker_sym = sym
+
         ok, order_res, err = client.place_order(
-            symbol=sym,
+            symbol=broker_sym,
             quantity=int(quantity),
             side=side,
             order_type="MARKET",
@@ -1554,12 +1592,32 @@ class PaperTradingSession:
         out = dict(order_res or {})
         out.setdefault("broker", client.broker_name)
 
+        # Verify order fill status / actual fill price on real broker (non-exit orders)
+        if out.get("order_id") and not str(tag).startswith("FINGROWW_EXIT") and hasattr(client, "get_orders"):
+            try:
+                ok_ord, ord_list, _ = client.get_orders()
+                if ok_ord and isinstance(ord_list, list):
+                    matched_ord = next(
+                        (o for o in ord_list if str(o.get("order_id") or "") == str(out["order_id"])),
+                        None,
+                    )
+                    if matched_ord:
+                        st_up = str(matched_ord.get("status") or "").upper()
+                        if st_up in ("REJECTED", "CANCELLED"):
+                            rej_msg = matched_ord.get("status_message") or matched_ord.get("reason") or f"Broker order {st_up}"
+                            return False, None, rej_msg
+                        avg_p = float(matched_ord.get("average_price") or matched_ord.get("price") or 0.0)
+                        if st_up in ("COMPLETE", "FILLED", "TRADED") and avg_p > 0:
+                            out["fill_price"] = avg_p
+            except Exception:
+                pass
+
         # Place protective SL-M order on real broker for entry trades when stop_loss is specified
         if stop_loss and float(stop_loss) > 0 and not str(tag).startswith("FINGROWW_EXIT"):
             try:
                 sl_side = "SELL" if str(side).upper() == "BUY" else "BUY"
                 sl_ok, sl_res, sl_err = client.place_order(
-                    symbol=sym,
+                    symbol=broker_sym,
                     quantity=int(quantity),
                     side=sl_side,
                     order_type="SL-M",
@@ -1854,6 +1912,9 @@ class PaperTradingSession:
             position["broker_order_id"] = real_order.get("order_id")
             if real_order.get("sl_order_id"):
                 position["broker_sl_order_id"] = real_order.get("sl_order_id")
+            if real_order.get("fill_price") and float(real_order["fill_price"]) > 0:
+                position["entry_price"] = round(float(real_order["fill_price"]), 2)
+                position["current_price"] = position["entry_price"]
 
         self.positions.append(position)
         self.log_event("MANUAL_ORDER_FILLED", f"👤 Manual Order Filled: BUY {actual_qty} {sym} @ ₹{exec_price:,.2f}. SL: ₹{sl:,.2f} (Mandatory), Target: ₹{tp:,.2f} ({'1.8R Algo' if is_algo_tp else 'Custom'}).")
@@ -1955,6 +2016,7 @@ class PaperTradingSession:
                         sl = dynamic_sl
                         pos["trailing_state"] = "DYNAMIC_TSL"
                         pos["trailing_label"] = f"📈 Dynamic TSL (₹{dynamic_sl:,.2f})"
+                        self._sync_real_broker_sl(pos, dynamic_sl)
                 else:
                     dynamic_sl = round(trough_p * (1.0 + (trail_pct / 100.0)), 2)
                     if dynamic_sl < sl and dynamic_sl < entry_p:
@@ -1962,12 +2024,46 @@ class PaperTradingSession:
                         sl = dynamic_sl
                         pos["trailing_state"] = "DYNAMIC_TSL"
                         pos["trailing_label"] = f"📉 Dynamic TSL (₹{dynamic_sl:,.2f})"
+                        self._sync_real_broker_sl(pos, dynamic_sl)
 
             # --- 80%+ Win-Rate Dynamic Breakeven & Profit Lock-In Trailing System ---
             target_distance = abs(tp - entry_p) if (tp is not None and tp > 0) else 0.0
             if target_distance > 0:
                 favorable_move = (curr_price - entry_p) if side == "BUY" else (entry_p - curr_price)
                 progress_ratio = favorable_move / target_distance
+
+                # Partial Profit Booking: 50% Scale-Out at >= 60% target when qty/lots >= 2
+                if progress_ratio >= 0.60 and not pos.get("partial_booked"):
+                    lot_sz = int(pos.get("lot_size") or 1)
+                    cur_lots = int(pos.get("lots") or 1)
+                    book_qty = 0
+                    if ("FUTURE" in inst_type or "OPTION" in inst_type) and cur_lots >= 2:
+                        book_qty = (cur_lots // 2) * lot_sz
+                    elif qty >= 2 and inst_type == "EQUITY":
+                        book_qty = qty // 2
+                    if 0 < book_qty < qty:
+                        scale_ratio = book_qty / qty
+                        part_gross = round(((curr_price - entry_p) if side == "BUY" else (entry_p - curr_price)) * book_qty, 2)
+                        rel_margin = round(float(pos.get("allocated_margin") or 0.0) * scale_ratio, 2)
+                        self.allocated_margin = max(0.0, round(self.allocated_margin - rel_margin, 2))
+                        self.available_balance = round(self.available_balance + rel_margin + part_gross, 2)
+                        self.realized_pnl = round(self.realized_pnl + part_gross, 2)
+                        pos["quantity"] = qty - book_qty
+                        pos["allocated_margin"] = max(0.0, round(float(pos.get("allocated_margin") or 0.0) - rel_margin, 2))
+                        if "FUTURE" in inst_type or "OPTION" in inst_type:
+                            pos["lots"] = max(1, pos["quantity"] // max(1, lot_sz))
+                        pos["partial_booked"] = True
+                        pos["trailing_label"] = "💰 50% Booked + Runner"
+                        qty = pos["quantity"]
+                        if pos.get("execution_mode") == "REAL_BROKER":
+                            ex_side = "SELL" if side == "BUY" else "BUY"
+                            self._execute_real_broker_order(
+                                sym=pos["symbol"], quantity=book_qty, side=ex_side,
+                                inst_type=inst_type, exec_price=curr_price,
+                                tag="FINGROWW_EXIT_PARTIAL",
+                                expiry_date=pos.get("expiry_date"), expiry_kind=pos.get("expiry_kind"),
+                            )
+                        self.log_event("PARTIAL_PROFIT_BOOKED", f"Booked 50% ({book_qty} qty) of [{pos['symbol']}] @ ₹{curr_price:,.2f} (+₹{part_gross:,.2f}); remaining {qty} running risk-free.")
 
                 # Tier 3: >= 90% target achieved -> Lock in +70% windfall profit
                 if progress_ratio >= 0.90:
@@ -1977,6 +2073,7 @@ class PaperTradingSession:
                         sl = profit_lock_sl
                         pos["trailing_state"] = "PROFIT_LOCKED_MAX"
                         pos["trailing_label"] = "🏆 Locked +1.4R Windfall"
+                        self._sync_real_broker_sl(pos, profit_lock_sl)
                         if not pos.get("logged_profit_lock_max"):
                             pos["logged_profit_lock_max"] = True
                             self.log_event("SL_PROFIT_LOCK_MAX", f"Position [{pos['symbol']}] reached 90% target! Trailed SL to lock in +70% windfall @ ₹{profit_lock_sl:,.2f}.")
@@ -1989,6 +2086,7 @@ class PaperTradingSession:
                         sl = profit_lock_sl
                         pos["trailing_state"] = "PROFIT_LOCKED"
                         pos["trailing_label"] = "🔒 Locked +0.8R Profit"
+                        self._sync_real_broker_sl(pos, profit_lock_sl)
                         if not pos.get("logged_profit_lock"):
                             pos["logged_profit_lock"] = True
                             self.log_event("SL_PROFIT_LOCK", f"Position [{pos['symbol']}] achieved 75% target! Trailed SL to lock in profit @ ₹{profit_lock_sl:,.2f} (+40% gain).")
@@ -2002,6 +2100,7 @@ class PaperTradingSession:
                         sl = be_sl
                         pos["trailing_state"] = "BREAKEVEN"
                         pos["trailing_label"] = "🛡️ Breakeven Protected"
+                        self._sync_real_broker_sl(pos, be_sl)
                         if not pos.get("logged_breakeven"):
                             pos["logged_breakeven"] = True
                             self.log_event("SL_TRAILED_BREAKEVEN", f"Position [{pos['symbol']}] reached +1R favorable! Trailed Stop-Loss to Breakeven @ ₹{be_sl:,.2f} (Risk = ₹0.00).")
@@ -2063,6 +2162,22 @@ class PaperTradingSession:
         self.save_to_db()
 
     @_session_locked
+    def _sync_real_broker_sl(self, pos, new_sl: float):
+        """Syncs trailed stop-loss to the connected real broker's SL-M order."""
+        if pos.get("execution_mode") != "REAL_BROKER" or not pos.get("broker_sl_order_id"):
+            return
+        try:
+            client = self._get_connected_real_broker()
+            if client and hasattr(client, "modify_order"):
+                client.modify_order(
+                    order_id=pos["broker_sl_order_id"],
+                    trigger_price=round(float(new_sl), 2),
+                    order_type="SL-M",
+                )
+                pos["broker_sl_synced_at"] = time.time()
+        except Exception as exc:
+            self.log_event("REAL_BROKER_SL_WARN", f"Could not sync trailed SL for {pos.get('symbol')}: {exc}")
+
     def _close_position(self, pos, reason, exit_price=None):
         """Closes an open position, calculates final P&L, fees, and updates balances."""
         if not any(
@@ -2095,6 +2210,8 @@ class PaperTradingSession:
                 inst_type=inst_type,
                 exec_price=exit_p,
                 tag=f"FINGROWW_EXIT_{reason}",
+                expiry_date=pos.get("expiry_date"),
+                expiry_kind=pos.get("expiry_kind"),
             )
             if real_ok and real_exit_order:
                 pos["broker_exit_order_id"] = real_exit_order.get("order_id")
@@ -2136,6 +2253,12 @@ class PaperTradingSession:
         exit_ts = time.time()
         holding_secs = int(exit_ts - entry_ts)
         holding_str = format_duration_display(holding_secs)
+
+        if reason == "STOP_LOSS_HIT":
+            base_k = str(pos.get("base_symbol") or sym).upper()
+            if not hasattr(self, "_sl_cooldowns"):
+                self._sl_cooldowns = {}
+            self._sl_cooldowns[base_k] = time.time()
 
         closed_trade = {
             "trade_id": pos.get("trade_id", f"PT-{int(time.time())}"),
@@ -2879,6 +3002,17 @@ class PaperTradingEngine:
                     try:
                         ok, bq, _ = client.get_quote(sym)
                         if ok and bq and bq.get("lastPrice"):
+                            try:
+                                from agents.footprint_engine import tick_footprint_buffer
+                                tick_footprint_buffer.record_tick(
+                                    sym,
+                                    float(bq["lastPrice"]),
+                                    qty=float(bq.get("last_traded_qty") or bq.get("volume") or 1.0),
+                                    best_bid=bq.get("best_bid") or bq.get("bid"),
+                                    best_ask=bq.get("best_ask") or bq.get("ask"),
+                                )
+                            except Exception:
+                                pass
                             return bq
                     except Exception:
                         pass
@@ -2890,6 +3024,12 @@ class PaperTradingEngine:
         self.market_status_resolver = market_status_resolver
         self.option_quote_resolver = option_quote_resolver
         self.last_scan_at = 0.0
+        self.last_skip_reason = None
+        self.last_skip_at = 0.0
+        self.last_auto_trade_at = 0.0
+        self.last_scan_duration_sec = 0.0
+        self.last_scan_timed_out = False
+        self.last_market_is_open = None
         self._tick_lock = threading.Lock()
         self._scan_lock = threading.Lock()
         self._scan_in_flight = False
@@ -3139,6 +3279,58 @@ class PaperTradingEngine:
             else:
                 return []
 
+        # Intrabar Footprint & Order-Flow Confluence (Delta, CVD, POC, Stacked Imbalance, Absorption)
+        fp_summary = None
+        try:
+            from agents.footprint_engine import evaluate_footprint_signal
+            candles_1m = None
+            try:
+                c1m_raw = self.chart_resolver(sym, "1m", "1d")
+                if isinstance(c1m_raw, list):
+                    candles_1m = [
+                        c for c in c1m_raw
+                        if isinstance(c, dict) and all(k in c for k in ("o", "h", "l", "c", "v", "t"))
+                    ]
+            except Exception:
+                candles_1m = None
+            fp_res = evaluate_footprint_signal(candles, candles_1m=candles_1m, intended_side=side, symbol=sym)
+            if fp_res.get("available"):
+                if fp_res.get("veto"):
+                    return []
+                score = max(45, min(98, score + int(fp_res.get("score_adjustment") or 0)))
+                fp_summary = {k: v for k, v in fp_res.items() if k != "bars"}
+        except Exception:
+            fp_summary = None
+
+        # Quantitative Regime (ADX), 1H HTF Trend Alignment & PDH/PDL/ORB Liquidity Sweep Filters
+        regime_info = {"adx": None, "regime": "UNKNOWN"}
+        htf_info = {"available": False, "htf_trend": "NEUTRAL", "score_adjustment": 0}
+        orb_sweep_info = {"available": False, "signal": None, "score_adjustment": 0}
+        try:
+            from agents.quant_filters import (
+                compute_adx,
+                evaluate_htf_alignment,
+                evaluate_pdh_pdl_orb_sweep,
+            )
+            regime_info = compute_adx(candles, period=14)
+            if regime_info.get("regime") == "SIDEWAYS_CHOP" and "Break" in strat:
+                score = max(45, score - 10)
+
+            try:
+                c1h_raw = self.chart_resolver(sym, "1h", "1mo")
+                c1h = [c for c in (c1h_raw or []) if isinstance(c, dict) and all(k in c for k in ("o", "h", "l", "c", "v", "t"))]
+            except Exception:
+                c1h = []
+            htf_info = evaluate_htf_alignment(c1h, side)
+            if htf_info.get("available"):
+                score = max(45, min(98, score + int(htf_info.get("score_adjustment") or 0)))
+
+            orb_sweep_info = evaluate_pdh_pdl_orb_sweep(candles, live_price, side)
+            if orb_sweep_info.get("available"):
+                score = max(45, min(98, score + int(orb_sweep_info.get("score_adjustment") or 0)))
+        except Exception:
+            pass
+
         item_setups = []
         for target_inst_type in targets_for_item:
             curr_side = side
@@ -3223,6 +3415,13 @@ class PaperTradingEngine:
                                             score = max(score - 10, 45)
                                 except Exception:
                                     pass
+                            try:
+                                from agents.quant_filters import evaluate_option_oi_iv_guard
+                                oi_iv = evaluate_option_oi_iv_guard(opt_q, opt_type)
+                                if oi_iv.get("available"):
+                                    score = max(45, min(98, score + int(oi_iv.get("score_adjustment") or 0)))
+                            except Exception:
+                                pass
                     except Exception as exc:
                         logger.warning("Could not fetch live option quote for %s: %s", display_sym, exc)
 
@@ -3313,7 +3512,12 @@ class PaperTradingEngine:
                     "fresh_cross": "GOLDEN_CROSS" if is_fresh_golden_cross else ("DEATH_CROSS" if is_fresh_death_cross else None),
                     "pcr": round(float(opt_pcr), 2) if opt_pcr is not None else None,
                     "oi": int(opt_oi) if opt_oi is not None else None,
+                    "footprint": fp_summary,
+                    "regime": regime_info,
+                    "htf_trend": htf_info.get("htf_trend"),
+                    "orb_sweep": orb_sweep_info,
                 },
+                "footprint": fp_summary,
                 "side": curr_side,
                 "entry_price": entry_price,
                 "breakout_level": round(float(latest["h"] if curr_side == "BUY" else latest["l"]), 2),
@@ -3537,6 +3741,8 @@ class PaperTradingEngine:
             batch = batch[:16]
 
             raw_setups = []
+            scan_t0 = time.time()
+            timed_out = False
             from concurrent.futures import ThreadPoolExecutor, wait
             executor = ThreadPoolExecutor(max_workers=4)
             try:
@@ -3545,6 +3751,8 @@ class PaperTradingEngine:
                     for it, tg in batch
                 }
                 done_futs, _ = wait(future_to_item.keys(), timeout=6.0)
+                done_futs, not_done_futs = wait(future_to_item.keys(), timeout=12.0)
+                timed_out = len(not_done_futs) > 0
                 for fut in done_futs:
                     try:
                         res = fut.result()
@@ -3554,6 +3762,8 @@ class PaperTradingEngine:
                         pass
             finally:
                 executor.shutdown(wait=False, cancel_futures=True)
+            self.last_scan_duration_sec = round(time.time() - scan_t0, 2)
+            self.last_scan_timed_out = timed_out
 
             seen_keys = set()
             setups = []
@@ -3574,6 +3784,16 @@ class PaperTradingEngine:
                 reverse=True,
             )
 
+            # Avoid wiping fresh valid cached signals if a slow scan timed out with 0 results
+            if not setups and timed_out and self.session.scanned_signals:
+                now_keep = time.time()
+                fresh_prev = [
+                    s for s in self.session.scanned_signals
+                    if (now_keep - float(s.get("scanned_at") or 0.0)) <= 180.0
+                ]
+                if fresh_prev:
+                    return list(fresh_prev)
+
             self.session.scanned_signals = setups
             return setups
         finally:
@@ -3591,7 +3811,15 @@ class PaperTradingEngine:
            executes autonomous paper entries using validated cached setups.
         """
         if not self._tick_lock.acquire(blocking=False):
-            return self.session.get_state()
+            state = self.session.get_state()
+            state["engine_health"] = {
+                "last_skip_reason": self.last_skip_reason,
+                "last_skip_at": self.last_skip_at,
+                "last_auto_trade_at": self.last_auto_trade_at,
+                "last_scan_at": self.last_scan_at,
+                "market_is_open": market_is_open,
+            }
+            return state
 
         try:
             self.session.last_tick_at = time.time()
@@ -3662,6 +3890,10 @@ class PaperTradingEngine:
                 self.session.scanned_signals = updated_signals
 
             # Step 2: Live 15m setup radar + autonomous entry evaluation (strictly only when NSE is open)
+            self.last_market_is_open = market_is_open
+            if not market_is_open and self.session.status == "RUNNING":
+                self.last_skip_reason = "NSE market is closed or status unavailable"
+                self.last_skip_at = time.time()
             if market_is_open:
                 # Always run setup radar scan in background so HTTP /tick never stalls
                 if not self.session.scanned_signals or (time.time() - self.last_scan_at >= 20):
@@ -3679,19 +3911,68 @@ class PaperTradingEngine:
                 setups = self.session.scanned_signals
                 if self.session.status == "RUNNING":
                     can_trade, _reason = self.session.can_open_new_trade(market_is_open=market_is_open)
+                    if not can_trade:
+                        now_log = time.time()
+                        self.last_skip_reason = _reason
+                        self.last_skip_at = now_log
+                        if now_log - getattr(self, "_last_auto_skip_log_at", 0.0) >= 60.0:
+                            self._last_auto_skip_log_at = now_log
+                            self.session.log_event("AUTO_ENTRY_SKIPPED", f"Auto-trade blocked: {_reason}")
                     if can_trade:
                         setups = setups or []
                         trading_style = self.session.config.get("trading_style", "HIGH_WINRATE")
                         open_symbols = {p["symbol"] for p in self.session.positions}
                         now_tick = time.time()
-                        viable_setups = [
-                            s for s in setups
-                            if s.get("status") == "VALIDATED"
-                            and s.get("symbol") not in open_symbols
-                            and not s.get("timewise_metrics", {}).get("is_exhausted", False)
-                            and (now_tick - float(s.get("scanned_at") or now_tick) <= 300)
-                        ]
+                        sl_cooldowns = getattr(self.session, "_sl_cooldowns", {}) or {}
+                        _sector_map = {
+                            "HDFCBANK": "BANK", "ICICIBANK": "BANK", "SBIN": "BANK", "AXISBANK": "BANK", "KOTAKBANK": "BANK", "BAJFINANCE": "BANK", "BANK NIFTY": "BANK",
+                            "TCS": "IT", "INFY": "IT", "HCLTECH": "IT", "WIPRO": "IT", "TECHM": "IT",
+                            "RELIANCE": "ENERGY", "ONGC": "ENERGY", "BPCL": "ENERGY", "NTPC": "ENERGY", "POWERGRID": "ENERGY",
+                            "TATAMOTORS": "AUTO", "MARUTI": "AUTO", "M&M": "AUTO",
+                            "SUNPHARMA": "PHARMA", "CIPLA": "PHARMA", "DRREDDY": "PHARMA",
+                            "TATASTEEL": "METALS", "HINDALCO": "METALS", "LT": "METALS",
+                        }
+                        sector_counts = {}
+                        side_counts = {"BUY": 0, "SELL": 0}
+                        for p in self.session.positions:
+                            pb = str(p.get("base_symbol") or p.get("symbol") or "").upper()
+                            psec = _sector_map.get(pb)
+                            if psec:
+                                sector_counts[psec] = sector_counts.get(psec, 0) + 1
+                            pside = str(p.get("side") or "BUY").upper()
+                            side_counts[pside] = side_counts.get(pside, 0) + 1
+                        max_pos_cfg = int(self.session.config.get("max_open_positions", 10))
+                        max_same_side = max(2, int(max_pos_cfg * 0.7)) if max_pos_cfg >= 4 else max_pos_cfg
+
+                        viable_setups = []
+                        for s in setups:
+                            if s.get("status") != "VALIDATED" or s.get("symbol") in open_symbols:
+                                continue
+                            if s.get("timewise_metrics", {}).get("is_exhausted", False):
+                                continue
+                            if (now_tick - float(s.get("scanned_at") or now_tick)) > 300:
+                                continue
+                            c_base = str(s.get("base_symbol") or s.get("symbol") or "").upper()
+                            if (now_tick - float(sl_cooldowns.get(c_base, 0.0))) < 1200.0:
+                                continue
+                            c_sec = _sector_map.get(c_base)
+                            if c_sec and sector_counts.get(c_sec, 0) >= 2:
+                                continue
+                            c_side = str(s.get("side") or "BUY").upper()
+                            if len(self.session.positions) >= 3 and side_counts.get(c_side, 0) >= max_same_side:
+                                continue
+                            viable_setups.append(s)
                         if can_trade and not viable_setups and market_is_open:
+                            skip_msg = (
+                                "All scanned setups are already open, exhausted, or stale (>300s)."
+                                if setups else
+                                "No setups passed quantitative confluence (>=60) or fresh quote checks."
+                            )
+                            self.last_skip_reason = skip_msg
+                            self.last_skip_at = now_tick
+                            if now_tick - getattr(self, "_last_no_setup_log_at", 0.0) >= 120.0:
+                                self._last_no_setup_log_at = now_tick
+                                self.session.log_event("AUTO_ENTRY_SKIPPED", f"Auto-trade waiting: {skip_msg}")
                             # Trigger background refresh without blocking Gunicorn HTTP threads
                             if not self._scan_in_flight and (time.time() - self.last_scan_at >= 10):
                                 self._scan_in_flight = True
@@ -3720,16 +4001,28 @@ class PaperTradingEngine:
                             )
                             if pos:
                                 executed_any = True
+                                self.last_skip_reason = None
+                                self.last_auto_trade_at = time.time()
                                 break # Executed top-ranked candidate trade
                             if err and not last_skip_err:
                                 last_skip_err = err
                         if not executed_any and last_skip_err:
                             now_log = time.time()
+                            self.last_skip_reason = last_skip_err
+                            self.last_skip_at = now_log
                             if now_log - getattr(self, "_last_auto_skip_log_at", 0.0) >= 60.0:
                                 self._last_auto_skip_log_at = now_log
                                 self.session.log_event("AUTO_ENTRY_SKIPPED", f"Auto-trade skipped: {last_skip_err}")
 
-            return self.session.get_state()
+            state = self.session.get_state()
+            state["engine_health"] = {
+                "last_skip_reason": self.last_skip_reason,
+                "last_skip_at": self.last_skip_at,
+                "last_auto_trade_at": self.last_auto_trade_at,
+                "last_scan_at": self.last_scan_at,
+                "market_is_open": market_is_open,
+            }
+            return state
         finally:
             self._tick_lock.release()
 
@@ -4480,3 +4773,72 @@ class MultiUserPaperSessionManager:
             except Exception:
                 logger.exception("Paper trading tick failed for profile %s", uname)
         return results
+
+    def get_engine_diagnostics(self):
+        """Returns live auto-trade diagnostics across all paper & real trading profiles for Super Admin."""
+        with self._manager_lock:
+            items = [(uname, sess, self.engines.get(uname)) for uname, sess in self.sessions.items()]
+
+        market_open = False
+        market_status_str = "UNKNOWN"
+        if self.market_status_resolver:
+            try:
+                st = self.market_status_resolver()
+                market_open = bool(st and st.get("is_trading_hours"))
+                market_status_str = st.get("market_status", "UNKNOWN") if st else "UNKNOWN"
+            except Exception:
+                pass
+
+        try:
+            from brokers import broker_manager
+        except Exception:
+            broker_manager = None
+
+        diagnostics = []
+        for uname, sess, eng in items:
+            if uname.startswith(("UnitTest_", "E2E_", "CC_", "AutoTradeLiveCheck", "RestApi_")):
+                continue
+            trading_mode = broker_manager.get_trading_mode(uname) if broker_manager else "PAPER"
+            broker_client = broker_manager.get_client(uname) if broker_manager else None
+            broker_connected = bool(broker_client and broker_client.is_connected)
+            broker_name = getattr(broker_client, "broker_name", None) if broker_client else None
+
+            can_trade, can_trade_reason = sess.can_open_new_trade(market_is_open=market_open)
+            skip_logs = [
+                l for l in (sess.logs or [])
+                if l.get("type") in ("AUTO_ENTRY_SKIPPED", "REAL_BROKER_ORDER_FAILED", "REAL_BROKER_SL_WARN", "CIRCUIT_BREAKER_TRIGGERED")
+            ][:5]
+
+            diagnostics.append({
+                "user_name": uname,
+                "status": sess.status,
+                "trading_mode": trading_mode,
+                "broker_name": broker_name,
+                "broker_connected": broker_connected,
+                "available_balance": round(float(sess.available_balance or 0.0), 2),
+                "account_equity": round(float(sess.account_equity or 0.0), 2),
+                "open_positions": len(sess.positions or []),
+                "max_open_positions": int(sess.config.get("max_open_positions", 10)),
+                "circuit_breaker": bool(getattr(sess, "is_circuit_breaker_triggered", False)),
+                "circuit_breaker_reason": getattr(sess, "circuit_breaker_reason", ""),
+                "can_open_new_trade": can_trade,
+                "can_trade_reason": can_trade_reason,
+                "scanned_signals_count": len(sess.scanned_signals or []),
+                "last_scan_at": getattr(eng, "last_scan_at", 0.0) if eng else 0.0,
+                "last_scan_duration_sec": getattr(eng, "last_scan_duration_sec", 0.0) if eng else 0.0,
+                "last_scan_timed_out": getattr(eng, "last_scan_timed_out", False) if eng else False,
+                "last_skip_reason": getattr(eng, "last_skip_reason", None) if eng else None,
+                "last_auto_trade_at": getattr(eng, "last_auto_trade_at", 0.0) if eng else 0.0,
+                "last_tick_at": getattr(sess, "last_tick_at", 0.0),
+                "recent_issues": skip_logs,
+            })
+
+        diagnostics.sort(key=lambda d: (0 if d["status"] == "RUNNING" else 1, -d["open_positions"], d["user_name"]))
+        return {
+            "market_is_open": market_open,
+            "market_status": market_status_str,
+            "total_profiles": len(diagnostics),
+            "running_count": sum(1 for d in diagnostics if d["status"] == "RUNNING"),
+            "blocked_count": sum(1 for d in diagnostics if d["status"] == "RUNNING" and (not d["can_open_new_trade"] or d["last_skip_reason"])),
+            "profiles": diagnostics,
+        }

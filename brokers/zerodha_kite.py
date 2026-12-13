@@ -207,8 +207,8 @@ class ZerodhaKiteClient(BaseBrokerClient):
         if not self.is_connected:
             return False, {}, "Zerodha broker is not connected."
 
-        # Clean symbol: "NIFTY 24500 CE" -> "NIFTY24500CE"
-        clean_sym = symbol.replace(" ", "").upper()
+        from brokers.symbol_mapper import format_broker_symbol
+        clean_sym = format_broker_symbol(symbol, broker="ZERODHA")
         payload = {
             "tradingsymbol": clean_sym,
             "exchange": exchange.upper(),

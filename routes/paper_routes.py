@@ -964,6 +964,43 @@ def paper_run_backtest():
     return jsonify(results)
 
 
+@paper_bp.get("/api/paper/footprint")
+def paper_get_footprint():
+    """Returns 15m intrabar Footprint Chart bars (Bid/Ask levels, POC, Delta, CVD, Imbalances) for a symbol."""
+    sym = srv.normalize_symbol(request.args.get("symbol", "NIFTY 50"))
+    side = (request.args.get("side") or "BUY").upper().strip()
+    try:
+        c15 = srv.paper_chart_resolver(sym, "15m", "5d") or []
+        c1 = srv.paper_chart_resolver(sym, "1m", "1d") or []
+        candles_15m = [c for c in c15 if isinstance(c, dict) and all(k in c for k in ("o", "h", "l", "c", "v", "t"))]
+        candles_1m = [c for c in c1 if isinstance(c, dict) and all(k in c for k in ("o", "h", "l", "c", "v", "t"))]
+        from agents.footprint_engine import evaluate_footprint_signal
+        fp = evaluate_footprint_signal(candles_15m, candles_1m=candles_1m, intended_side=side, symbol=sym)
+        return jsonify({"ok": True, "symbol": sym, "side": side, **fp})
+    except Exception as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 500
+
+
+@paper_bp.post("/api/paper/footprint/tick")
+def paper_ingest_footprint_tick():
+    """Ingests live broker WebSocket tick (ltp, qty, best_bid, best_ask) into the Phase 2 Footprint buffer."""
+    data = request.get_json(silent=True) or {}
+    sym = srv.normalize_symbol(data.get("symbol", ""))
+    ltp = data.get("ltp") or data.get("lastPrice")
+    if not sym or not ltp:
+        return jsonify({"ok": False, "error": "symbol and ltp are required"}), 400
+    from agents.footprint_engine import tick_footprint_buffer
+    tick_footprint_buffer.record_tick(
+        sym,
+        float(ltp),
+        qty=float(data.get("qty") or data.get("last_traded_qty") or 1.0),
+        best_bid=data.get("best_bid") or data.get("bid"),
+        best_ask=data.get("best_ask") or data.get("ask"),
+        ts_ms=data.get("ts_ms"),
+    )
+    return jsonify({"ok": True, "symbol": sym})
+
+
 # Late import to prevent circular import when importing routes package
 import fingroww_market_server as srv
 

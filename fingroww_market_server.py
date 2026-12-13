@@ -2116,6 +2116,7 @@ PUBLIC_API_PATHS = {
     "/api/v2/subscriptions/plans",
     "/api/v2/subscriptions/webhook",
     "/api/v2/academy/courses",
+    "/api/market/movers",
 }
 
 

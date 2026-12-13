@@ -193,6 +193,171 @@ def get_market_ticker():
                 pass
 
 
+_movers_cache = {"ts": 0.0, "payload": None}
+_movers_lock = threading.Lock()
+
+_MOVERS_SECTOR_MAP = {
+    "HDFCBANK": "Banking & Finance",
+    "ICICIBANK": "Banking & Finance",
+    "SBIN": "Banking & Finance",
+    "AXISBANK": "Banking & Finance",
+    "KOTAKBANK": "Banking & Finance",
+    "BAJFINANCE": "Banking & Finance",
+    "TCS": "IT & Tech",
+    "INFY": "IT & Tech",
+    "HCLTECH": "IT & Tech",
+    "WIPRO": "IT & Tech",
+    "TECHM": "IT & Tech",
+    "RELIANCE": "Energy & Oil",
+    "ONGC": "Energy & Oil",
+    "BPCL": "Energy & Oil",
+    "NTPC": "Energy & Oil",
+    "POWERGRID": "Energy & Oil",
+    "TATAMOTORS": "Auto",
+    "MARUTI": "Auto",
+    "M&M": "Auto",
+    "SUNPHARMA": "Pharma & Health",
+    "CIPLA": "Pharma & Health",
+    "DRREDDY": "Pharma & Health",
+    "TATASTEEL": "Metals & Infra",
+    "HINDALCO": "Metals & Infra",
+    "LT": "Metals & Infra",
+    "ITC": "FMCG & Consumer",
+    "HINDUNILVR": "FMCG & Consumer",
+    "TITAN": "FMCG & Consumer",
+    "BHARTIARTL": "Telecom",
+    "HAL": "Defence & CapGoods",
+}
+
+
+@market_bp.get("/api/market/movers")
+def get_market_movers():
+    """Returns live Top Gainers, Top Losers, Top Volume, Top Sectors, and Market Breadth."""
+    now = time.time()
+    force = request.args.get("force") in ("1", "true", "yes")
+    if not force and _movers_cache["payload"] and (now - _movers_cache["ts"] < 20.0):
+        return jsonify(_movers_cache["payload"])
+
+    acquired = _movers_lock.acquire(blocking=False)
+    if not acquired:
+        if _movers_cache["payload"]:
+            return jsonify(_movers_cache["payload"])
+        _movers_lock.acquire()
+        acquired = True
+
+    try:
+        if not force and _movers_cache["payload"] and (time.time() - _movers_cache["ts"] < 20.0):
+            return jsonify(_movers_cache["payload"])
+
+        def _fetch_mover(sym):
+            try:
+                q = srv.resolve_quote(sym)
+                if q and q.get("lastPrice"):
+                    lp = float(q["lastPrice"])
+                    pchg = float(q.get("pChange") or 0.0)
+                    chg = float(q.get("change") or (lp * pchg / 100.0 if pchg else 0.0))
+                    vol = float(q.get("totalTradedVolume") or q.get("volume") or 0.0)
+                    turnover_cr = round((lp * vol) / 1e7, 2) if vol > 0 else 0.0
+                    return {
+                        "symbol": sym,
+                        "sector": _MOVERS_SECTOR_MAP.get(sym, "Other"),
+                        "lastPrice": round(lp, 2),
+                        "change": round(chg, 2),
+                        "pChange": round(pchg, 2),
+                        "dayHigh": round(float(q.get("dayHigh") or q.get("high") or lp), 2),
+                        "dayLow": round(float(q.get("dayLow") or q.get("low") or lp), 2),
+                        "volume": int(vol),
+                        "turnoverCr": turnover_cr,
+                        "source": q.get("source", "NSE/Yahoo Live"),
+                    }
+            except Exception:
+                pass
+            return None
+
+        items = []
+        executor = concurrent.futures.ThreadPoolExecutor(max_workers=12)
+        try:
+            futs = [executor.submit(_fetch_mover, s) for s in _MOVERS_SECTOR_MAP.keys()]
+            done, _ = concurrent.futures.wait(futs, timeout=5.0)
+            for f in done:
+                try:
+                    res = f.result()
+                    if res is not None:
+                        items.append(res)
+                except Exception:
+                    pass
+        finally:
+            executor.shutdown(wait=False, cancel_futures=True)
+
+        if not items and _movers_cache["payload"]:
+            return jsonify(_movers_cache["payload"])
+
+        top_gainers = sorted(items, key=lambda x: x["pChange"], reverse=True)[:8]
+        top_losers = sorted(items, key=lambda x: x["pChange"])[:8]
+        top_volume = sorted(items, key=lambda x: (x["volume"], x["turnoverCr"]), reverse=True)[:8]
+
+        sector_agg = {}
+        for it in items:
+            sec = it["sector"]
+            bucket = sector_agg.setdefault(sec, {
+                "sector": sec, "pchanges": [], "gainers": 0, "losers": 0,
+                "total_volume": 0, "leader": it,
+            })
+            bucket["pchanges"].append(it["pChange"])
+            bucket["total_volume"] += it["volume"]
+            if it["pChange"] >= 0:
+                bucket["gainers"] += 1
+            else:
+                bucket["losers"] += 1
+            if abs(it["pChange"]) > abs(bucket["leader"]["pChange"]):
+                bucket["leader"] = it
+
+        top_sectors = []
+        for sec, b in sector_agg.items():
+            avg_p = round(sum(b["pchanges"]) / len(b["pchanges"]), 2) if b["pchanges"] else 0.0
+            top_sectors.append({
+                "sector": sec,
+                "avg_pchange": avg_p,
+                "gainers": b["gainers"],
+                "losers": b["losers"],
+                "stock_count": len(b["pchanges"]),
+                "total_volume": b["total_volume"],
+                "leader_symbol": b["leader"]["symbol"],
+                "leader_pchange": b["leader"]["pChange"],
+                "leader_price": b["leader"]["lastPrice"],
+            })
+        top_sectors.sort(key=lambda x: x["avg_pchange"], reverse=True)
+
+        adv = sum(1 for x in items if x["pChange"] > 0)
+        dec = sum(1 for x in items if x["pChange"] < 0)
+        unch = len(items) - adv - dec
+        payload = {
+            "ok": True,
+            "count": len(items),
+            "market_breadth": {
+                "advances": adv,
+                "declines": dec,
+                "unchanged": unch,
+                "sentiment": "BULLISH" if adv > dec else ("BEARISH" if dec > adv else "NEUTRAL"),
+            },
+            "top_gainers": top_gainers,
+            "top_losers": top_losers,
+            "top_volume": top_volume,
+            "top_sectors": top_sectors,
+            "updated_at": srv.get_ist_str() if hasattr(srv, "get_ist_str") else time.strftime("%H:%M:%S"),
+        }
+        if items:
+            _movers_cache["ts"] = time.time()
+            _movers_cache["payload"] = payload
+        return jsonify(payload)
+    finally:
+        if acquired:
+            try:
+                _movers_lock.release()
+            except RuntimeError:
+                pass
+
+
 @market_bp.get("/api/chart")
 def chart():
     symbol = srv.normalize_symbol(request.args.get("symbol", "RELIANCE"))

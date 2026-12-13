@@ -435,6 +435,33 @@
           </table>
         </div>
       </div>
+
+      <div class="dash-panel" style="margin-top:20px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
+          <div>
+            <h2 style="font-size:1rem;font-weight:800;color:var(--text-main);margin:0;">AI Auto-Trade Engine Diagnostics (Paper &amp; Real)</h2>
+            <div class="dash-subtitle" id="admEngineDiagSummary">Inspect why auto-trades are active, waiting, or blocked across all user profiles.</div>
+          </div>
+          <button type="button" class="btn btn-sm btn-outline" onclick="AdminController.loadEngineDiagnostics()">
+            <i class="fa-solid fa-stethoscope"></i> Refresh Diagnostics
+          </button>
+        </div>
+        <div class="table-responsive">
+          <table class="paper-table">
+            <thead>
+              <tr>
+                <th>Profile</th>
+                <th class="th-center">Engine / Mode</th>
+                <th class="th-center">Balance / Pos</th>
+                <th class="th-center">Radar Scan</th>
+                <th>Auto-Trade Status / Blocker Reason</th>
+                <th>Recent Skip / Broker Errors</th>
+              </tr>
+            </thead>
+            <tbody id="admEngineDiagBody"></tbody>
+          </table>
+        </div>
+      </div>
     </section>
 
     <!-- TAB 4: SIGNALS CRUD -->

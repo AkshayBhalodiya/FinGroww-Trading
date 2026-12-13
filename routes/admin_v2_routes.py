@@ -443,6 +443,17 @@ def v2_admin_rbac_matrix(user):
     return jsonify({"ok": True, "actor_role": user.get("role", "trader"), "matrix": admin_service.get_rbac_matrix()})
 
 
+@admin_v2_bp.get("/api/v2/admin/engine-diagnostics")
+@require_any_role("super_admin", "admin", "analyst")
+def v2_admin_engine_diagnostics(user):
+    try:
+        import fingroww_market_server as srv
+        diag = srv.paper_manager.get_engine_diagnostics()
+        return jsonify({"ok": True, **diag})
+    except Exception as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 500
+
+
 @admin_v2_bp.get("/api/v2/support/tickets")
 @require_jwt_auth
 def v2_user_list_tickets(user):
