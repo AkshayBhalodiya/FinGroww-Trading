@@ -1001,6 +1001,43 @@ def paper_ingest_footprint_tick():
     return jsonify({"ok": True, "symbol": sym})
 
 
+@paper_bp.post("/api/paper/preview-order")
+def paper_preview_order():
+    """Calculates pre-trade required margin, estimated brokerage+STT charges, max risk, and breakeven."""
+    data = request.get_json(silent=True) or {}
+    inst_type = str(data.get("instrument_type") or "INDEX_OPTIONS").upper()
+    side = str(data.get("side") or "BUY").upper()
+    entry_price = float(data.get("entry_price") or 0.0)
+    stop_loss = float(data.get("stop_loss") or 0.0)
+    quantity = int(data.get("quantity") or 0)
+    is_delivery = bool(data.get("is_delivery", False))
+    if entry_price <= 0 or quantity <= 0:
+        return jsonify({"ok": False, "error": "entry_price and quantity must be > 0"}), 400
+
+    if "OPTION" in inst_type:
+        margin_per_unit = entry_price
+    elif "FUTURE" in inst_type:
+        margin_per_unit = entry_price * 0.10
+    else:
+        margin_per_unit = entry_price if is_delivery else (entry_price * 0.20)
+
+    required_margin = round(margin_per_unit * quantity, 2)
+    charges = pe.PaperTradeCostModel.calculate_charges(inst_type, side, entry_price, quantity, is_delivery=is_delivery)
+    risk_per_unit = abs(entry_price - stop_loss) if stop_loss > 0 else round(entry_price * 0.10, 2)
+    max_risk_inr = round(risk_per_unit * quantity, 2)
+    charge_per_unit = round((charges["total"] * 2.0) / max(1, quantity), 2)
+    breakeven = round(entry_price + charge_per_unit if side == "BUY" else max(0.05, entry_price - charge_per_unit), 2)
+
+    return jsonify({
+        "ok": True,
+        "required_margin": required_margin,
+        "estimated_charges": charges["total"],
+        "roundtrip_charges": round(charges["total"] * 2.0, 2),
+        "max_risk_inr": max_risk_inr,
+        "breakeven_price": breakeven,
+    })
+
+
 # Late import to prevent circular import when importing routes package
 import fingroww_market_server as srv
 

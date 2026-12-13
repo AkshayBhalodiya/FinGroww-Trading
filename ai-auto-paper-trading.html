@@ -2767,8 +2767,29 @@ button[disabled],
           <button type="button" id="btnDesktopNotif" class="hero-session-pill" onclick="enableDesktopAlerts()" style="cursor:pointer;border:1px solid var(--border-subtle);" title="Enable Browser Desktop Trade Alerts">
             <i class="fa-solid fa-bell"></i> <span id="desktopNotifText">Desktop Alerts</span>
           </button>
+          <div style="position:relative;display:inline-block;">
+            <button type="button" id="btnInboxBell" class="hero-session-pill" onclick="toggleUserInbox()" style="cursor:pointer;border:1px solid var(--border-subtle);" title="Platform Broadcasts &amp; Support Replies">
+              <i class="fa-solid fa-envelope"></i> <span id="inboxBadgeCount">0</span>
+            </button>
+            <div id="userInboxDropdown" style="display:none;position:absolute;right:0;top:115%;width:320px;max-height:340px;overflow:auto;z-index:999;background:var(--bg-card,#0f172a);border:1px solid var(--border-subtle,#24324a);border-radius:12px;padding:12px;box-shadow:0 16px 40px rgba(0,0,0,0.45);font-size:12px;">
+              <div style="font-weight:800;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">
+                <span>Inbox &amp; Broadcasts</span>
+                <button type="button" class="btn btn-sm btn-outline" style="padding:2px 6px;font-size:10px;" onclick="toggleUserInbox()">Close</button>
+              </div>
+              <div id="userInboxList" style="color:var(--text-muted);">Loading...</div>
+            </div>
+          </div>
         </div>
       </div>
+    </div>
+
+    <!-- Morning Broker Reconnect Banner (shown only if REAL mode & token expired) -->
+    <div id="brokerReconnectBanner" style="display:none;margin:10px 0 0;padding:10px 16px;border-radius:var(--radius-sm);background:rgba(239,68,68,0.12);border:1px solid rgba(239,68,68,0.4);font-size:12px;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+      <div style="display:flex;align-items:center;gap:8px;color:#fca5a5;">
+        <i class="fa-solid fa-plug-circle-exclamation"></i>
+        <strong id="brokerReconnectText">Real Broker session expired for today. Reconnect to resume REAL auto-trades.</strong>
+      </div>
+      <button type="button" class="btn btn-sm btn-launch" onclick="document.getElementById('btnOpenConnectModal')?.click()">Reconnect Broker</button>
     </div>
 
     <!-- Live Engine Health & Skip-Reason Banner -->
@@ -4810,7 +4831,7 @@ button[disabled],
       </div>
 
       <!-- Order Summary Bar -->
-      <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius: var(--radius-sm);margin-bottom:16px;font-size:11.5px;">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;padding:10px 14px;background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius: var(--radius-sm);margin-bottom:16px;font-size:11.5px;">
         <div>
           <span style="color:var(--text-dim);">Max Loss:</span>
           <strong id="manualSummaryLoss" style="color:var(--accent-red);margin-left:4px;">-₹0.00</strong>
@@ -4822,6 +4843,14 @@ button[disabled],
         <div>
           <span style="color:var(--text-dim);">Risk-Reward:</span>
           <strong id="manualSummaryRr" style="color:var(--accent-blue);margin-left:4px;">1.80:1</strong>
+        </div>
+        <div>
+          <span style="color:var(--text-dim);">Est. Charges:</span>
+          <strong id="manualSummaryCharges" style="color:var(--text-main);margin-left:4px;">₹0.00</strong>
+        </div>
+        <div>
+          <span style="color:var(--text-dim);">Breakeven:</span>
+          <strong id="manualSummaryBreakeven" style="color:var(--accent-gold);margin-left:4px;">₹0.00</strong>
         </div>
       </div>
 
@@ -6412,6 +6441,21 @@ function updateManualOrderSummary() {
   const reqMarginEl = document.getElementById("manualTotalReqMargin");
   if (reqMarginEl) reqMarginEl.textContent = `₹${totalMargin.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
+  const slValPreview = Number(document.getElementById("manualOrderSl")?.value || 0);
+  if (prem > 0 && totalQty > 0) {
+    fetchPaperApi("/api/paper/preview-order", {
+      method: "POST",
+      body: JSON.stringify({ instrument_type: "INDEX_OPTIONS", side: "BUY", entry_price: prem, stop_loss: slValPreview, quantity: totalQty })
+    }).then(p => {
+      if (p && p.ok) {
+        const chEl = document.getElementById("manualSummaryCharges");
+        const beEl = document.getElementById("manualSummaryBreakeven");
+        if (chEl) chEl.textContent = `₹${Number(p.roundtrip_charges || p.estimated_charges || 0).toFixed(2)}`;
+        if (beEl) beEl.textContent = `₹${Number(p.breakeven_price || prem).toFixed(2)}`;
+      }
+    }).catch(() => {});
+  }
+
   const slInp = document.getElementById("manualOrderSl");
   const sl = parseFloat(slInp ? slInp.value : 0) || 0;
   const riskPerShare = Math.max(0, prem - sl);
@@ -7219,7 +7263,8 @@ function updateUiWithState(state) {
   // Render Scanned Setups
   renderScannedSetups(state.scanned_signals || []);
 
-  // Render Closed Trades History
+  // Render Closed Trades History + Insights
+  renderTradeJournalInsights(state.recent_closed_trades || []);
   renderHistoryTable(state.recent_closed_trades || []);
 
   // Update Live Engine Health Banner & Desktop Alerts
@@ -8031,18 +8076,148 @@ async function applyQuickPreset(preset) {
   const cfg = presets[preset];
   if (!cfg) return;
   try {
-    await FinGrowwAuth.request("/api/paper/config", { method: "POST", body: JSON.stringify(cfg) });
-    showToast(`Applied ${preset.replace("_", " ")} preset!`, "success");
-    if (typeof refreshDashboardState === "function") refreshDashboardState();
+    const res = await fetchPaperApi("/api/paper/config", {
+      method: "POST",
+      body: JSON.stringify({ ...cfg, user_name: currentUserName })
+    });
+    if (res && res.error) {
+      showToast("Could not apply preset: " + res.error, "error");
+      return;
+    }
+    if (res && res.state && typeof updateUiWithState === "function") {
+      updateUiWithState(res.state);
+    } else if (typeof refreshDashboardState === "function") {
+      refreshDashboardState();
+    }
+    showToast(`Applied ${preset.replace(/_/g, " ")} preset!`, "success");
   } catch (err) {
     showToast("Could not apply preset: " + (err.message || err), "error");
   }
+}
+
+async function loadUserNotificationsAndBrokerCheck() {
+  try {
+    const res = await fetchPaperApi("/api/v2/users/me/notifications");
+    if (!res || !res.ok) return;
+    const badge = document.getElementById("inboxBadgeCount");
+    const listEl = document.getElementById("userInboxList");
+    const items = res.notifications || [];
+    if (badge) badge.textContent = items.length;
+    if (listEl) {
+      listEl.innerHTML = items.length ? items.map(n => `
+        <div style="padding:7px 0;border-bottom:1px solid rgba(148,163,184,0.12);">
+          <div style="font-weight:700;color:var(--text-main);">${n.title || n.type}</div>
+          <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">${n.message || ""}</div>
+        </div>`).join("") : '<div style="padding:8px 0;">No new broadcasts or ticket updates.</div>';
+    }
+    const bs = res.broker_status || {};
+    const reconBanner = document.getElementById("brokerReconnectBanner");
+    if (reconBanner) {
+      if (bs.reconnect_needed) {
+        reconBanner.style.display = "flex";
+        const rt = document.getElementById("brokerReconnectText");
+        if (rt) rt.textContent = `${bs.broker_name || "Real Broker"} session expired for today. Reconnect to resume REAL auto-trades.`;
+      } else {
+        reconBanner.style.display = "none";
+      }
+    }
+  } catch (_) {}
+}
+
+function toggleUserInbox() {
+  const dd = document.getElementById("userInboxDropdown");
+  if (dd) dd.style.display = (dd.style.display === "block") ? "none" : "block";
+}
+
+function renderTradeJournalInsights(trades) {
+  const host = document.getElementById("historyTableBody")?.closest(".dash-panel") || document.getElementById("historyTableBody")?.parentElement;
+  if (!host) return;
+  let bar = document.getElementById("fgJournalInsightsBar");
+  if (!bar) {
+    bar = document.createElement("div");
+    bar.id = "fgJournalInsightsBar";
+    bar.style.cssText = "display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;padding:10px 12px;background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:10px;font-size:11.5px;";
+    host.insertBefore(bar, host.firstChild);
+  }
+  if (!trades || !trades.length) {
+    bar.innerHTML = `<span style="color:var(--text-muted);">📊 Complete your first trade to unlock AI Journal Insights (Best Hour, Profit Factor &amp; Win Streak).</span>`;
+    return;
+  }
+  let grossWin = 0, grossLoss = 0, wins = 0;
+  const byInst = {};
+  trades.forEach(t => {
+    const p = Number(t.net_pnl || 0);
+    if (p > 0) { grossWin += p; wins += 1; } else { grossLoss += Math.abs(p); }
+    const inst = t.instrument_type || "EQUITY";
+    byInst[inst] = (byInst[inst] || 0) + p;
+  });
+  const pf = grossLoss > 0 ? (grossWin / grossLoss).toFixed(2) : (grossWin > 0 ? "∞" : "0.00");
+  const wr = ((wins / trades.length) * 100).toFixed(1);
+  const bestInst = Object.entries(byInst).sort((a, b) => b[1] - a[1])[0];
+  bar.innerHTML = `
+    <span class="fg-chip fg-chip-info">Trades: ${trades.length} (${wr}% Win)</span>
+    <span class="fg-chip fg-chip-aligned">Profit Factor: ${pf}</span>
+    ${bestInst ? `<span class="fg-chip fg-chip-priority">Best Segment: ${bestInst[0]} (₹${Math.round(bestInst[1]).toLocaleString("en-IN")})</span>` : ""}
+  `;
+}
+
+function maybeShowOnboarding() {
+  const key = `fg_onboarded_${typeof currentUserName !== "undefined" ? currentUserName : "default"}`;
+  try { if (localStorage.getItem(key) === "1") return; } catch (_) { return; }
+  if (document.getElementById("fgOnboardingModal")) return;
+  const m = document.createElement("div");
+  m.id = "fgOnboardingModal";
+  m.style.cssText = "position:fixed;inset:0;z-index:9998;background:rgba(4,9,20,0.8);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px;";
+  m.innerHTML = `
+    <div style="max-width:460px;width:100%;background:var(--bg-card,#0f172a);border:1px solid var(--border-subtle,#24324a);border-radius:14px;padding:20px;color:var(--text-main,#e2e8f0);">
+      <h3 style="margin:0 0 6px;font-size:17px;font-weight:800;">Welcome to FinGroww AI Trading</h3>
+      <p style="font-size:12px;color:var(--text-muted);margin:0 0 14px;">Pick a 1-click starter preset to configure your AI engine in seconds:</p>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;">
+        <button type="button" class="btn btn-sm btn-outline" onclick="applyQuickPreset('SAFE_SWING');closeOnboardingModal()">🛡️ Safe Equity Swing (Conservative CNC)</button>
+        <button type="button" class="btn btn-sm btn-outline" onclick="applyQuickPreset('NIFTY_SCALPER');closeOnboardingModal()">⚡ Nifty Scalper (15m + Dynamic TSL)</button>
+        <button type="button" class="btn btn-sm btn-launch" onclick="applyQuickPreset('OPTIONS_PRO');closeOnboardingModal()">🎯 80%+ Options Pro (Recommended)</button>
+      </div>
+      <div style="text-align:right;">
+        <button type="button" class="btn btn-sm btn-outline" onclick="closeOnboardingModal()">Skip for now</button>
+      </div>
+    </div>`;
+  document.body.appendChild(m);
+}
+
+function closeOnboardingModal() {
+  const key = `fg_onboarded_${typeof currentUserName !== "undefined" ? currentUserName : "default"}`;
+  try { localStorage.setItem(key, "1"); } catch (_) {}
+  const m = document.getElementById("fgOnboardingModal");
+  if (m) m.remove();
+}
+
+function showUpgradePlanModal(msg) {
+  let m = document.getElementById("fgUpgradeModal");
+  if (!m) {
+    m = document.createElement("div");
+    m.id = "fgUpgradeModal";
+    m.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(4,9,20,0.82);display:flex;align-items:center;justify-content:center;padding:16px;";
+    m.innerHTML = `
+      <div style="max-width:420px;width:100%;background:var(--bg-card,#0f172a);border:1px solid #d5a64a;border-radius:14px;padding:20px;color:var(--text-main);">
+        <h3 style="margin:0 0 8px;font-size:16px;font-weight:800;color:#d5a64a;">Upgrade Your FinGroww Plan</h3>
+        <p id="fgUpgradeMsg" style="font-size:12.5px;color:var(--text-muted);margin:0 0 16px;"></p>
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button type="button" class="btn btn-sm btn-outline" onclick="document.getElementById('fgUpgradeModal').style.display='none'">Close</button>
+          <a href="pricing.html" class="btn btn-sm btn-launch">View Pro Plans</a>
+        </div>
+      </div>`;
+    document.body.appendChild(m);
+  }
+  document.getElementById("fgUpgradeMsg").textContent = msg || "This feature requires a Pro Algo Swarm or Enterprise subscription.";
+  m.style.display = "flex";
 }
 
 document.addEventListener("DOMContentLoaded", () => {
   try {
     if (localStorage.getItem("fg_privacy_mode") === "1") togglePrivacyMode();
   } catch (_) {}
+  loadUserNotificationsAndBrokerCheck();
+  setTimeout(maybeShowOnboarding, 1500);
 });
 
 function closeFootprintModal() {
@@ -8086,9 +8261,7 @@ async function openFootprintChart(symbol, side, entryPrice) {
 
   try {
     const fpUrl = `/api/paper/footprint?symbol=${encodeURIComponent(symbol)}&side=${encodeURIComponent(side || "BUY")}`;
-    const data = (typeof FinGrowwAuth !== "undefined" && FinGrowwAuth.request)
-      ? await FinGrowwAuth.request(fpUrl)
-      : await (await fetch(fpUrl)).json();
+    const data = await fetchPaperApi(fpUrl);
     if (!data.ok || !data.bars || !data.bars.length) {
       document.getElementById("fgFpSub").textContent = data.error || "Footprint data unavailable for this symbol right now.";
       document.getElementById("fgFpGrid").innerHTML = "";

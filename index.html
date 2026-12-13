@@ -1020,6 +1020,55 @@
       </div>
     </div>
   </section>
+
+  <!-- Live Market Movers, Top Sectors & Volume Radar -->
+  <section class="fg-section alt-bg" id="marketMovers">
+    <div class="fg-container" style="max-width:1280px;margin:0 auto;padding:0 20px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px;">
+        <div>
+          <h2 style="margin:0;font-size:1.35rem;font-weight:800;color:var(--text-main,#f8fafc);display:flex;align-items:center;gap:8px;">
+            <i class="fa-solid fa-fire-flame-curved" style="color:#f59e0b;"></i> Live Market Movers, Top Sectors &amp; Volume Radar
+          </h2>
+          <div id="homeMoversBreadthMeta" style="font-size:12.5px;color:var(--text-muted,#94a3b8);margin-top:4px;">Loading live NSE Top Gainers, Top Losers, Top Volume &amp; Sector Breadth...</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span id="homeMoversSentimentPill" style="font-size:11px;font-weight:700;padding:4px 10px;border-radius:999px;background:rgba(59,130,246,0.15);color:#60a5fa;">LIVE 30s</span>
+          <button type="button" class="btn btn-sm btn-outline" onclick="loadHomeMarketMovers(true)" style="padding:6px 12px;font-size:12px;">
+            <i class="fa-solid fa-rotate"></i> Refresh Movers
+          </button>
+          <a href="today-options.html#marketMoversSection" class="btn btn-sm btn-launch" style="padding:6px 12px;font-size:12px;">Full Options Radar</a>
+        </div>
+      </div>
+
+      <div style="margin-bottom:18px;">
+        <div style="font-size:11.5px;font-weight:700;color:var(--text-muted,#94a3b8);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px;">Top Performing Sectors (Live)</div>
+        <div id="homeMoversSectorsGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(195px,1fr));gap:10px;"></div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;">
+        <div style="background:var(--bg-card,rgba(15,23,42,0.75));border:1px solid rgba(34,197,94,0.25);border-radius:12px;padding:14px;">
+          <div style="font-size:13px;font-weight:800;color:#22c55e;margin-bottom:8px;display:flex;align-items:center;gap:6px;">
+            <i class="fa-solid fa-arrow-trend-up"></i> Top Gainers (Live)
+          </div>
+          <div id="homeMoversGainersList"></div>
+        </div>
+
+        <div style="background:var(--bg-card,rgba(15,23,42,0.75));border:1px solid rgba(239,68,68,0.25);border-radius:12px;padding:14px;">
+          <div style="font-size:13px;font-weight:800;color:#ef4444;margin-bottom:8px;display:flex;align-items:center;gap:6px;">
+            <i class="fa-solid fa-arrow-trend-down"></i> Top Losers (Live)
+          </div>
+          <div id="homeMoversLosersList"></div>
+        </div>
+
+        <div style="background:var(--bg-card,rgba(15,23,42,0.75));border:1px solid rgba(59,130,246,0.25);border-radius:12px;padding:14px;">
+          <div style="font-size:13px;font-weight:800;color:#60a5fa;margin-bottom:8px;display:flex;align-items:center;gap:6px;">
+            <i class="fa-solid fa-chart-bar"></i> Top Volume &amp; Turnover
+          </div>
+          <div id="homeMoversVolumeList"></div>
+        </div>
+      </div>
+    </div>
+  </section>
 </main>
 
 <!-- Interactive Simulated Execution Modal -->
@@ -1196,7 +1245,89 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     } catch(e) {}
   })();
+
+  loadHomeMarketMovers(false);
+  setInterval(() => loadHomeMarketMovers(false), 30000);
 });
+
+function _fmtHomeVol(v) {
+  const n = Number(v || 0);
+  if (n >= 10000000) return (n / 10000000).toFixed(2) + " Cr";
+  if (n >= 100000) return (n / 100000).toFixed(2) + " L";
+  if (n >= 1000) return (n / 1000).toFixed(1) + " K";
+  return String(Math.round(n));
+}
+
+function _renderHomeMoverRows(items, mode) {
+  if (!items || !items.length) {
+    return '<div style="font-size:12px;color:var(--text-muted,#94a3b8);padding:12px 0;">No live data available right now.</div>';
+  }
+  return items.map((it, idx) => {
+    const up = Number(it.pChange || 0) >= 0;
+    const clr = up ? '#22c55e' : '#ef4444';
+    const sign = up ? '+' : '';
+    const extra = mode === 'volume'
+      ? `Vol: ${_fmtHomeVol(it.volume)} • ₹${Number(it.turnoverCr || 0).toFixed(1)} Cr`
+      : `H: ₹${Number(it.dayHigh || 0).toLocaleString('en-IN')} | L: ₹${Number(it.dayLow || 0).toLocaleString('en-IN')}`;
+    return `
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 6px;border-bottom:1px solid rgba(148,163,184,0.1);font-size:12px;">
+        <div>
+          <div style="font-weight:700;color:var(--text-main,#f8fafc);">${idx + 1}. ${it.symbol}</div>
+          <div style="font-size:10.5px;color:var(--text-muted,#94a3b8);">${it.sector} • ${extra}</div>
+        </div>
+        <div style="text-align:right;font-family:monospace;">
+          <div style="font-weight:800;color:var(--text-main,#f8fafc);">₹${Number(it.lastPrice || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
+          <div style="font-weight:700;color:${clr};">${sign}${Number(it.pChange || 0).toFixed(2)}%</div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+async function loadHomeMarketMovers(force = false) {
+  try {
+    const res = await fetch(`/api/market/movers${force ? '?force=1' : ''}`);
+    const data = await res.json();
+    if (!data || !data.ok) return;
+
+    const br = data.market_breadth || {};
+    const metaEl = document.getElementById('homeMoversBreadthMeta');
+    if (metaEl) {
+      metaEl.textContent = `Advances: ${br.advances ?? 0} | Declines: ${br.declines ?? 0} | Tracked: ${data.count ?? 0} F&O Leaders • Updated: ${data.updated_at || ''}`;
+    }
+    const pillEl = document.getElementById('homeMoversSentimentPill');
+    if (pillEl) {
+      const sent = br.sentiment || 'NEUTRAL';
+      pillEl.textContent = `BREADTH: ${sent}`;
+      pillEl.style.background = sent === 'BULLISH' ? 'rgba(34,197,94,0.18)' : (sent === 'BEARISH' ? 'rgba(239,68,68,0.18)' : 'rgba(59,130,246,0.15)');
+      pillEl.style.color = sent === 'BULLISH' ? '#22c55e' : (sent === 'BEARISH' ? '#ef4444' : '#60a5fa');
+    }
+
+    const secGrid = document.getElementById('homeMoversSectorsGrid');
+    if (secGrid) {
+      secGrid.innerHTML = (data.top_sectors || []).map(sec => {
+        const up = Number(sec.avg_pchange || 0) >= 0;
+        const clr = up ? '#22c55e' : '#ef4444';
+        return `
+          <div style="padding:10px 12px;border-radius:10px;background:var(--bg-card,rgba(15,23,42,0.75));border:1px solid ${up ? 'rgba(34,197,94,0.28)' : 'rgba(239,68,68,0.28)'};">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <span style="font-size:12px;font-weight:800;color:var(--text-main,#f8fafc);">${sec.sector}</span>
+              <span style="font-size:12px;font-weight:800;color:${clr};">${up ? '+' : ''}${Number(sec.avg_pchange || 0).toFixed(2)}%</span>
+            </div>
+            <div style="font-size:10.5px;color:var(--text-muted,#94a3b8);margin-top:4px;">
+              ${sec.gainers}↑ / ${sec.losers}↓ • Lead: <strong>${sec.leader_symbol}</strong> (${sec.leader_pchange >= 0 ? '+' : ''}${sec.leader_pchange}%)
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    const gEl = document.getElementById('homeMoversGainersList');
+    const lEl = document.getElementById('homeMoversLosersList');
+    const vEl = document.getElementById('homeMoversVolumeList');
+    if (gEl) gEl.innerHTML = _renderHomeMoverRows(data.top_gainers, 'gainers');
+    if (lEl) lEl.innerHTML = _renderHomeMoverRows(data.top_losers, 'losers');
+    if (vEl) vEl.innerHTML = _renderHomeMoverRows(data.top_volume, 'volume');
+  } catch (_) {}
+}
 </script>
 
 </body>

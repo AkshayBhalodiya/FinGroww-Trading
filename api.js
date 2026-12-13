@@ -55,7 +55,14 @@
 
     let hosts = [VERCEL_PROXY_API, PRIMARY_RENDER_URL, CUSTOM_DOMAIN_API];
     if (isLocalBackendServed) {
-      hosts = ["", LOCAL_DEV_API, VERCEL_PROXY_API, PRIMARY_RENDER_URL, CUSTOM_DOMAIN_API];
+      hosts = ["", LOCAL_DEV_API];
+      try {
+        const cached = sessionStorage.getItem(CACHE_STORAGE_KEY);
+        if (cached && !cached.includes("127.0.0.1") && !cached.includes("localhost")) {
+          sessionStorage.removeItem(CACHE_STORAGE_KEY);
+          activeWorkingHost = null;
+        }
+      } catch (_) {}
     } else if (isVercelServed) {
       hosts = ["", PRIMARY_RENDER_URL, CUSTOM_DOMAIN_API];
     } else if (isRenderServed) {

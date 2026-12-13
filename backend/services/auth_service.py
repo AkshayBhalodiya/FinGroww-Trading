@@ -744,6 +744,17 @@ def _invalidate_token_cache(user_id: Optional[str] = None, session_id: Optional[
             _ACCESS_TOKEN_CACHE.pop(k, None)
 
 
+def invalidate_user_token_cache(user_id: Optional[str] = None) -> None:
+    """Evicts cached access tokens for a user (or all users) on suspension/revocation."""
+    with _ACCESS_TOKEN_CACHE_LOCK:
+        if not user_id:
+            _ACCESS_TOKEN_CACHE.clear()
+            return
+        to_del = [k for k, (_, u) in _ACCESS_TOKEN_CACHE.items() if u.get("user_id") == user_id]
+        for k in to_del:
+            _ACCESS_TOKEN_CACHE.pop(k, None)
+
+
 def get_user_from_access_token(token: str) -> Optional[Dict[str, Any]]:
     if not token:
         return None

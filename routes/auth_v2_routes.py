@@ -252,3 +252,69 @@ def v2_revoke_session(user, session_id):
 def v2_login_history(user):
     history = auth_service.get_login_history(user["user_id"])
     return jsonify({"ok": True, "count": len(history), "history": history})
+
+
+@auth_v2_bp.get("/api/v2/users/me/notifications")
+@require_jwt_auth
+def v2_user_notifications(user):
+    """Returns active admin broadcasts, support ticket replies, and broker reconnect status for the user."""
+    from backend.database import db_manager
+    uid = user["user_id"]
+    profile_name = (user.get("trading_profile_name") or user.get("username") or user.get("full_name") or "Akshay").strip()
+
+    broadcasts = []
+    try:
+        rows = list(db_manager.collection("admin_broadcasts").find({}, {"_id": 0}))
+        rows.sort(key=lambda r: str(r.get("created_at") or ""), reverse=True)
+        for b in rows[:8]:
+            broadcasts.append({
+                "id": b.get("broadcast_id") or b.get("id"),
+                "type": "BROADCAST",
+                "title": b.get("title") or "Platform Announcement",
+                "message": b.get("message") or "",
+                "severity": b.get("severity") or "info",
+                "created_at": b.get("created_at") or "",
+            })
+    except Exception:
+        pass
+
+    ticket_updates = []
+    try:
+        t_rows = list(db_manager.collection("support_tickets").find({"user_id": uid}, {"_id": 0}))
+        for t in t_rows:
+            replies = t.get("replies") or []
+            if replies or t.get("status") in ("investigating", "resolved"):
+                last_msg = replies[-1].get("message") if replies else f"Ticket status: {t.get('status')}"
+                ticket_updates.append({
+                    "id": t.get("ticket_id"),
+                    "type": "TICKET_UPDATE",
+                    "title": f"Support: {t.get('subject') or 'Ticket Update'}",
+                    "message": last_msg,
+                    "status": t.get("status"),
+                    "created_at": t.get("updated_at") or t.get("created_at") or "",
+                })
+    except Exception:
+        pass
+
+    broker_status = {"trading_mode": "PAPER", "broker_connected": False, "broker_name": None, "reconnect_needed": False}
+    try:
+        from brokers import broker_manager
+        tmode = broker_manager.get_trading_mode(profile_name)
+        cli = broker_manager.get_client(profile_name)
+        is_conn = bool(cli and cli.is_connected)
+        broker_status = {
+            "trading_mode": tmode,
+            "broker_connected": is_conn,
+            "broker_name": getattr(cli, "broker_name", None) if cli else None,
+            "reconnect_needed": (tmode == "REAL" and not is_conn),
+        }
+    except Exception:
+        pass
+
+    items = broadcasts + ticket_updates
+    return jsonify({
+        "ok": True,
+        "count": len(items),
+        "notifications": items,
+        "broker_status": broker_status,
+    })

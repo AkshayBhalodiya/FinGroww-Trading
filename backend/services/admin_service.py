@@ -242,6 +242,11 @@ def update_user_status(actor: Dict[str, Any], target_user_id: str, new_status: s
             {"user_id": target_user_id},
             {"$set": {"is_revoked": True, "revoked_at": _now_iso()}},
         )
+        try:
+            from backend.services.auth_service import invalidate_user_token_cache
+            invalidate_user_token_cache(target_user_id)
+        except Exception:
+            pass
 
     record_audit_log(
         actor["user_id"],
