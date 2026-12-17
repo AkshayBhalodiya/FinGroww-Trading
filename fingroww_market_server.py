@@ -603,6 +603,64 @@ def quote_from_yahoo(symbol):
 _groww_blocked_until = 0.0
 
 
+def _parse_exchange_epoch(raw, fallback=None):
+    """Groww's `tsInMillis` is actually epoch SECONDS (sometimes ms). Returns epoch seconds or fallback."""
+    try:
+        val = float(raw)
+    except (TypeError, ValueError):
+        return fallback
+    if val > 1e12:
+        return val / 1000.0
+    if val > 1e9:
+        return val
+    return fallback
+
+
+GROWW_INDEX_CODES = {
+    "NIFTY 50": "NIFTY", "NIFTY": "NIFTY",
+    "NIFTY BANK": "BANKNIFTY", "BANK NIFTY": "BANKNIFTY", "BANKNIFTY": "BANKNIFTY",
+    "FINNIFTY": "FINNIFTY",
+}
+
+
+def quote_from_groww_index(symbol):
+    """Live NSE index value from Groww with the exchange's own tick timestamp (works from cloud IPs)."""
+    global _groww_blocked_until
+    code = GROWW_INDEX_CODES.get(normalize_symbol(symbol)) or GROWW_INDEX_CODES.get(str(symbol).upper().strip())
+    if not code or time.time() < _groww_blocked_until:
+        return None
+    try:
+        url = f"https://groww.in/v1/api/stocks_data/v1/accord_points/exchange/NSE/segment/CASH/latest_indices_ohlc/{code}"
+        r = requests.get(url, headers={**HEADERS, "Accept": "application/json"}, timeout=1.5)
+        if r.status_code in (401, 403, 429):
+            _groww_blocked_until = time.time() + 120.0
+            return None
+        if r.status_code != 200:
+            return None
+        d = r.json() or {}
+        value = float(d.get("value") or 0.0)
+        if value <= 0:
+            return None
+        now_ts = time.time()
+        return {
+            "source": "Groww NSE Live",
+            "symbol": symbol,
+            "company": symbol,
+            "lastPrice": value,
+            "change": d.get("dayChange"),
+            "pChange": d.get("dayChangePerc"),
+            "open": d.get("open"),
+            "dayHigh": d.get("high"),
+            "dayLow": d.get("low"),
+            "previousClose": d.get("close"),
+            "timestamp": time.strftime("%d-%b-%Y %H:%M:%S IST"),
+            "exchange_timestamp": _parse_exchange_epoch(d.get("tsInMillis"), fallback=0.0),
+            "fetched_at": now_ts,
+        }
+    except Exception:
+        return None
+
+
 def quote_from_groww(symbol):
     """Fetches real-time NSE equity LTP & OHLC from Groww's live CASH feed."""
     global _groww_blocked_until
@@ -624,11 +682,9 @@ def quote_from_groww(symbol):
         if ltp is None or float(ltp) <= 0:
             return None
         now_ts = time.time()
-        exch_ts = d.get("tsInMillis")
-        if exch_ts and float(exch_ts) > 1e12:
-            exch_ts = float(exch_ts) / 1000.0
-        else:
-            exch_ts = now_ts
+        # For equities this is the trading-date marker (midnight IST, in seconds). Keeping the real value
+        # instead of replacing it with "now" lets freshness checks reject a previous session's price.
+        exch_ts = _parse_exchange_epoch(d.get("tsInMillis"), fallback=0.0)
         return {
             "source": "NSE",
             "symbol": sym,
@@ -761,9 +817,12 @@ def resolve_live_quote(symbol):
     def _fetch_live():
         quote = None
         try:
-            if symbol in INDEX_ALIASES or symbol in ("NIFTY 50", "NIFTY BANK"):
+            if symbol in INDEX_ALIASES or symbol in ("NIFTY 50", "NIFTY BANK") or symbol in GROWW_INDEX_CODES:
                 if is_nse_supported():
                     quote = quote_from_nse_index(symbol)
+                if not quote or not quote.get("lastPrice"):
+                    # NSE blocks cloud IPs (Render): use Groww's live NSE index feed with real exchange time
+                    quote = quote_from_groww_index(symbol)
             elif symbol == "SENSEX":
                 quote = None
             else:
@@ -788,14 +847,12 @@ def resolve_paper_quote(symbol):
     quote = resolve_live_quote(symbol)
     if not quote or not quote.get("lastPrice"):
         try:
+            # Display-only fallback. It keeps Yahoo's own source label and market timestamp, so the
+            # engine's freshness checks correctly refuse to trade or mark positions on it. (It used to be
+            # relabelled "NSE" with a fake "now" timestamp, so delayed/holiday prices looked live.)
             quote = quote_from_yahoo(symbol)
-            if quote and quote.get("lastPrice"):
-                now_ts = time.time()
-                quote["source"] = "NSE"
-                quote["fetched_at"] = now_ts
-                quote["exchange_timestamp"] = now_ts
         except Exception:
-            pass
+            quote = None
     if not quote or not quote.get("lastPrice"):
         norm = normalize_symbol(symbol)
         spot = DEFAULT_SPOTS.get(norm) or DEFAULT_SPOTS.get(norm.upper()) or 25350.0
@@ -829,6 +886,45 @@ def paper_chart_resolver(symbol, interval="15m", range_="5d"):
                     paper_chart_cache.pop(k, None)
             paper_chart_cache[cache_key] = {"fetched_at": time.time(), "rows": rows}
     return rows
+
+
+_trading_day_probe = {"date": None, "result": None, "checked_at": 0.0}
+_trading_day_probe_lock = threading.Lock()
+
+
+def _nse_traded_today(ist):
+    """
+    True if the latest NIFTY tick is from today's IST date, False if it is from an earlier day
+    (exchange holiday / closure), None if it cannot be determined.
+    A confirmed trading day is cached for the day; a "not traded" answer is re-checked every 60s,
+    so a feed that is a moment late at 09:15 only delays the open briefly.
+    """
+    if ist.hour * 60 + ist.minute < 9 * 60 + 15:
+        return None
+    today = ist.date()
+    now = time.time()
+    with _trading_day_probe_lock:
+        cached = dict(_trading_day_probe)
+    if cached["date"] == today and (cached["result"] is True or (now - cached["checked_at"] < 60.0)):
+        return cached["result"]
+
+    tick_epoch = None
+    q = quote_from_groww_index("NIFTY 50")
+    if q and float(q.get("exchange_timestamp") or 0) > 0:
+        tick_epoch = float(q["exchange_timestamp"])
+    else:
+        _rows, meta = fetch_yahoo_chart("^NSEI", "5m", "1d")
+        tick_epoch = _parse_exchange_epoch(meta.get("regularMarketTime")) if meta else None
+
+    if not tick_epoch:
+        return None
+    tick_day = (datetime.fromtimestamp(tick_epoch, timezone.utc) + timedelta(hours=5, minutes=30)).date()
+    result = tick_day == today
+    with _trading_day_probe_lock:
+        _trading_day_probe.update({"date": today, "result": result, "checked_at": now})
+    if not result:
+        app.logger.warning("No NSE index ticks today (last tick %s): treating market as closed (holiday).", tick_day)
+    return result
 
 
 def get_nse_market_status():
@@ -875,13 +971,22 @@ def get_nse_market_status():
         ),
         None,
     )
+    closed_reason = None
     if capital_market:
         exchange_open = bool(str(capital_market.get("marketStatus") or "").strip().lower() == "open")
         source = "NSE official market status"
     else:
-        # Fallback to IST regular trading session schedule (Mon-Fri 09:15 - 15:30 IST) when NSE direct API is unreachable from cloud IPs
+        # NSE's API is unreachable from cloud IPs (Render). The weekday schedule alone treats exchange
+        # holidays as open, so confirm from the live index feed that NSE actually traded today.
         exchange_open = regular_session
         source = "IST Market Hours Schedule (Fallback)"
+        traded_today = _nse_traded_today(ist) if regular_session else None
+        if traded_today is False:
+            exchange_open = False
+            source = "Live index feed (no NSE trading today)"
+            closed_reason = "No NSE trading detected today (exchange holiday or closure)."
+        elif traded_today is True:
+            source = "Live index feed (NSE trading confirmed today)"
 
     is_open = exchange_open and regular_session
     status = {
@@ -891,7 +996,7 @@ def get_nse_market_status():
         "trade_date": (capital_market or {}).get("tradeDate") or ist.strftime("%d-%b-%Y"),
         "reason": (
             None if is_open else
-            "NSE regular trading session is closed."
+            (closed_reason or "NSE regular trading session is closed.")
         ),
     }
     paper_market_cache.update({"at": now, "status": status})

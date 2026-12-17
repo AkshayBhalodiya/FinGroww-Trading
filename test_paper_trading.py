@@ -710,6 +710,7 @@ class TestPaperTradingEngine(unittest.TestCase):
     def test_16_live_quote_resolver_does_not_fall_back(self):
         fingroww_market_server.paper_live_quote_cache.pop("RELIANCE", None)
         with patch.object(fingroww_market_server, "quote_from_nse_equity", return_value=None), \
+             patch.object(fingroww_market_server, "quote_from_groww", return_value=None), \
              patch.object(fingroww_market_server, "quote_from_yahoo") as yahoo_fallback:
             quote = fingroww_market_server.resolve_live_quote("RELIANCE")
 
