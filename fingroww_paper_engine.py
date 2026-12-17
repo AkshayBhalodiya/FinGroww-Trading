@@ -400,7 +400,12 @@ def evaluate_timewise_profit_metrics(setup, current_live_quote=None):
     }
 
 
-TEST_PROFILE_PREFIXES = ("UnitTest_", "E2E_", "CC_", "AutoTradeLiveCheck", "RestApi_")
+_VALID_PROFILE_NAME = re.compile(r"[\w .@-]{1,64}")
+TEST_PROFILE_PREFIXES = (
+    "UnitTest_", "E2E_", "CC_", "AutoTradeLiveCheck", "RestApi_", "Persistence_",
+    "fullflow", "Full Flow Trader (dupname", "dash_full", "ApiUser", "Race Tester (race",
+    "TestManualTrader",
+)
 OPTION_INSTRUMENT_TYPES = ("INDEX_OPTIONS", "STOCK_OPTIONS")
 LEADERBOARD_PERIODS = ("today", "week", "month", "all")
 
@@ -3476,6 +3481,7 @@ class PaperTradingEngine:
         self.option_quote_resolver = option_quote_resolver
         self.last_scan_at = 0.0
         self.last_skip_reason = None
+        self.last_rejection_counts = {}
         self.last_skip_at = 0.0
         self.last_auto_trade_at = 0.0
         self.last_scan_duration_sec = 0.0
@@ -4268,6 +4274,7 @@ class PaperTradingEngine:
             state = self.session.get_state()
             state["engine_health"] = {
                 "last_skip_reason": self.last_skip_reason,
+                "last_rejection_counts": dict(getattr(self, "last_rejection_counts", {}) or {}),
                 "last_skip_at": self.last_skip_at,
                 "last_auto_trade_at": self.last_auto_trade_at,
                 "last_scan_at": self.last_scan_at,
@@ -4400,26 +4407,43 @@ class PaperTradingEngine:
                         max_same_side = max(2, int(max_pos_cfg * 0.7)) if max_pos_cfg >= 4 else max_pos_cfg
 
                         viable_setups = []
+                        rejected = {}
+
+                        def _reject(reason):
+                            rejected[reason] = rejected.get(reason, 0) + 1
+
                         for s in setups:
-                            if s.get("status") != "VALIDATED" or s.get("symbol") in open_symbols:
+                            if s.get("status") != "VALIDATED":
+                                _reject("not validated")
+                                continue
+                            if s.get("symbol") in open_symbols:
+                                _reject("already open")
                                 continue
                             if s.get("timewise_metrics", {}).get("is_exhausted", False):
+                                _reject("move exhausted")
                                 continue
                             if (now_tick - float(s.get("scanned_at") or now_tick)) > 300:
+                                _reject("stale >300s")
                                 continue
                             c_base = str(s.get("base_symbol") or s.get("symbol") or "").upper()
                             if (now_tick - float(sl_cooldowns.get(c_base, 0.0))) < 1200.0:
+                                _reject("SL cooldown")
                                 continue
                             c_sec = _sector_map.get(c_base)
                             if c_sec and sector_counts.get(c_sec, 0) >= 2:
+                                _reject("sector cap")
                                 continue
                             c_side = str(s.get("side") or "BUY").upper()
                             if len(self.session.positions) >= 3 and side_counts.get(c_side, 0) >= max_same_side:
+                                _reject("same-side cap")
                                 continue
                             viable_setups.append(s)
+                        self.last_rejection_counts = rejected
                         if can_trade and not viable_setups and market_is_open:
                             skip_msg = (
-                                "All scanned setups are already open, exhausted, or stale (>300s)."
+                                f"0 of {len(setups)} setups usable — "
+                                + ", ".join(f"{k}: {v}" for k, v in sorted(rejected.items(), key=lambda kv: -kv[1]))
+                                + "."
                                 if setups else
                                 "No setups passed quantitative confluence (>=60) or fresh quote checks."
                             )
@@ -4471,6 +4495,7 @@ class PaperTradingEngine:
 
             state = self.session.get_state()
             state["engine_health"] = {
+                "last_rejection_counts": dict(getattr(self, "last_rejection_counts", {}) or {}),
                 "last_skip_reason": self.last_skip_reason,
                 "last_skip_at": self.last_skip_at,
                 "last_auto_trade_at": self.last_auto_trade_at,
@@ -5035,6 +5060,8 @@ class MultiUserPaperSessionManager:
         uname = (user_name or "").strip()
         if not uname:
             return None, "Profile name cannot be empty."
+        if not _VALID_PROFILE_NAME.fullmatch(uname):
+            return None, "Profile name may only contain letters, numbers, spaces and . _ - @ (max 64 characters)."
         with self._manager_lock:
             with _DATASTORE_LOCK:
                 in_local = uname in LOCAL_USER_DATASTORE["profiles"]

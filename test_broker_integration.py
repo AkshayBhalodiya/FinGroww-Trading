@@ -14,6 +14,7 @@ from fingroww_market_server import app
 
 class TestBrokerIntegration(unittest.TestCase):
     def setUp(self):
+        app.testing = True
         self.client = app.test_client()
         self.user = "UnitTest_BrokerTrader"
         broker_manager.disconnect_broker(self.user)

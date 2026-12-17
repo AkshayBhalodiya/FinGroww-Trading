@@ -22,6 +22,10 @@ load_dotenv()
 
 logger = logging.getLogger("FinGrowwServer")
 
+from backend.net_security import (
+    ACCOUNT_LIMITS, allowed_origin, auth_limiter, client_ip, issue_stream_ticket, resolve_stream_ticket,
+)
+
 app = Flask(__name__, static_folder=".", static_url_path="")
 
 # Ultra-fast WSGI health check fast-path so Render's 5s probe never waits on Flask/locks/Mongo
@@ -115,7 +119,10 @@ def _init_mongo_connection():
         client_candidates = []
         if ca_file:
             client_candidates.append(("certifi-ca", {"tlsCAFile": ca_file, **base_mongo_options}))
-        client_candidates.append(("tls-permissive", {"tlsAllowInvalidCertificates": True, **base_mongo_options}))
+        # Retry with a longer timeout instead of disabling certificate checks (MITM risk).
+        client_candidates.append(("certifi-ca-retry", {**({"tlsCAFile": ca_file} if ca_file else {}), **base_mongo_options, "serverSelectionTimeoutMS": 5000, "connectTimeoutMS": 5000}))
+        if os.getenv("FINGROWW_ALLOW_INSECURE_MONGO") == "1":
+            client_candidates.append(("tls-permissive", {"tlsAllowInvalidCertificates": True, **base_mongo_options}))
 
         last_mongo_err = None
         for mode_name, client_kwargs in client_candidates:
@@ -256,9 +263,11 @@ def block_private_static_files():
 @app.before_request
 def handle_preflight():
     if request.method == "OPTIONS":
-        origin = request.headers.get("Origin") or "*"
+        origin = allowed_origin(request.headers.get("Origin"))
         resp = Response()
-        resp.headers["Access-Control-Allow-Origin"] = origin
+        resp.headers["Vary"] = "Origin"
+        if origin:
+            resp.headers["Access-Control-Allow-Origin"] = origin
         resp.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS, PUT, DELETE, PATCH"
         resp.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization, Pragma, Cache-Control, X-Requested-With, Origin, Accept"
         resp.headers["Access-Control-Max-Age"] = "86400"
@@ -283,6 +292,7 @@ def add_cors(resp):
     resp.headers.setdefault("X-Content-Type-Options", "nosniff")
     resp.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
     resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    resp.headers.setdefault("Content-Security-Policy", "object-src 'none'; base-uri 'self'; frame-ancestors 'self'")
     if request.path.startswith("/api/"):
         _sre_metrics["total_api_requests"] += 1
         if resp.status_code >= 500:
@@ -293,8 +303,10 @@ def add_cors(resp):
         if resp.status_code >= 500:
             app.logger.warning("HTTP %s on %s %s [CF-Ray: %s]", resp.status_code, request.method, request.path, cf_ray)
 
-    origin = request.headers.get("Origin") or "*"
-    resp.headers["Access-Control-Allow-Origin"] = origin
+    origin = allowed_origin(request.headers.get("Origin"))
+    if origin:
+        resp.headers["Access-Control-Allow-Origin"] = origin
+    resp.headers.add("Vary", "Origin")
     resp.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS, PUT, DELETE, PATCH"
     resp.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization, Pragma, Cache-Control, X-Requested-With, Origin, Accept"
     if resp.mimetype in ("text/html", "application/javascript", "text/javascript"):
@@ -344,7 +356,8 @@ def handle_exception(e):
         app.logger.exception("Unhandled error on %s %s", request.method, request.path)
         resp = jsonify({"ok": False, "error": "Internal server error", "type": "InternalServerError"})
     resp.status_code = code
-    resp.headers["Access-Control-Allow-Origin"] = origin
+    if origin:
+        resp.headers["Access-Control-Allow-Origin"] = origin
     resp.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS, PUT, DELETE, PATCH"
     resp.headers["Access-Control-Allow-Headers"] = "Content-Type, Authorization, Pragma, Cache-Control, X-Requested-With, Origin, Accept"
     return resp
@@ -2106,8 +2119,8 @@ def get_user_session_and_engine(req):
     token = None
     if auth_header.startswith("Bearer "):
         token = auth_header.split(" ", 1)[1].strip()
-    elif req.path == "/api/paper/stream" and req.args.get("token"):
-        token = req.args.get("token", "").strip()
+    elif req.path == "/api/paper/stream" and req.args.get("ticket"):
+        token = resolve_stream_ticket(req.args.get("ticket"))
 
     if token:
         try:
@@ -2145,6 +2158,15 @@ def get_user_session_and_engine(req):
     if not user_name or user_name == "Akshay":
         user_name = req.args.get("user") or req.args.get("user_name") or req.args.get("user_id") or user_name
     return paper_manager.get_session(user_name)
+
+
+@app.post("/api/paper/stream-ticket")
+def paper_stream_ticket():
+    auth_header = request.headers.get("Authorization", "")
+    token = auth_header.split(" ", 1)[1].strip() if auth_header.startswith("Bearer ") else ""
+    if not token:
+        return jsonify({"ok": False, "error": "Authentication required"}), 401
+    return jsonify({"ok": True, "ticket": issue_stream_ticket(token), "expires_in": 60})
 
 
 @app.get("/api/health")
@@ -2291,7 +2313,13 @@ def enforce_strict_authentication():
     if not request.path.startswith("/api/"):
         return None
     if request.path in ("/api/v2/auth/login", "/api/v2/auth/register", "/api/v2/auth/forgot-password") and not app.testing:
-        ip = request.headers.get("X-Forwarded-For", request.remote_addr or "unknown").split(",")[0].strip()
+        ip = client_ip(request)
+        acct_limit = ACCOUNT_LIMITS.get(request.path)
+        if acct_limit:
+            body = request.get_json(silent=True) or {}
+            email = str(body.get("email") or "").strip().lower()
+            if email and not auth_limiter.hit(f"{request.path}|{email}", *acct_limit):
+                return jsonify({"ok": False, "error": "Too many attempts for this account. Please wait 15 minutes."}), 429
         now_rl = time.time()
         with _auth_rate_lock:
             hits = [t for t in _auth_rate_buckets.get(ip, []) if now_rl - t < 60.0]
@@ -2308,8 +2336,8 @@ def enforce_strict_authentication():
     auth_header = request.headers.get("Authorization", "")
     if auth_header.startswith("Bearer "):
         token = auth_header.split(" ", 1)[1].strip()
-    elif request.path == "/api/paper/stream" and request.args.get("token"):
-        token = request.args.get("token", "").strip()
+    elif request.path == "/api/paper/stream" and request.args.get("ticket"):
+        token = resolve_stream_ticket(request.args.get("ticket"))
 
     if token:
         from backend.services.auth_service import get_user_from_access_token

@@ -28,10 +28,8 @@ auth_v2_bp = Blueprint("auth_v2_api", __name__)
 
 
 def _client_ip() -> str:
-    fwd = request.headers.get("X-Forwarded-For")
-    if fwd:
-        return fwd.split(",")[0].strip()
-    return request.remote_addr or "unknown"
+    from backend.net_security import client_ip
+    return client_ip(request)
 
 
 def _validation_error_response(exc: ValidationError):

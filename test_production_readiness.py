@@ -13,8 +13,11 @@ import unittest
 import requests
 import time
 
-BASE_URL = "http://127.0.0.1:8787"
+import os
+BASE_URL = os.getenv("FINGROWW_LIVE_BASE_URL", "")
 
+
+@unittest.skipUnless(BASE_URL, "Smoke test against a running server; set FINGROWW_LIVE_BASE_URL to run it.")
 class TestFinGrowwProductionReadiness(unittest.TestCase):
 
     def test_01_server_health(self):

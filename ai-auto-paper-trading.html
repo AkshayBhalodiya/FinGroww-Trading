@@ -5599,7 +5599,7 @@ function showToast(message, type = "info") {
   item.className = "toast-item";
   const icon = type === "error" ? "fa-circle-xmark" : (type === "success" ? "fa-circle-check" : "fa-info-circle");
   const color = type === "error" ? "var(--accent-red)" : (type === "success" ? "var(--accent-green)" : "var(--accent-blue)");
-  item.innerHTML = `<i class="fa-solid ${icon}" style="color:${color};font-size:16px;"></i> <span>${message}</span>`;
+  item.innerHTML = `<i class="fa-solid ${icon}" style="color:${color};font-size:16px;"></i> <span>${escapeHtml(message)}</span>`;
   container.appendChild(item);
   setTimeout(() => {
     item.style.opacity = "0";
@@ -6731,7 +6731,7 @@ async function loadProfilesList() {
       const styleLabel = p.trading_style || "PORTFOLIO";
       const instShort = (p.instruments || []).map(formatInstrumentLabel).join(", ");
       const displayLabel = (!allowed && u && u.full_name) ? u.full_name : p.user_name;
-      return `<option value="${p.user_name}" ${isSel}>${displayLabel} (${styleLabel} • ${instShort || 'All'})</option>`;
+      return `<option value="${escapeHtml(p.user_name)}" ${isSel}>${escapeHtml(displayLabel)} (${escapeHtml(styleLabel)} • ${escapeHtml(instShort || 'All')})</option>`;
     }).join("");
     if (current) sel.value = current;
     applyRoleSwitchLockUI();
@@ -7055,7 +7055,7 @@ function renderLeaderboardCurrentPage() {
       <td style="text-align:center;">${rankBadge}</td>
       <td>
         <div style="display:flex;align-items:center;gap:8px;">
-          <strong style="color:var(--text-main);font-size:13.5px;">${p.user_name}</strong>
+          <strong style="color:var(--text-main);font-size:13.5px;">${escapeHtml(p.user_name)}</strong>
           ${isCurrent ? '<span style="font-size:10px;padding:1px 6px;border-radius: var(--radius-pill);background:var(--accent-blue-dim);color:var(--accent-blue);font-weight:800;">YOU</span>' : ''}
         </div>
         <div style="font-size:11px;color:var(--text-dim);">${p.badge || 'Trader'}</div>
@@ -7093,7 +7093,7 @@ function renderLeaderboardCurrentPage() {
         ${isCurrent ? 
           '<span style="font-size:11px;color:var(--accent-blue);font-weight:700;">Active</span>' : 
           (isAdminCanSwitch()
-            ? `<button type="button" class="btn btn-sm btn-outline" onclick="switchUserProfile('${p.user_name}', this)" style="padding:3px 10px;font-size:11px;">
+            ? `<button type="button" class="btn btn-sm btn-outline" data-user="${escapeHtml(p.user_name)}" onclick="switchUserProfile(this.dataset.user, this)" style="padding:3px 10px;font-size:11px;">
                 <i class="fa-solid fa-arrow-right-arrow-left"></i> Switch
               </button>`
             : '<span style="font-size:11px;color:var(--text-dim);font-weight:600;"><i class="fa-solid fa-eye"></i> View Only</span>')
@@ -7439,7 +7439,7 @@ function renderActivePositions(positions) {
               ? '<span style="font-size:9.5px;padding:1px 5px;border-radius: var(--radius-sm);background:rgba(213, 166, 74, 0.2);color: var(--accent-gold-ink, #17243B);font-weight:800;"><i class="fa-solid fa-user"></i> Manual</span>'
               : '<span style="font-size:9.5px;padding:1px 5px;border-radius: var(--radius-sm);background:rgba(213, 166, 74, 0.2);color: var(--accent-gold-ink, #17243B);font-weight:800;"><i class="fa-solid fa-robot"></i> AI Auto</span>'}
           </div>
-          <div style="font-size:11px;color:var(--text-dim);">${pos.name}</div>
+          <div style="font-size:11px;color:var(--text-dim);">${escapeHtml(pos.name)}</div>
           <div title="${pos.signal_rationale || ''}" style="font-size:10px;color:var(--accent-blue);">${pos.strategy || 'Paper trade'}</div>
         </td>
         <td>
@@ -7524,7 +7524,7 @@ function renderTerminalLogs(logs) {
       <div class="stream-row">
         <span class="stream-time">${timeStr}</span>
         <span class="stream-type ${typeClass}">${l.type}</span>
-        <span class="stream-msg">${l.message}</span>
+        <span class="stream-msg">${escapeHtml(l.message)}</span>
       </div>`;
   }).join("");
 }
@@ -7785,7 +7785,7 @@ function renderHistoryCurrentPage() {
           ${t.exit_reason === 'TIME_EXPIRED' ? '<span style="font-weight:700;padding:2px 6px;border-radius: var(--radius-sm);background:rgba(213, 166, 74, 0.15);color:var(--accent-gold);border:1px solid rgba(213, 166, 74, 0.3);"><i class="fa-solid fa-clock"></i> TIME_EXPIRED</span>' :
             (t.exit_reason === 'BREAKEVEN_STOP_HIT' ? '<span style="font-weight:700;padding:2px 6px;border-radius: var(--radius-sm);background:rgba(213, 166, 74, 0.15);color:var(--accent-blue);border:1px solid rgba(213, 166, 74, 0.3);"><i class="fa-solid fa-shield-halved"></i> BREAKEVEN</span>' :
             (t.exit_reason === 'TRAILING_STOP_PROFIT_HIT' ? '<span style="font-weight:700;padding:2px 6px;border-radius: var(--radius-sm);background:rgba(213, 166, 74, 0.15);color:var(--accent-green);border:1px solid rgba(213, 166, 74, 0.3);"><i class="fa-solid fa-lock"></i> TRAIL_PROFIT</span>' :
-            `<span style="color:var(--text-muted);">${t.exit_reason}</span>`))}
+            `<span style="color:var(--text-muted);">${escapeHtml(t.exit_reason)}</span>`))}
         </td>
         <td title="${t.signal_rationale || ''}" style="font-size:11.5px;color:var(--text-dim);">${t.strategy}</td>
         <td>
@@ -8127,7 +8127,7 @@ async function loadUserNotificationsAndBrokerCheck() {
       listEl.innerHTML = items.length ? items.map(n => `
         <div style="padding:7px 0;border-bottom:1px solid rgba(148,163,184,0.12);">
           <div style="font-weight:700;color:var(--text-main);">${n.title || n.type}</div>
-          <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">${n.message || ""}</div>
+          <div style="font-size:11px;color:var(--text-muted);margin-top:2px;">${escapeHtml(n.message || "")}</div>
         </div>`).join("") : '<div style="padding:8px 0;">No new broadcasts or ticket updates.</div>';
     }
     const bs = res.broker_status || {};
@@ -8523,7 +8523,7 @@ async function openCandlestickChart(symbol, entryPrice, targetPrice, stopLoss, s
 
   } catch(err) {
     console.error("Candlestick chart error:", err);
-    if (loading) loading.innerHTML = `<span style="color: var(--text-dim);">Could not load candles: ${err.message}</span>`;
+    if (loading) loading.innerHTML = `<span style="color: var(--text-dim);">Could not load candles: ${escapeHtml(err.message)}</span>`;
   }
 }
 
@@ -8562,14 +8562,31 @@ async function resetCircuitBreaker() {
   }
 }
 
+function escapeHtml(v) {
+  return String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
 let sseEventSource = null;
-function initSSEConnection() {
+let sseRetryTimer = null;
+async function initSSEConnection() {
   if (!window.EventSource) return;
   if (sseEventSource) {
     try { sseEventSource.close(); } catch(e) {}
     sseEventSource = null;
   }
-  const streamPath = `/api/paper/stream?user=${encodeURIComponent(currentUserName)}`;
+  const accessToken = localStorage.getItem("fg_access_token");
+  if (!accessToken || window.__fgAuthDead) return;
+  const ticketPath = "/api/paper/stream-ticket";
+  const ticketUrl = window.FinGrowwApi && typeof window.FinGrowwApi.buildUrl === "function"
+    ? window.FinGrowwApi.buildUrl(ticketPath) : ticketPath;
+  let ticket = null;
+  try {
+    const r = await fetch(ticketUrl, { method: "POST", headers: { "Authorization": `Bearer ${accessToken}` } });
+    if (r.ok) ticket = (await r.json()).ticket;
+  } catch (_) {}
+  if (!ticket) return;  // polling keeps the UI updated
+  const streamPath = `/api/paper/stream?ticket=${encodeURIComponent(ticket)}`;
   const url = window.FinGrowwApi && typeof window.FinGrowwApi.buildUrl === "function"
     ? window.FinGrowwApi.buildUrl(streamPath)
     : streamPath;
@@ -8589,9 +8606,12 @@ function initSSEConnection() {
   sseEventSource.onerror = () => {
     const badge = document.getElementById("sseStatusBadge");
     if (badge) badge.style.display = "none";
-    if (window.__fgAuthDead || !localStorage.getItem("fg_access_token")) {
-      try { sseEventSource.close(); } catch (_) {}
-      sseEventSource = null;
+    // Tickets expire after 60s, so never let EventSource auto-retry with a stale one.
+    try { sseEventSource.close(); } catch (_) {}
+    sseEventSource = null;
+    clearTimeout(sseRetryTimer);
+    if (!window.__fgAuthDead && localStorage.getItem("fg_access_token")) {
+      sseRetryTimer = setTimeout(initSSEConnection, 15000);
     }
   };
 }

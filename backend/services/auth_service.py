@@ -725,6 +725,7 @@ def reset_password(token: str, new_password: str, ip_address: str = "unknown") -
         {"user_id": user_id},
         {"$set": {"is_revoked": True, "revoked_at": _now_iso()}},
     )
+    _invalidate_token_cache(user_id=user_id)
     record_audit_log(user_id, user_doc.get("role", "trader"), "PASSWORD_RESET_COMPLETE", f"users/{user_id}", ip_address)
     return {"ok": True, "message": "Password reset successfully. Please log in with your new password."}
 
@@ -887,6 +888,7 @@ def revoke_session(user_id: str, target_session_id: str, ip_address: str = "unkn
     )
     if res.matched_count == 0:
         raise AuthError("Session not found or unauthorized", 404)
+    _invalidate_token_cache(session_id=target_session_id)
     record_audit_log(user_id, "trader", "SESSION_REVOKED", f"sessions/{target_session_id}", ip_address)
     return {"ok": True, "message": "Session revoked"}
 

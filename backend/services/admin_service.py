@@ -769,6 +769,8 @@ def revoke_session_by_id(actor: Dict[str, Any], session_id: str, ip: str = "unkn
         {"session_id": session_id},
         {"$set": {"is_revoked": True, "revoked_at": _now_iso(), "revoked_by": actor["user_id"]}},
     )
+    from backend.services.auth_service import _invalidate_token_cache
+    _invalidate_token_cache(session_id=session_id)
     record_audit_log(
         actor["user_id"],
         actor.get("role", "admin"),
@@ -790,6 +792,8 @@ def revoke_all_user_sessions(actor: Dict[str, Any], target_user_id: str, ip: str
         {"user_id": target_user_id, "is_revoked": False},
         {"$set": {"is_revoked": True, "revoked_at": _now_iso(), "revoked_by": actor["user_id"]}},
     )
+    from backend.services.auth_service import invalidate_user_token_cache
+    invalidate_user_token_cache(target_user_id)
     record_audit_log(
         actor["user_id"],
         actor.get("role", "admin"),

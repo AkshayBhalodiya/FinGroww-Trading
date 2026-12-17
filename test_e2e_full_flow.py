@@ -16,6 +16,7 @@ from fingroww_market_server import app, paper_manager
 class TestE2EFullFlow(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        app.testing = True
         cls.client = app.test_client()
 
     def test_01_frontend_html_structure_and_modal_elements(self):
@@ -221,7 +222,7 @@ class TestE2EFullFlow(unittest.TestCase):
         """Tests live API calls: option-quote, manual-order, leaderboard, analytics, and csv export."""
         user = f"RestApi_FullUser_{uuid.uuid4().hex[:6]}"
         sess, _ = paper_manager.get_session(user)
-        sess.reset(initial_capital=200000.0)
+        sess.reset(initial_capital=2000000.0)  # live BANKNIFTY 52000 CE can be deep ITM; keep margin headroom
 
         # 1. Option Quote
         q_res = self.client.get("/api/paper/option-quote?symbol=BANK NIFTY&strike=52000&option_type=CE", headers={"Authorization": "Bearer test-token-123"})
@@ -252,7 +253,7 @@ class TestE2EFullFlow(unittest.TestCase):
                 "lots": 1
             }
         )
-        self.assertEqual(good_order.status_code, 200)
+        self.assertEqual(good_order.status_code, 200, good_order.get_data(as_text=True))
         order_res = json.loads(good_order.data)
         self.assertTrue(order_res["ok"])
         trade_id = order_res["position"]["trade_id"]

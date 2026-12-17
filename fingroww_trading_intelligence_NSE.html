@@ -2429,7 +2429,7 @@ let currentOptionChain = null;
 
 const QUICK_FO = ["NIFTY 50","BANK NIFTY","RELIANCE","TCS","INFY","HDFCBANK","ICICIBANK","SBIN","TATAMOTORS","BHARTIARTL","LT","AXISBANK","MARUTI","BAJFINANCE","M&M","TITAN"];
 
-function escHtml(s){return String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");}
+function escHtml(s){return String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");}
 function symbolRowHtml(row,activeSym){
   const on=row.symbol===activeSym?" active":"";
   const foBadge=row.is_fo||row.kind==="index"?' <span class="pill" style="font-size:8px;padding:1px 4px;background:rgba(213, 166, 74, .2);color:var(--purple)">F&O</span>':'';
@@ -2979,7 +2979,7 @@ function renderScannerTable(results) {
   if (!tbody || !results) return;
   tbody.innerHTML = results.map(item => `
     <tr>
-      <td><b style="color:var(--blue);font-family:var(--font-mono);">${item.symbol}</b><br><span style="font-size:10px;color:var(--muted)">${item.name}</span></td>
+      <td><b style="color:var(--blue);font-family:var(--font-mono);">${item.symbol}</b><br><span style="font-size:10px;color:var(--muted)">${escHtml(item.name)}</span></td>
       <td><span class="skill-badge" style="font-size:9px;">${item.category}</span></td>
       <td class="mono">₹${Number(item.price).toFixed(2)}</td>
       <td class="mono" style="color:${item.pChange >= 0 ? 'var(--green)' : 'var(--red)'};">${item.pChange >= 0 ? '+' : ''}${item.pChange}%</td>
@@ -3106,7 +3106,7 @@ function renderBudgetAndRisk(bgt, risk) {
     if (checksList && risk.checks) {
       checksList.innerHTML = risk.checks.map(c => `
         <div class="reason">
-          <span>${c.rule}: ${c.reason}</span>
+          <span>${escHtml(c.rule)}: ${escHtml(c.reason)}</span>
           <span class="pill ${c.status === 'PASS' ? 'g' : 'r'}">${c.status}</span>
         </div>
       `).join("");
@@ -3196,10 +3196,10 @@ function renderAlerts(alerts) {
     <tr>
       <td class="mono" style="font-size:11px;">${a.id}</td>
       <td><b>${a.symbol}</b></td>
-      <td>${a.message}</td>
+      <td>${escHtml(a.message)}</td>
       <td class="mono">${typeof a.level === 'number' ? '₹' + a.level.toFixed(2) : a.level}</td>
       <td><span class="skill-badge badge-pass" style="font-size:9px;">${a.status}</span></td>
-      <td><button type="button" class="chip" style="font-size:9px;padding:2px 6px;" onclick="alert('Alert Active: ' + '${a.message}')">Inspect</button></td>
+      <td><button type="button" class="chip" style="font-size:9px;padding:2px 6px;" data-msg="${escHtml(a.message)}" onclick="alert('Alert Active: ' + this.dataset.msg)">Inspect</button></td>
     </tr>
   `).join("");
 }
