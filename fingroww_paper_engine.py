@@ -14,6 +14,7 @@ Key Capabilities:
 - Persistent session state: Syncs with MongoDB Atlas with automatic fallback to local datastore.
 """
 
+import atexit
 import os
 import time
 import math
@@ -643,7 +644,7 @@ def save_datastore_to_disk(datastore):
     with _DATASTORE_LOCK:
         tmp_file = f"{DATASTORE_FILE}.{os.getpid()}.{threading.get_ident()}.tmp"
         try:
-            snapshot = json.dumps(datastore, indent=2)
+            snapshot = json.dumps(datastore, separators=(",", ":"))
             with open(tmp_file, "w", encoding="utf-8") as f:
                 f.write(snapshot)
             for attempt in range(3):
@@ -672,6 +673,37 @@ if "positions" not in LOCAL_USER_DATASTORE:
     LOCAL_USER_DATASTORE["positions"] = {}
 if "trades" not in LOCAL_USER_DATASTORE:
     LOCAL_USER_DATASTORE["trades"] = {}
+
+# The JSON datastore holds every profile, so rewriting it on every save (each tick, per profile)
+# cost megabytes of I/O per second. Writes are now coalesced: at most one every 30s, plus at exit.
+DATASTORE_FLUSH_INTERVAL_SECS = 30.0
+_datastore_flush_state = {"last_flush": 0.0, "dirty": False}
+
+
+def request_datastore_flush(force=False):
+    """Marks the disk datastore dirty and writes it if forced or the flush interval has elapsed."""
+    with _DATASTORE_LOCK:
+        _datastore_flush_state["dirty"] = True
+        now = time.time()
+        if not force and now - _datastore_flush_state["last_flush"] < DATASTORE_FLUSH_INTERVAL_SECS:
+            return False
+        save_datastore_to_disk(LOCAL_USER_DATASTORE)
+        _datastore_flush_state.update({"last_flush": now, "dirty": False})
+        return True
+
+
+def flush_datastore_if_dirty():
+    with _DATASTORE_LOCK:
+        if _datastore_flush_state["dirty"] and time.time() - _datastore_flush_state["last_flush"] >= DATASTORE_FLUSH_INTERVAL_SECS:
+            return request_datastore_flush(force=True)
+    return False
+
+
+atexit.register(lambda: request_datastore_flush(force=True) if _datastore_flush_state["dirty"] else None)
+
+# Only the most recent trades stay embedded in the session document; the full history lives in
+# the per-trade stores (MongoDB `paper_trades`, SQLite `paper_trades_history`, datastore "trades").
+SESSION_DOC_RECENT_TRADES = 100
 
 
 logger = logging.getLogger(__name__)
@@ -731,6 +763,10 @@ def _connect_paper_db():
     )
     conn.execute("CREATE INDEX IF NOT EXISTS idx_trades_user ON paper_trades_history(user_name)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_trades_symbol ON paper_trades_history(symbol)")
+    # Migration: full trade record so the complete history can be restored from SQLite alone
+    cols = {row[1] for row in conn.execute("PRAGMA table_info(paper_trades_history)")}
+    if "trade_json" not in cols:
+        conn.execute("ALTER TABLE paper_trades_history ADD COLUMN trade_json TEXT")
     return conn
 
 
@@ -746,7 +782,36 @@ def _load_local_paper_record(user_name):
     return {"session": json.loads(row[0]), "profile": json.loads(row[1])}
 
 
-def _save_local_paper_record(user_name, session_doc, profile_doc):
+def _load_local_trade_history(user_name):
+    """Full trade records stored in SQLite for one profile."""
+    with closing(_connect_paper_db()) as conn:
+        rows = conn.execute(
+            "SELECT trade_json FROM paper_trades_history WHERE user_name = ? AND trade_json IS NOT NULL",
+            (user_name,),
+        ).fetchall()
+    trades = []
+    for (raw,) in rows:
+        try:
+            trades.append(json.loads(raw))
+        except (TypeError, ValueError):
+            continue
+    return trades
+
+
+def _purge_local_trade_history(user_name):
+    with closing(_connect_paper_db()) as conn:
+        with conn:
+            conn.execute("DELETE FROM paper_trades_history WHERE user_name = ?", (user_name,))
+
+
+def _save_local_paper_record(user_name, session_doc, profile_doc, trades_to_store=None):
+    """
+    Saves the (bounded) session/profile documents and, in the SAME transaction, the given closed
+    trades as full records, so trimming the session document can never lose history.
+    trades_to_store=None (older callers) stores the trades embedded in session_doc.
+    """
+    if trades_to_store is None:
+        trades_to_store = session_doc.get("closed_trades") or []
     with closing(_connect_paper_db()) as conn:
         with conn:
             conn.execute(
@@ -765,37 +830,41 @@ def _save_local_paper_record(user_name, session_doc, profile_doc):
                     get_ist_str(),
                 ),
             )
-            # Batch record closed trades to durable relational history table
-            closed_trades = session_doc.get("closed_trades") or []
-            if closed_trades:
+            # Record new closed trades (full JSON) in the durable per-trade history table
+            if trades_to_store:
                 trade_records = []
-                for t in closed_trades[-50:]:
+                for t in trades_to_store:
                     tid = t.get("trade_id")
                     if tid:
                         trade_records.append((
                             tid,
                             user_name,
-                            t.get("symbol", ""),
-                            t.get("side", "BUY"),
-                            int(t.get("quantity", 0)),
-                            float(t.get("entry_price", 0.0)),
-                            float(t.get("exit_price", 0.0)),
-                            float(t.get("gross_pnl", 0.0)),
-                            float(t.get("net_pnl", 0.0)),
-                            float(t.get("return_pct", 0.0)),
-                            str(t.get("entry_time", "")),
-                            str(t.get("exit_time", "")),
-                            str(t.get("exit_reason", "")),
-                            str(t.get("strategy", "")),
-                            str(t.get("instrument_type", "EQUITY")),
+                            t.get("symbol") or "",
+                            t.get("side") or "BUY",
+                            int(t.get("quantity") or 0),
+                            float(t.get("entry_price") or 0.0),
+                            float(t.get("exit_price") or 0.0),
+                            float(t.get("gross_pnl") or 0.0),
+                            float(t.get("net_pnl") or 0.0),
+                            float(t.get("return_pct") or 0.0),
+                            str(t.get("entry_time") or ""),
+                            str(t.get("exit_time") or ""),
+                            str(t.get("exit_reason") or ""),
+                            str(t.get("strategy") or ""),
+                            str(t.get("instrument_type") or "EQUITY"),
+                            json.dumps(t, separators=(",", ":"), default=str),
                         ))
+                # Upsert so rows written by the old code (summary columns only) get their full JSON backfilled
                 conn.executemany(
                     """
-                    INSERT OR IGNORE INTO paper_trades_history (
+                    INSERT INTO paper_trades_history (
                         trade_id, user_name, symbol, side, quantity,
                         entry_price, exit_price, gross_pnl, net_pnl, return_pct,
-                        entry_time, exit_time, exit_reason, strategy, instrument_type
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        entry_time, exit_time, exit_reason, strategy, instrument_type, trade_json
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(trade_id) DO UPDATE SET
+                        user_name = excluded.user_name,
+                        trade_json = excluded.trade_json
                     """,
                     trade_records
                 )
@@ -915,7 +984,11 @@ class PaperTradingSession:
         self.logs = []            # Decision and audit logs
         self.scanned_signals = [] # Recent AI trade setups evaluated
         self._db_load_error = False
-        self._synced_closed_trade_ids = set()
+        self._synced_closed_trade_ids = set()      # trade_ids already in MongoDB paper_trades
+        self._sqlite_synced_trade_ids = set()      # trade_ids already in SQLite paper_trades_history
+        self._history_reset_at = None              # "YYYY-mm-dd HH:MM:SS" IST of last reset(); older trades are ignored
+        self._last_saved_at = 0.0
+        self._last_saved_signature = None
         self._sl_cooldowns = {}   # {base_symbol: last_sl_exit_ts}
 
         # Try to restore from database if exists
@@ -1016,6 +1089,12 @@ class PaperTradingSession:
         self.positions = []
         self.closed_trades = []
         self._synced_closed_trade_ids.clear()
+        self._sqlite_synced_trade_ids.clear()
+        # Trade history now lives in per-trade stores, so a reset must clear those too, or the old
+        # trades would be merged back in on the next load. The timestamp guards against a store
+        # that is unreachable right now.
+        self._history_reset_at = get_ist_now().strftime("%Y-%m-%d %H:%M:%S")
+        self._purge_persisted_trade_history()
         self.status = "IDLE"
         self.is_circuit_breaker_triggered = False
         self.circuit_breaker_reason = ""
@@ -2275,7 +2354,8 @@ class PaperTradingSession:
                 self.log_event("SESSION_COMPLETED", "All active positions reached holding duration expiry and auto-closed. Auto-paper trading engine completed.")
 
         self._recalculate_equity()
-        self.save_to_db()
+        # Runs every tick: persist immediately on trade/SL/status changes, price-only moves at most once a minute
+        self.save_if_changed()
 
     @_session_locked
     def _settle_positions_while_market_closed(self, quote_resolver=None):
@@ -3041,9 +3121,12 @@ class PaperTradingSession:
                 "circuit_breaker_manually_reset": bool(self._circuit_breaker_manually_reset),
             },
             "positions": self.positions,
+            # Full list here only until the per-trade stores confirm they hold every trade (trimmed below)
             "closed_trades": self.closed_trades,
+            "history_reset_at": self._history_reset_at,
             "logs": self.logs[:50],
         }
+        recent_trades = self.closed_trades[:SESSION_DOC_RECENT_TRADES]  # list is newest-first
 
         profile_doc = {
             "user_name": self.user_name,
@@ -3074,27 +3157,58 @@ class PaperTradingSession:
         local_saved = False
         mongo_saved = False
 
+        # 1. SQLite: new trades as full rows + bounded session doc, in one transaction
+        new_local_trades = [
+            t for t in self.closed_trades
+            if t.get("trade_id") and t["trade_id"] not in self._sqlite_synced_trade_ids
+        ]
+        all_local_have_ids = all(t.get("trade_id") for t in self.closed_trades)
+        local_doc = dict(session_doc)
+        if all_local_have_ids:
+            local_doc["closed_trades"] = recent_trades
         try:
-            _save_local_paper_record(self.user_name, session_doc, profile_doc)
+            _save_local_paper_record(self.user_name, local_doc, profile_doc, trades_to_store=new_local_trades)
+            self._sqlite_synced_trade_ids.update(t["trade_id"] for t in new_local_trades)
             local_saved = True
         except (OSError, sqlite3.Error, TypeError, ValueError):
             logger.exception("Could not persist paper trading data locally for %s", self.user_name)
 
-        # 1. Update in-memory & disk datastore safely under lock
+        # 2. In-memory & disk JSON datastore: full history kept once under "trades"; session doc bounded.
+        #    The disk write itself is coalesced (see request_datastore_flush).
         with _DATASTORE_LOCK:
-            LOCAL_USER_DATASTORE["sessions"][self.user_name] = session_doc
+            ds_doc = dict(session_doc)
+            ds_doc["closed_trades"] = recent_trades
+            LOCAL_USER_DATASTORE["sessions"][self.user_name] = ds_doc
             LOCAL_USER_DATASTORE["profiles"][self.user_name] = profile_doc
             LOCAL_USER_DATASTORE["positions"][self.user_name] = list(self.positions)
             LOCAL_USER_DATASTORE["trades"][self.user_name] = list(self.closed_trades)
-            save_datastore_to_disk(LOCAL_USER_DATASTORE)
+        request_datastore_flush()
 
-        # 2. Persist to MongoDB Atlas if connected
+        # 3. Persist to MongoDB Atlas if connected
         if self.db is not None:
             try:
+                # Completed trades first (incremental: only trades not yet synced), so the session
+                # document can be trimmed safely afterwards.
+                for tr in self.closed_trades:
+                    trade_id = tr.get("trade_id")
+                    if not trade_id or trade_id in self._synced_closed_trade_ids:
+                        continue
+                    t_doc = dict(tr)
+                    t_doc["user_name"] = self.user_name
+                    self.db["paper_trades"].update_one(
+                        {"trade_id": trade_id, "user_name": self.user_name},
+                        {"$set": t_doc},
+                        upsert=True
+                    )
+                    self._synced_closed_trade_ids.add(trade_id)
+
+                mongo_doc = dict(session_doc)
+                if all_local_have_ids and all(t["trade_id"] in self._synced_closed_trade_ids for t in self.closed_trades):
+                    mongo_doc["closed_trades"] = recent_trades
                 # Sessions collection
                 self.db["paper_sessions"].update_one(
                     {"user_name": self.user_name},
-                    {"$set": dict(session_doc)},
+                    {"$set": mongo_doc},
                     upsert=True
                 )
                 # Profiles collection (for Leaderboard & Profiles listing)
@@ -3129,26 +3243,110 @@ class PaperTradingSession:
                         {"user_name": self.user_name, "status": "OPEN"},
                         {"$set": {"status": "CLOSED", "closed_at_sync": get_ist_str()}}
                     )
-                # Completed trades collection (incremental sync to avoid O(N) writes per tick)
-                for tr in self.closed_trades:
-                    trade_id = tr.get("trade_id")
-                    if trade_id and trade_id in self._synced_closed_trade_ids:
-                        continue
-                    t_doc = dict(tr)
-                    t_doc["user_name"] = self.user_name
-                    if trade_id:
-                        self.db["paper_trades"].update_one(
-                            {"trade_id": trade_id},
-                            {"$set": t_doc},
-                            upsert=True
-                        )
-                        self._synced_closed_trade_ids.add(trade_id)
                 mongo_saved = True
             except Exception as e:
                 logger.warning("Could not persist paper trading data to MongoDB for %s: %s", self.user_name, e)
 
         if not local_saved and not mongo_saved:
             logger.warning("Paper trading profile [%s] persisted in-memory/disk datastore; local SQLite & Mongo were unavailable.", self.user_name)
+
+        self._last_saved_at = time.time()
+        self._last_saved_signature = self._persistence_signature()
+
+    def _persistence_signature(self):
+        """Fields whose change must be persisted immediately (vs. price-only mark-to-market updates)."""
+        return (
+            self.status,
+            len(self.closed_trades),
+            round(float(self.realized_pnl or 0.0), 2),
+            bool(self.is_circuit_breaker_triggered),
+            tuple(
+                (p.get("trade_id"), p.get("stop_loss"), p.get("target_price"), p.get("quantity"),
+                 p.get("trailing_state"), bool(p.get("quote_stale")))
+                for p in self.positions
+            ),
+        )
+
+    @_session_locked
+    def save_if_changed(self, max_interval_secs=60.0):
+        """
+        Per-tick persistence. Saves at once when a trade opened/closed, SL/target/qty/status changed;
+        otherwise (only prices moved) at most every `max_interval_secs`. The UI reads live in-memory
+        state, so throttling price-only saves does not delay what users see.
+        """
+        if (
+            self._persistence_signature() != self._last_saved_signature
+            or time.time() - self._last_saved_at >= max_interval_secs
+        ):
+            self.save_to_db()
+            return True
+        return False
+
+    def _purge_persisted_trade_history(self):
+        """Deletes this profile's per-trade history from every store (used by reset())."""
+        try:
+            _purge_local_trade_history(self.user_name)
+        except (OSError, sqlite3.Error):
+            logger.warning("Could not purge local trade history for %s", self.user_name)
+        with _DATASTORE_LOCK:
+            LOCAL_USER_DATASTORE["trades"].pop(self.user_name, None)
+        if self.db is not None:
+            try:
+                self.db["paper_trades"].delete_many({"user_name": self.user_name})
+            except Exception as exc:
+                logger.warning("Could not purge MongoDB trade history for %s: %s", self.user_name, exc)
+
+    def _load_full_trade_history(self, doc_trades, mongo_ok=True):
+        """
+        Rebuilds the complete closed-trade history (newest first) from the session document plus every
+        per-trade store, de-duplicated by trade_id and excluding trades from before the last reset.
+        """
+        merged = {}
+        no_id = []
+
+        def _add(trade):
+            if not isinstance(trade, dict):
+                return
+            tid = trade.get("trade_id")
+            if not tid:
+                no_id.append(trade)
+            elif tid not in merged:
+                merged[tid] = trade
+
+        for t in doc_trades or []:
+            _add(t)
+
+        if self.db is not None and mongo_ok:
+            try:
+                mongo_ids = set()
+                for t in self.db["paper_trades"].find({"user_name": self.user_name}, {"_id": 0}):
+                    t.pop("user_name", None)
+                    _add(t)
+                    if t.get("trade_id"):
+                        mongo_ids.add(t["trade_id"])
+                self._synced_closed_trade_ids = mongo_ids
+            except Exception as exc:
+                logger.warning("Could not load MongoDB trade history for %s: %s", self.user_name, exc)
+
+        try:
+            local_trades = _load_local_trade_history(self.user_name)
+            for t in local_trades:
+                _add(t)
+            self._sqlite_synced_trade_ids = {t["trade_id"] for t in local_trades if t.get("trade_id")}
+        except (OSError, sqlite3.Error):
+            logger.warning("Could not load SQLite trade history for %s", self.user_name)
+
+        with _DATASTORE_LOCK:
+            cached = list(LOCAL_USER_DATASTORE["trades"].get(self.user_name) or [])
+        for t in cached:
+            _add(t)
+
+        trades = list(merged.values()) + no_id
+        reset_at = self._history_reset_at
+        if reset_at:
+            trades = [t for t in trades if str(t.get("exit_time") or "") >= reset_at]
+        trades.sort(key=lambda t: str(t.get("exit_time") or t.get("closed_at") or ""), reverse=True)
+        return trades
 
     @_session_locked
     def load_from_db(self):
@@ -3221,12 +3419,10 @@ class PaperTradingSession:
             self.circuit_breaker_triggered_at = risk.get("circuit_breaker_triggered_at")
             self._circuit_breaker_manually_reset = bool(risk.get("circuit_breaker_manually_reset", False))
             self.positions = doc.get("positions", [])
-            self.closed_trades = doc.get("closed_trades", [])
+            self._history_reset_at = doc.get("history_reset_at") or None
+            # The session document only embeds recent trades; rebuild the full history from the per-trade stores
+            self.closed_trades = self._load_full_trade_history(doc.get("closed_trades", []), mongo_ok=not mongo_failed)
             self.logs = doc.get("logs", [])
-            if mongo_doc and isinstance(mongo_doc.get("closed_trades"), list):
-                self._synced_closed_trade_ids = {
-                    t.get("trade_id") for t in mongo_doc["closed_trades"] if isinstance(t, dict) and t.get("trade_id")
-                }
             self._restored_from_db = True
             return True
         except (AttributeError, KeyError, TypeError, ValueError) as e:
@@ -5082,6 +5278,11 @@ class MultiUserPaperSessionManager:
                     results[uname] = eng.tick()
             except Exception:
                 logger.exception("Paper trading tick failed for profile %s", uname)
+        # Write the coalesced disk datastore if a save marked it dirty and the interval elapsed
+        try:
+            flush_datastore_if_dirty()
+        except Exception:
+            logger.exception("Paper datastore flush failed")
         return results
 
     def get_engine_diagnostics(self):

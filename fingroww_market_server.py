@@ -150,6 +150,7 @@ def _init_mongo_connection():
                 mongo_db["paper_sessions"].create_index("user_name", unique=True)
                 mongo_db["paper_positions"].create_index([("user_name", 1), ("status", 1)])
                 mongo_db["paper_trades"].create_index([("user_name", 1), ("closed_at", -1)])
+                mongo_db["paper_trades"].create_index([("trade_id", 1), ("user_name", 1)])
             except Exception:
                 pass
         else:

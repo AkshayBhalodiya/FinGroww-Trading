@@ -1539,6 +1539,9 @@ class TestPaperTradingEngine(unittest.TestCase):
         all_names = {p["user_name"] for p in mgr.list_profiles()}
         for nm in names:
             self.assertIn(nm, all_names)
+        # Disk writes are coalesced (at most every 30s); force the pending flush before inspecting the file
+        from fingroww_paper_engine import request_datastore_flush
+        request_datastore_flush(force=True)
         with open(DATASTORE_FILE, "r", encoding="utf-8") as f:
             parsed = json.load(f)
         for nm in names:
