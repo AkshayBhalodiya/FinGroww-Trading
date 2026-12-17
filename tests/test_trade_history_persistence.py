@@ -215,3 +215,15 @@ def test_health_reports_whether_paper_trades_reach_the_database():
     assert body["paper_db_connected"] is True
     assert body["paper_db_last_write"]
     assert body["paper_db_error"] is None
+
+
+def test_paper_engine_borrows_auth_database_when_its_own_connect_fails():
+    import fingroww_market_server as srv
+    from backend.database import db_manager
+
+    client = {"fingroww_db": FakeDB()}
+    with patch.object(srv.paper_manager, "db", None), patch.object(db_manager, "init"), \
+            patch.object(db_manager, "_mongo_client", client, create=True), \
+            patch.object(srv.paper_manager, "set_db") as set_db:
+        srv._attach_paper_db_from_auth_layer()
+    set_db.assert_called_once_with(client["fingroww_db"])

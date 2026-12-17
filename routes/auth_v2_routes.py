@@ -72,6 +72,7 @@ def v2_health_flask():
         "ok": True,
         "engine": "Flask-FastAPI Hybrid Bridge",
         "paper_db_profiles": paper_db_profiles,
+        "paper_worker_ticks": (getattr(srv, "_sre_metrics", None) or {}).get("bg_worker_ticks"),
         "paper_sessions_loaded": len(getattr(manager, "sessions", {}) or {}),
         "db_mode": db_manager.mode,
         "paper_db_connected": paper_db is not None,

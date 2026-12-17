@@ -22,6 +22,7 @@ load_dotenv()
 
 logger = logging.getLogger("FinGrowwServer")
 
+from fingroww_paper_engine import PAPER_DB_STATUS
 from backend.net_security import (
     account_allowed, allowed_origin, client_ip, issue_stream_ticket, resolve_stream_ticket,
 )
@@ -163,7 +164,25 @@ def _init_mongo_connection():
                 pass
         else:
             mongo_status = f"MongoDB Offline: {str(last_mongo_err)}"
+            # Class name only: the message can contain cluster host names.
+            PAPER_DB_STATUS["error"] = type(last_mongo_err).__name__
         return mongo_db
+
+
+def _attach_paper_db_from_auth_layer():
+    """If the paper engine has no database, borrow the auth layer's working Atlas connection."""
+    if getattr(paper_manager, "db", None) is not None:
+        return
+    try:
+        from backend.database import db_manager
+        db_manager.init()
+        client = getattr(db_manager, "_mongo_client", None)
+        if client is not None:
+            paper_manager.set_db(client["fingroww_db"])
+            logger.warning("Paper engine attached to MongoDB through the auth layer connection.")
+    except Exception as exc:
+        PAPER_DB_STATUS["error"] = type(exc).__name__
+        logger.warning("Could not attach paper engine to the auth layer database: %s", exc)
 
 
 # Asynchronous non-blocking initial datastore connection
@@ -2078,6 +2097,7 @@ def paper_background_worker():
                 db_manager.retry_mongo_if_needed()
             except Exception:
                 pass
+            _attach_paper_db_from_auth_layer()
             ticked_results = paper_manager.tick_all_running()
             if ticked_results:
                 for uname, state in ticked_results.items():
