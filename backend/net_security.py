@@ -1,6 +1,7 @@
 """Request-level security helpers: client IP, CORS allowlist, per-key rate limits, SSE stream tickets."""
 from __future__ import annotations
 
+import ipaddress
 import os
 import re
 import secrets
@@ -36,10 +37,19 @@ def allowed_origin(origin: Optional[str]) -> Optional[str]:
     return None
 
 
+def _valid_ip(value: Optional[str]) -> Optional[str]:
+    try:
+        return str(ipaddress.ip_address((value or "").strip()))
+    except ValueError:
+        return None
+
+
 def client_ip(req) -> str:
     """Client IP. With TRUSTED_PROXY_HOPS=N, take the Nth entry from the right of X-Forwarded-For
     (entries added by our own proxies), which a client cannot spoof. Default 0 keeps the
     leftmost entry, which is correct behind Vercel (Vercel overwrites the header)."""
+    # Only well-formed addresses are accepted: the header is client-controlled and the
+    # value is stored in login history and shown in the UI.
     fwd = req.headers.get("X-Forwarded-For", "")
     parts = [p.strip() for p in fwd.split(",") if p.strip()]
     if parts:
@@ -47,9 +57,9 @@ def client_ip(req) -> str:
             hops = max(0, int(os.getenv("TRUSTED_PROXY_HOPS", "0")))
         except ValueError:
             hops = 0
-        if hops and len(parts) >= hops:
-            return parts[-hops]
-        return parts[0]
+        chosen = _valid_ip(parts[-hops] if hops and len(parts) >= hops else parts[0])
+        if chosen:
+            return chosen
     return req.remote_addr or "unknown"
 
 
@@ -76,12 +86,25 @@ class SlidingWindowLimiter:
 
 auth_limiter = SlidingWindowLimiter()
 
-# Per-account limits cannot be bypassed by rotating IPs / spoofing headers.
+# (attempts per email+IP, attempts per email across all IPs, window seconds).
+# The tight email+IP cap stops one attacker locking the real owner out; the wider
+# per-email cap still bounds brute force when IPs are rotated or spoofed.
 ACCOUNT_LIMITS = {
-    "/api/v2/auth/login": (10, 900.0),
-    "/api/v2/auth/register": (5, 900.0),
-    "/api/v2/auth/forgot-password": (3, 900.0),
+    "/api/v2/auth/login": (10, 50, 900.0),
+    "/api/v2/auth/register": (5, 20, 900.0),
+    "/api/v2/auth/forgot-password": (3, 10, 900.0),
 }
+
+
+def account_allowed(path: str, email: str, ip: str) -> bool:
+    limits = ACCOUNT_LIMITS.get(path)
+    if not limits or not email:
+        return True
+    per_ip, per_email, window = limits
+    # Check the email+IP bucket first so blocked attempts do not consume the shared budget.
+    if not auth_limiter.hit(f"{path}|{email}|{ip}", per_ip, window):
+        return False
+    return auth_limiter.hit(f"{path}|{email}", per_email, window)
 
 
 # ---- SSE stream tickets: short-lived, so the real JWT never appears in a URL ----

@@ -1,0 +1,20 @@
+name: uptime
+# Fails (GitHub emails the repo owner) when production is down or has lost its database.
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Production health
+        run: |
+          for attempt in 1 2 3; do
+            body=$(curl -s -m 60 https://fingroww-trading.onrender.com/api/v2/health || true)
+            echo "$body" | grep -q '"db_mode":"mongodb_atlas"' && exit 0
+            sleep 30
+          done
+          echo "::error::Unhealthy response: ${body:-<no response>}"
+          exit 1

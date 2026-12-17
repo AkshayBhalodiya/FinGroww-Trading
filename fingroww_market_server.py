@@ -23,7 +23,7 @@ load_dotenv()
 logger = logging.getLogger("FinGrowwServer")
 
 from backend.net_security import (
-    ACCOUNT_LIMITS, allowed_origin, auth_limiter, client_ip, issue_stream_ticket, resolve_stream_ticket,
+    account_allowed, allowed_origin, client_ip, issue_stream_ticket, resolve_stream_ticket,
 )
 
 app = Flask(__name__, static_folder=".", static_url_path="")
@@ -2314,12 +2314,10 @@ def enforce_strict_authentication():
         return None
     if request.path in ("/api/v2/auth/login", "/api/v2/auth/register", "/api/v2/auth/forgot-password") and not app.testing:
         ip = client_ip(request)
-        acct_limit = ACCOUNT_LIMITS.get(request.path)
-        if acct_limit:
-            body = request.get_json(silent=True) or {}
-            email = str(body.get("email") or "").strip().lower()
-            if email and not auth_limiter.hit(f"{request.path}|{email}", *acct_limit):
-                return jsonify({"ok": False, "error": "Too many attempts for this account. Please wait 15 minutes."}), 429
+        body = request.get_json(silent=True)
+        email = str(body.get("email") or "").strip().lower() if isinstance(body, dict) else ""
+        if not account_allowed(request.path, email, ip):
+            return jsonify({"ok": False, "error": "Too many attempts for this account. Please wait 15 minutes."}), 429
         now_rl = time.time()
         with _auth_rate_lock:
             hits = [t for t in _auth_rate_buckets.get(ip, []) if now_rl - t < 60.0]

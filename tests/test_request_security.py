@@ -31,6 +31,9 @@ def test_client_ip_trusted_hops(monkeypatch):
     assert ns.client_ip(_req("1.1.1.1, 2.2.2.2")) == "1.1.1.1"
     monkeypatch.setenv("TRUSTED_PROXY_HOPS", "1")
     assert ns.client_ip(_req("spoofed, 2.2.2.2")) == "2.2.2.2"
+    monkeypatch.delenv("TRUSTED_PROXY_HOPS")
+    assert ns.client_ip(_req("<img src=x onerror=alert(1)>")) == "10.0.0.9"
+    monkeypatch.setenv("TRUSTED_PROXY_HOPS", "1")
     assert ns.client_ip(_req()) == "10.0.0.9"
 
 
@@ -79,14 +82,22 @@ def test_per_account_login_limit(client):
     srv.app.testing = False
     try:
         email = f"limit_{time.time_ns()}@example.com"
-        codes = []
-        for i in range(12):
-            r = client.post("/api/v2/auth/login", json={"email": email, "password": "wrong"},
-                            headers={"X-Forwarded-For": f"9.9.{i}.1"})  # rotate IPs
-            codes.append(r.status_code)
-        assert codes[-1] == 429 and codes.count(429) == 2
+
+        def attempt(ip):
+            return client.post("/api/v2/auth/login", json={"email": email, "password": "wrong"},
+                               headers={"X-Forwarded-For": ip}).status_code
+
+        attacker = [attempt("9.9.9.9") for _ in range(12)]
+        assert attacker.count(429) == 2
+        assert attempt("7.7.7.7") != 429  # the real owner is not locked out
     finally:
         srv.app.testing = True
+
+
+def test_account_limit_bounds_ip_rotation():
+    email = f"rotate_{time.time_ns()}@example.com"
+    allowed = [ns.account_allowed("/api/v2/auth/login", email, f"1.2.{i}.1") for i in range(60)]
+    assert allowed.count(True) == 50
 
 
 def test_profile_name_validation():
