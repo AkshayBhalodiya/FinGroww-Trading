@@ -13,7 +13,7 @@ jobs:
         run: |
           for attempt in 1 2 3; do
             body=$(curl -s -m 60 https://fingroww-trading.onrender.com/api/v2/health || true)
-            echo "$body" | grep -q '"db_mode":"mongodb_atlas"' && exit 0
+            echo "$body" | grep -q '"db_mode":"mongodb_atlas"' && echo "$body" | grep -q '"paper_db_connected":true' && exit 0
             sleep 30
           done
           echo "::error::Unhealthy response: ${body:-<no response>}"

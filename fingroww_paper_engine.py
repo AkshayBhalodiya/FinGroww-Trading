@@ -627,6 +627,9 @@ atexit.register(lambda: request_datastore_flush(force=True) if _datastore_flush_
 # the per-trade stores (MongoDB `paper_trades`, SQLite `paper_trades_history`, datastore "trades").
 SESSION_DOC_RECENT_TRADES = 100
 
+# Reported by /api/v2/health so a paper engine that stops reaching Atlas is visible.
+PAPER_DB_STATUS = {"connected": False, "last_write": None, "error": None}
+
 
 logger = logging.getLogger(__name__)
 

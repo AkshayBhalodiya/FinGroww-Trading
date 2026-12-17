@@ -59,6 +59,7 @@ class MultiUserPaperSessionManager:
             return
         with self._manager_lock:
             self.db = db
+            _core.PAPER_DB_STATUS["connected"] = True
             sess_list = list(self.sessions.values())
             existing_names = set(self.sessions.keys())
 

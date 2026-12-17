@@ -56,10 +56,14 @@ def require_jwt_auth(fn):
 def v2_health_flask():
     db_manager.init()
     from backend.config import settings
+    from fingroww_paper_engine import PAPER_DB_STATUS
     return jsonify({
         "ok": True,
         "engine": "Flask-FastAPI Hybrid Bridge",
         "db_mode": db_manager.mode,
+        "paper_db_connected": PAPER_DB_STATUS["connected"],
+        "paper_db_last_write": PAPER_DB_STATUS["last_write"],
+        "paper_db_error": PAPER_DB_STATUS["error"],
         "mongo_configured": bool(settings.MONGODB_URI and "<db_username>" not in settings.MONGODB_URI),
         "mongo_error": getattr(db_manager, "_last_error", None) if db_manager.mode != "mongodb_atlas" else None,
     })

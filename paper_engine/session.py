@@ -2348,7 +2348,9 @@ class PaperTradingSession:
                         {"$set": {"status": "CLOSED", "closed_at_sync": _core.get_ist_str()}}
                     )
                 mongo_saved = True
+                _core.PAPER_DB_STATUS.update(connected=True, last_write=_core.get_ist_str(), error=None)
             except Exception as e:
+                _core.PAPER_DB_STATUS["error"] = type(e).__name__
                 _core.logger.warning("Could not persist paper trading data to MongoDB for %s: %s", self.user_name, e)
 
         if not local_saved and not mongo_saved:

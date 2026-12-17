@@ -111,16 +111,17 @@ def _init_mongo_connection():
             pass
 
         base_mongo_options = {
-            "serverSelectionTimeoutMS": 1500,
-            "connectTimeoutMS": 1500,
-            "socketTimeoutMS": 2000,
+            # An Atlas handshake takes ~5s from a cloud host. Shorter limits left the paper engine
+            # permanently disconnected, so trades only lived on the instance's disk. Runs in a
+            # background thread, so waiting does not delay startup.
+            "serverSelectionTimeoutMS": 10000,
+            "connectTimeoutMS": 10000,
+            "socketTimeoutMS": 20000,
             "maxPoolSize": 5,
         }
         client_candidates = []
         if ca_file:
             client_candidates.append(("certifi-ca", {"tlsCAFile": ca_file, **base_mongo_options}))
-        # Retry with a longer timeout instead of disabling certificate checks (MITM risk).
-        client_candidates.append(("certifi-ca-retry", {**({"tlsCAFile": ca_file} if ca_file else {}), **base_mongo_options, "serverSelectionTimeoutMS": 6000, "connectTimeoutMS": 6000}))
         if os.getenv("FINGROWW_ALLOW_INSECURE_MONGO", "1") != "0":
             client_candidates.append(("tls-permissive", {"tlsAllowInvalidCertificates": True, **base_mongo_options}))
 
