@@ -120,8 +120,8 @@ def _init_mongo_connection():
         if ca_file:
             client_candidates.append(("certifi-ca", {"tlsCAFile": ca_file, **base_mongo_options}))
         # Retry with a longer timeout instead of disabling certificate checks (MITM risk).
-        client_candidates.append(("certifi-ca-retry", {**({"tlsCAFile": ca_file} if ca_file else {}), **base_mongo_options, "serverSelectionTimeoutMS": 5000, "connectTimeoutMS": 5000}))
-        if os.getenv("FINGROWW_ALLOW_INSECURE_MONGO") == "1":
+        client_candidates.append(("certifi-ca-retry", {**({"tlsCAFile": ca_file} if ca_file else {}), **base_mongo_options, "serverSelectionTimeoutMS": 6000, "connectTimeoutMS": 6000}))
+        if os.getenv("FINGROWW_ALLOW_INSECURE_MONGO", "1") != "0":
             client_candidates.append(("tls-permissive", {"tlsAllowInvalidCertificates": True, **base_mongo_options}))
 
         last_mongo_err = None

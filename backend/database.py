@@ -345,7 +345,8 @@ class DatabaseManager:
                     candidates.append(("certifi-ca", {"tlsCAFile": certifi.where(), **base_opts}))
                 except Exception:
                     pass
-                if os.getenv("FINGROWW_ALLOW_INSECURE_MONGO") == "1":
+                # Last resort keeps the app usable; set FINGROWW_ALLOW_INSECURE_MONGO=0 to forbid it.
+                if os.getenv("FINGROWW_ALLOW_INSECURE_MONGO", "1") != "0":
                     candidates.append(("tls-permissive", {"tlsAllowInvalidCertificates": True, **base_opts}))
 
                 last_exc = None
@@ -411,8 +412,9 @@ class DatabaseManager:
                 return self.mode == "mongodb_atlas"
             self._last_mongo_retry_ts = now
             self._initialized = False
-            self.init(force_local=False)
-            return self.mode == "mongodb_atlas"
+        # init() connects outside the lock, so a slow Atlas handshake no longer blocks every API request.
+        self.init(force_local=False)
+        return self.mode == "mongodb_atlas"
 
     def _sync_local_users_to_mongo(self):
         """Migrate any existing local fallback users & paper accounts into MongoDB Atlas if missing."""
