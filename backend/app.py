@@ -1,6 +1,11 @@
 """
 FinGroww Trading Intelligence — FastAPI SaaS Master Application (ASGI).
 Run directly via: uvicorn backend.app:app --host 127.0.0.1 --port 8787
+
+NOT DEPLOYED: production runs the Flask app (Procfile -> fingroww_market_server:app).
+This ASGI app is kept as the TestClient harness for the test_phase*_*.py service tests,
+and routes/agent_routes.py reuses handlers from backend/routers/agents_v2.py.
+New endpoints go in Flask (routes/); shared logic belongs in backend/services/.
 """
 
 from contextlib import asynccontextmanager
