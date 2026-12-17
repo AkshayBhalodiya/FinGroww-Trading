@@ -66,7 +66,7 @@ class DailyRiskWindowTests(unittest.TestCase):
     def test_breaker_from_previous_day_clears_on_new_day(self):
         sess = _new_session()
         with patch.object(pe, "get_ist_now", return_value=_ist(2026, 12, 10)):
-            sess.account_equity = 94000.0
+            sess.account_equity = 84000.0
             sess.peak_equity = 100000.0
             ok, reason = sess.can_open_new_trade(market_is_open=True)
             self.assertFalse(ok)

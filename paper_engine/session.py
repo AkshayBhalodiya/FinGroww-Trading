@@ -47,7 +47,7 @@ class PaperTradingSession:
             "risk_profile": "MODERATE", # CONSERVATIVE, MODERATE, AGGRESSIVE
             "max_risk_per_trade_pct": 1.0,
             "daily_loss_limit_inr": None,
-            "max_daily_drawdown_pct": 5.0, # Daily Max Drawdown Circuit Breaker limit %
+            "max_daily_drawdown_pct": _core.DEFAULT_MAX_DAILY_DD_PCT, # Daily Max Drawdown Circuit Breaker limit %
             "circuit_breaker_action": "HALT_NEW", # HALT_NEW or CLOSE_ALL
             "tsl_mode": "TIERED", # TIERED (Breakeven/Lock) or DYNAMIC (continuous trail)
             "tsl_trail_pct": 1.5,
@@ -251,7 +251,9 @@ class PaperTradingSession:
             return False, f"CIRCUIT_BREAKER_ACTIVE: {getattr(self, 'circuit_breaker_reason', 'Daily Max Drawdown breached.')}"
 
         # 2. Daily Max Drawdown Check
-        max_dd_limit = float(self.config.get("max_daily_drawdown_pct") or 5.0)
+        max_dd_limit = float(self.config.get("max_daily_drawdown_pct") or _core.DEFAULT_MAX_DAILY_DD_PCT)
+        if self._get_connected_real_broker():
+            max_dd_limit = min(max_dd_limit, _core.REAL_MODE_MAX_DAILY_DD_PCT)
         current_dd_inr = max(0.0, self.peak_equity - self.account_equity)
         current_dd_pct = (current_dd_inr / self.peak_equity * 100.0) if self.peak_equity > 0 else 0.0
         # If max_drawdown_pct was manually set or exceeds limit, check current drawdown or active breaker
@@ -2026,7 +2028,7 @@ class PaperTradingSession:
                 "is_triggered": getattr(self, "is_circuit_breaker_triggered", False),
                 "reason": getattr(self, "circuit_breaker_reason", ""),
                 "triggered_at": getattr(self, "circuit_breaker_triggered_at", None),
-                "max_daily_drawdown_pct": float(self.config.get("max_daily_drawdown_pct", 5.0)),
+                "max_daily_drawdown_pct": float(self.config.get("max_daily_drawdown_pct", _core.DEFAULT_MAX_DAILY_DD_PCT)),
             },
             "active_positions_count": len(self.positions),
             "active_positions": self.positions,
@@ -2527,6 +2529,16 @@ class PaperTradingSession:
             self.circuit_breaker_reason = risk.get("circuit_breaker_reason") or ""
             self.circuit_breaker_triggered_at = risk.get("circuit_breaker_triggered_at")
             self._circuit_breaker_manually_reset = bool(risk.get("circuit_breaker_manually_reset", False))
+            # Profiles saved with the old 5% default move to the new one, and a lock that is now
+            # within the limit is released. There is no UI to choose 5% deliberately.
+            if float(self.config.get("max_daily_drawdown_pct") or 0.0) in (0.0, _core.LEGACY_MAX_DAILY_DD_PCT):
+                self.config["max_daily_drawdown_pct"] = _core.DEFAULT_MAX_DAILY_DD_PCT
+                if (self.is_circuit_breaker_triggered and "drawdown" in self.circuit_breaker_reason.lower()
+                        and self.max_drawdown_pct < _core.DEFAULT_MAX_DAILY_DD_PCT
+                        and not self._get_connected_real_broker()):
+                    self.is_circuit_breaker_triggered = False
+                    self.circuit_breaker_reason = ""
+                    self.circuit_breaker_triggered_at = None
             self.positions = doc.get("positions", [])
             self._history_reset_at = doc.get("history_reset_at") or None
             # The session document only embeds recent trades; rebuild the full history from the per-trade stores

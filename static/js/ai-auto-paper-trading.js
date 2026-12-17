@@ -1743,7 +1743,7 @@ function updateUiWithState(state) {
       const reasonEl = document.getElementById("circuitBreakerReasonText");
       if (reasonEl) reasonEl.textContent = cb.reason || "Daily Max Drawdown limit reached. Capital preservation active.";
       const pctBadge = document.getElementById("circuitBreakerPctBadge");
-      if (pctBadge) pctBadge.textContent = `${Number(acc.max_drawdown_pct || 0).toFixed(1)}% Breached (Limit: ${cb.max_daily_drawdown_pct || 5}%)`;
+      if (pctBadge) pctBadge.textContent = `${Number(acc.max_drawdown_pct || 0).toFixed(1)}% Breached (Limit: ${cb.max_daily_drawdown_pct || 15}%)`;
     } else {
       cbBanner.style.display = "none";
     }

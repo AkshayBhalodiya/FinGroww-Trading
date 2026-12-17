@@ -636,6 +636,11 @@ atexit.register(lambda: request_datastore_flush(force=True) if _datastore_flush_
 # the per-trade stores (MongoDB `paper_trades`, SQLite `paper_trades_history`, datastore "trades").
 SESSION_DOC_RECENT_TRADES = 100
 
+# Daily drawdown at which new entries lock. Real-broker trading keeps the tight limit.
+DEFAULT_MAX_DAILY_DD_PCT = 15.0
+REAL_MODE_MAX_DAILY_DD_PCT = 5.0
+LEGACY_MAX_DAILY_DD_PCT = 5.0  # old default saved in existing profiles
+
 # Intraday entry rules, chosen by replaying the live signal code over 56 sessions of real 15m
 # candles (Sep-Dec 2026). They cut the average loss per trade roughly in half; they do NOT make
 # the strategy profitable, so re-measure before trusting it with real money.
