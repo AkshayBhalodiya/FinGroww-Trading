@@ -210,7 +210,8 @@ def test_health_reports_whether_paper_trades_reach_the_database():
     session = pe.PaperTradingSession("HealthProbeProfile", db=FakeDB())
     pe.PAPER_DB_STATUS.update(connected=False, last_write=None, error=None)
     session.save_to_db()
-    body = srv.app.test_client().get("/api/v2/health").get_json()
+    with patch.object(srv.paper_manager, "db", FakeDB()):
+        body = srv.app.test_client().get("/api/v2/health").get_json()
     assert body["paper_db_connected"] is True
     assert body["paper_db_last_write"]
     assert body["paper_db_error"] is None

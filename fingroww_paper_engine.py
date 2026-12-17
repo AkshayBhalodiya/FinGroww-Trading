@@ -435,6 +435,15 @@ def _is_intraday_position(pos):
     )
 
 
+def _completed_volume_ratio(candles, now=None):
+    """Volume of the last COMPLETED 15m candle relative to the prior 20; None if the feed has no volume."""
+    now = time.time() if now is None else now
+    done = candles[:-1] if candles and int(candles[-1]["t"]) / 1000 + 900 > now else candles
+    prior = [float(c.get("v") or 0) for c in done[-21:-1]]
+    average = sum(prior) / len(prior) if prior else 0
+    return float(done[-1].get("v") or 0) / average if average > 0 else None
+
+
 def _is_fresh_nse_quote(quote, max_age_seconds=180):
     if not isinstance(quote, dict):
         return False
@@ -626,6 +635,13 @@ atexit.register(lambda: request_datastore_flush(force=True) if _datastore_flush_
 # Only the most recent trades stay embedded in the session document; the full history lives in
 # the per-trade stores (MongoDB `paper_trades`, SQLite `paper_trades_history`, datastore "trades").
 SESSION_DOC_RECENT_TRADES = 100
+
+# Intraday entry rules, chosen by replaying the live signal code over 56 sessions of real 15m
+# candles (Sep-Dec 2026). They cut the average loss per trade roughly in half; they do NOT make
+# the strategy profitable, so re-measure before trusting it with real money.
+ATR_STOP_MULTIPLE = 3.0      # was 1.5: charges + slippage were ~0.25R per trade on tight stops
+MIN_STOP_PCT = 0.008         # floor as a fraction of price (indices: half of this)
+MIN_VOLUME_RATIO = 1.5       # last completed 15m candle vs. average of the previous 20
 
 # Reported by /api/v2/health so a paper engine that stops reaching Atlas is visible.
 PAPER_DB_STATUS = {"connected": False, "last_write": None, "error": None}

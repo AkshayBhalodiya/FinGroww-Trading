@@ -36,6 +36,10 @@ import fingroww_market_server
 class TestPaperTradingEngine(unittest.TestCase):
 
     def setUp(self):
+        # Synthetic candles have flat volume; the volume filter is covered in tests/test_entry_rules.py.
+        volume_off = patch("fingroww_paper_engine.MIN_VOLUME_RATIO", 0.0)
+        volume_off.start()
+        self.addCleanup(volume_off.stop)
         now = datetime.now(timezone(timedelta(hours=5, minutes=30)))
         days_offset = (now.weekday() - 2) if now.weekday() >= 5 else 0
         today_ist = (now - timedelta(days=days_offset)).replace(
@@ -768,13 +772,13 @@ class TestPaperTradingEngine(unittest.TestCase):
 
         self.assertIsNotNone(position, message)
         self.assertNotEqual(position["entry_price"], setup["entry_price"])
-        risk = setup["risk_distance"]
+        # The scanned target is kept; if price moved toward it before entry, the stop tightens so
+        # reward:risk is preserved (never wider than the ATR risk distance).
+        target = setup["target_price"]
+        self.assertGreater(target, position["entry_price"])
+        risk = min(setup["risk_distance"], (target - position["entry_price"]) / setup["reward_risk"])
         self.assertAlmostEqual(position["stop_loss"], position["entry_price"] - risk, places=2)
-        self.assertAlmostEqual(
-            position["target_price"],
-            position["entry_price"] + (risk * setup["reward_risk"]),
-            places=2,
-        )
+        self.assertAlmostEqual(position["target_price"], target, places=2)
 
     def test_18_synthetic_option_quotes_are_not_scanned_for_auto_trading(self):
         self.session.config["instruments"] = ["INDEX_OPTIONS"]

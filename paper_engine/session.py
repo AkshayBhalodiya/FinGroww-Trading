@@ -574,6 +574,9 @@ class PaperTradingSession:
             max_qty_by_margin = math.floor(max_margin / margin_per_unit) if margin_per_unit > 0 else 0
             raw_lots = math.floor(min(max_qty_by_risk, max_qty_by_margin) / lot_size)
             if raw_lots < 1:
+                # A forced single lot must not blow far past the per-trade risk budget on auto entries.
+                if not is_manual and lot_size * risk_per_unit > 2 * max_risk_inr:
+                    return None, f"1 lot of {sym} Futures risks Rs.{lot_size * risk_per_unit:,.0f}, above 2x the Rs.{max_risk_inr:,.0f} per-trade limit"
                 req_margin = lot_size * margin_per_unit
                 if eff_avail_bal >= req_margin:
                     lots = 1

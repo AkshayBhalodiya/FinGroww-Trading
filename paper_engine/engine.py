@@ -287,8 +287,13 @@ class PaperTradingEngine:
                 buy_score = 0
 
             is_index = "NIFTY" in sym or "SENSEX" in sym
-            vol_floor = 0.002 if is_index else 0.004
-            risk_distance = max(1.5 * atr14, live_price * vol_floor)
+            vol_floor = _core.MIN_STOP_PCT / 2 if is_index else _core.MIN_STOP_PCT
+            risk_distance = max(_core.ATR_STOP_MULTIPLE * atr14, live_price * vol_floor)
+
+            # Skip quiet bars. Indices report no volume and are not filtered.
+            volume_ratio = _core._completed_volume_ratio(candles)
+            if volume_ratio is not None and volume_ratio < _core.MIN_VOLUME_RATIO:
+                return []
 
             if buy_score >= 60 and buy_score > sell_score:
                 side = "BUY"
@@ -581,7 +586,7 @@ class PaperTradingEngine:
                     f"BUY {display_sym} (CNC Delivery): Macro trend above EMA50, healthy institutional accumulation. Target: {f'₹{target_price:.2f}' if target_price else 'Open'} (+20%), Protective Stop: ₹{stop_loss:.2f} (-7%). Horizon: Multi-month investment."
                 ) if (is_long_term_style and target_inst_type == "EQUITY") else (
                     f"{curr_side}: confirmed 15m trend (9/21 EMA), VWAP alignment, and momentum. "
-                    f"Entry uses NSE LTP; stop is {f'{sl_pct_cfg:.1f}% (₹{stop_loss:.2f})' if sl_pct_cfg else '1.5x ATR(14)'}, target is {f'₹{target_price:.2f}' if target_price else f'{min_rr:.2f}R'}."
+                    f"Entry uses NSE LTP; stop is {f'{sl_pct_cfg:.1f}% (₹{stop_loss:.2f})' if sl_pct_cfg else f'{_core.ATR_STOP_MULTIPLE:g}x ATR(14)'}, target is {f'₹{target_price:.2f}' if target_price else f'{min_rr:.2f}R'}."
                 ) if target_inst_type not in ("INDEX_OPTIONS", "STOCK_OPTIONS") else (
                     f"BUY {display_sym} [{expiry_label}]: ATM option tracking {sym} trend. "
                     f"Option SL: ₹{stop_loss:.2f}, Target: {f'₹{target_price:.2f}' if target_price else 'Open'} ({min_rr:.2f}R)."

@@ -57,11 +57,24 @@ def v2_health_flask():
     db_manager.init()
     from backend.config import settings
     from fingroww_paper_engine import PAPER_DB_STATUS
+    # Read the live paper manager so this is true even if it got its handle at construction time.
+    import sys
+    srv = sys.modules.get("fingroww_market_server") or sys.modules.get("__main__")
+    manager = getattr(srv, "paper_manager", None)
+    paper_db = getattr(manager, "db", None)
+    paper_db_profiles = None
+    if paper_db is not None:
+        try:
+            paper_db_profiles = paper_db["paper_profiles"].estimated_document_count()
+        except Exception:
+            pass
     return jsonify({
         "ok": True,
         "engine": "Flask-FastAPI Hybrid Bridge",
+        "paper_db_profiles": paper_db_profiles,
+        "paper_sessions_loaded": len(getattr(manager, "sessions", {}) or {}),
         "db_mode": db_manager.mode,
-        "paper_db_connected": PAPER_DB_STATUS["connected"],
+        "paper_db_connected": paper_db is not None,
         "paper_db_last_write": PAPER_DB_STATUS["last_write"],
         "paper_db_error": PAPER_DB_STATUS["error"],
         "mongo_configured": bool(settings.MONGODB_URI and "<db_username>" not in settings.MONGODB_URI),
