@@ -32,6 +32,7 @@ app = Flask(__name__, static_folder=".", static_url_path="")
 # Ultra-fast WSGI health check fast-path so Render's 5s probe never waits on Flask/locks/Mongo
 _ORIG_WSGI_APP = app.wsgi_app
 def _fast_health_wsgi(environ, start_response):
+    ensure_background_services()
     path = environ.get("PATH_INFO", "")
     method = environ.get("REQUEST_METHOD", "GET")
     if path in ("/api/health", "/api/ping") and method in ("GET", "HEAD"):
@@ -186,7 +187,6 @@ def _attach_paper_db_from_auth_layer():
 
 
 # Asynchronous non-blocking initial datastore connection
-threading.Thread(target=_init_mongo_connection, daemon=True).start()
 
 # In-memory resilient datastore fallback
 local_datastore = {
@@ -2131,8 +2131,33 @@ def paper_background_worker():
             app.logger.exception("Paper trading background supervisor failed")
         time.sleep(15.0)
 
-paper_bg_thread = threading.Thread(target=paper_background_worker, daemon=True)
-paper_bg_thread.start()
+paper_bg_thread = None
+_services_pid = None
+_services_lock = threading.Lock()
+
+
+def ensure_background_services():
+    """Start the background threads in the process that serves requests.
+
+    Threads started at import time do not survive a fork (gunicorn --preload), which left
+    production without its trading worker or database connection. Starting on first use
+    works under any server setup; Render's health probe triggers it right after boot.
+    """
+    global paper_bg_thread, _services_pid
+    if _services_pid == os.getpid():
+        return
+    with _services_lock:
+        if _services_pid == os.getpid():
+            return
+        _services_pid = os.getpid()
+        threading.Thread(target=_init_mongo_connection, daemon=True).start()
+        try:
+            from backend.database import db_manager
+            threading.Thread(target=db_manager.init, daemon=True).start()
+        except Exception:
+            logger.warning("Could not pre-warm the v2 database manager", exc_info=True)
+        paper_bg_thread = threading.Thread(target=paper_background_worker, daemon=True)
+        paper_bg_thread.start()
 
 def get_user_session_and_engine(req):
     """Helper to extract authenticated user (via JWT) or legacy user parameter and get user session."""
@@ -2292,13 +2317,6 @@ app.register_blueprint(phase3_v2_bp)
 app.register_blueprint(admin_v2_bp)
 app.register_blueprint(phase5_v2_bp)
 
-# Pre-warm v2 MongoDB database manager in background so auth endpoints respond instantly
-try:
-    from backend.database import db_manager as _v2_db_manager
-    threading.Thread(target=_v2_db_manager.init, daemon=True).start()
-except Exception:
-    pass
-
 
 # =========================================================================
 # ZERO-BYPASS GLOBAL API AUTHENTICATION GUARD
@@ -2425,6 +2443,7 @@ def serve_root():
 
 
 if __name__ == "__main__":
+    ensure_background_services()
     print("FinGroww market server: http://127.0.0.1:8787")
     print("  AI Auto Paper Trading: http://127.0.0.1:8787/ai-auto-paper-trading.html")
     print("  GET /api/live?symbol=RELIANCE&interval=15m")
