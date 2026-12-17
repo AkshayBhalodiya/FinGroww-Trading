@@ -15,6 +15,9 @@ DEFAULT_ALLOWED_ORIGINS = {
     "https://fingroww-trading-y3na.onrender.com",
     "https://fingroww.com",
     "https://www.fingroww.com",
+    "https://fingroww.tech",       # main production site (static host; calls the API cross-origin)
+    "https://www.fingroww.tech",
+    "https://api.fingroww.tech",
 }
 _ORIGIN_PATTERNS = (
     re.compile(r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$"),

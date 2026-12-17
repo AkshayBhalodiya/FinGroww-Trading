@@ -21,6 +21,20 @@ def test_allowed_origin_allowlist():
     assert ns.allowed_origin(None) is None
 
 
+@pytest.mark.parametrize("origin", [
+    "https://fingroww.tech", "https://www.fingroww.tech", "https://api.fingroww.tech",
+    "https://fin-groww-trading.vercel.app", "https://fingroww-trading.onrender.com",
+])
+def test_every_production_frontend_is_allowed(origin, client):
+    r = client.options("/api/paper/state", headers={"Origin": origin})
+    assert r.headers.get("Access-Control-Allow-Origin") == origin
+
+
+def test_lookalike_domains_rejected():
+    for origin in ("https://fingroww.tech.evil.com", "https://evilfingroww.tech", "http://fingroww.tech"):
+        assert ns.allowed_origin(origin) is None
+
+
 def test_allowed_origin_env_extra(monkeypatch):
     monkeypatch.setenv("ALLOWED_ORIGINS", "https://staging.example.com")
     assert ns.allowed_origin("https://staging.example.com")
