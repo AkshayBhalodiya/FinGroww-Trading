@@ -1434,10 +1434,16 @@ class TestPaperTradingEngine(unittest.TestCase):
         }
         self.engine.chart_resolver = lambda sym, *args: candles
 
-        # Trigger autonomous tick
+        # The radar scan runs in a background thread during tick(); run it synchronously so the
+        # tick deterministically sees fresh setups.
+        self.engine.scan_and_evaluate_setups()
         state = self.engine.tick()
         self.assertEqual(self.session.status, "RUNNING")
-        self.assertGreaterEqual(len(self.session.positions), 1)
+        self.assertGreaterEqual(
+            len(self.session.positions), 1,
+            f"skip={self.engine.last_skip_reason!r} rejected={getattr(self.engine, 'last_rejection_counts', {})} "
+            f"logs={[l.get('message') for l in self.session.logs[:5]]}",
+        )
         pos = self.session.positions[0]
         self.assertIn("80%+", pos["strategy"])
 
@@ -1656,7 +1662,9 @@ class TestPaperTradingEngine(unittest.TestCase):
             option_quote_resolver=mock_opt,
         )
 
-        # 1. While IDLE and market open, tick() refreshes scanned_signals without opening trades
+        # 1. While IDLE and market open, scanned_signals refresh without opening trades
+        #    (tick() runs the scan in a background thread, so run it synchronously here).
+        eng.scan_and_evaluate_setups()
         state_idle = eng.tick()
         self.assertEqual(state_idle["active_positions_count"], 0)
         setups = state_idle["scanned_signals"]
