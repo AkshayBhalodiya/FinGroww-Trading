@@ -299,9 +299,9 @@ class DatabaseManager:
     and seamless local file fallback when Atlas URI is unavailable.
     """
 
-    def __init__(self, local_store_path: str = "data/fingroww_v2_store.json"):
+    def __init__(self, local_store_path: Optional[str] = None):
         self._lock = threading.RLock()
-        self._local_path = local_store_path
+        self._local_path = local_store_path or os.getenv("FINGROWW_V2_STORE_PATH") or "data/fingroww_v2_store.json"
         self._local_store: Dict[str, List[Dict[str, Any]]] = {name: [] for name in COLLECTION_NAMES}
         self._mongo_client = None
         self._mongo_db = None

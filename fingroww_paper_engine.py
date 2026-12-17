@@ -613,7 +613,10 @@ class PaperTradeCostModel:
             return round(price * (1.0 - slippage_pct), 2)
 
 
-DATASTORE_FILE = os.path.join(tempfile.gettempdir(), "paper_datastore.json") if os.getenv("VERCEL") else os.path.join(os.path.dirname(os.path.abspath(__file__)), "paper_datastore.json")
+DATASTORE_FILE = os.getenv("FINGROWW_PAPER_DATASTORE_PATH") or (
+    os.path.join(tempfile.gettempdir(), "paper_datastore.json") if os.getenv("VERCEL")
+    else os.path.join(os.path.dirname(os.path.abspath(__file__)), "paper_datastore.json")
+)
 
 def load_datastore_from_disk():
     """Restores persistent sessions, profiles, positions, and trades from disk."""

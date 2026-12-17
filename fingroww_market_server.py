@@ -219,6 +219,39 @@ TF_YAHOO = {
 }
 
 
+_PUBLIC_STATIC_EXTENSIONS = {
+    ".html", ".css", ".js", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".ico",
+    ".woff", ".woff2", ".ttf", ".otf", ".map",
+}
+_PUBLIC_STATIC_FILES = {"manifest.json", "robots.txt", "sitemap.xml"}
+_PRIVATE_STATIC_DIRS = {
+    "backend", "routes", "agents", "brokers", "tests", "data", "scratch",
+    "skills_reference", "__pycache__", "node_modules",
+}
+
+
+@app.before_request
+def block_private_static_files():
+    """
+    The app serves the project root as its static folder, which also holds source code,
+    .env, .git and local data files. Only web assets may be downloaded; everything else is 404.
+    """
+    if request.endpoint != "static":
+        return None
+    filename = ((request.view_args or {}).get("filename") or "").replace("\\", "/")
+    parts = [p for p in filename.split("/") if p]
+    if (
+        not parts
+        or any(p.startswith(".") for p in parts)
+        or parts[0] in _PRIVATE_STATIC_DIRS
+        or parts[0].startswith("test_")
+    ):
+        return jsonify({"ok": False, "error": "Not found"}), 404
+    if filename in _PUBLIC_STATIC_FILES or os.path.splitext(parts[-1])[1].lower() in _PUBLIC_STATIC_EXTENSIONS:
+        return None
+    return jsonify({"ok": False, "error": "Not found"}), 404
+
+
 @app.before_request
 def handle_preflight():
     if request.method == "OPTIONS":
@@ -303,7 +336,12 @@ from werkzeug.exceptions import HTTPException
 def handle_exception(e):
     origin = request.headers.get("Origin") or "*"
     code = e.code if isinstance(e, HTTPException) and e.code is not None else 500
-    resp = jsonify({"ok": False, "error": str(e), "type": type(e).__name__})
+    if isinstance(e, HTTPException):
+        resp = jsonify({"ok": False, "error": str(e), "type": type(e).__name__})
+    else:
+        # Unexpected errors: log details server-side, never leak internals (paths, queries, keys) to clients.
+        app.logger.exception("Unhandled error on %s %s", request.method, request.path)
+        resp = jsonify({"ok": False, "error": "Internal server error", "type": "InternalServerError"})
     resp.status_code = code
     resp.headers["Access-Control-Allow-Origin"] = origin
     resp.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS, PUT, DELETE, PATCH"

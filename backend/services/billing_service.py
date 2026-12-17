@@ -38,7 +38,7 @@ def sign_webhook_payload(raw_body: bytes) -> str:
 
 
 def verify_webhook_signature(raw_body: bytes, provided_sig: str) -> bool:
-    if not provided_sig:
+    if not provided_sig or not settings.PAYMENT_WEBHOOK_SECRET:
         return False
     expected = sign_webhook_payload(raw_body)
     return hmac.compare_digest(expected, provided_sig.strip().lower())

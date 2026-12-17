@@ -489,13 +489,18 @@ def google_auth(
     """Authenticates via Google OAuth2 ID Token (verifying against Google tokeninfo endpoint)."""
     claims = verified_google_claims
     if not claims:
+        if not settings.GOOGLE_CLIENT_ID:
+            # Without our client ID we cannot tell a token issued for FinGroww from one issued to any other app.
+            raise AuthError("Google sign-in is not configured on this server", 503)
         try:
             r = requests.get("https://oauth2.googleapis.com/tokeninfo", params={"id_token": id_token}, timeout=6)
             if r.status_code != 200:
                 raise AuthError("Invalid Google authentication token", 401)
             claims = r.json()
-            if settings.GOOGLE_CLIENT_ID and claims.get("aud") != settings.GOOGLE_CLIENT_ID:
+            if claims.get("aud") != settings.GOOGLE_CLIENT_ID:
                 raise AuthError("Google Client ID mismatch", 401)
+            if str(claims.get("email_verified", "")).lower() != "true":
+                raise AuthError("Google account email is not verified", 401)
         except AuthError:
             raise
         except Exception:
@@ -789,7 +794,8 @@ def get_user_from_access_token(token: str) -> Optional[Dict[str, Any]]:
                 "user_id": user_id,
                 "email": decoded.get("email"),
                 "username": decoded.get("username") or decoded.get("email").split("@")[0],
-                "role": decoded.get("role", "trader"),
+                # Never grant elevated roles from token claims alone: privileges come only from the user record.
+                "role": "trader",
                 "account_status": "active",
                 "session_id": session_id,
             }

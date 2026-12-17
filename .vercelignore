@@ -1,0 +1,20 @@
+# Vercel only hosts the static frontend (HTML/CSS/JS/images); /api is proxied to the Python backend.
+# Keep backend source, tests, data and docs out of the public static deployment.
+*.py
+*.pyc
+*.bat
+*.pine
+*.md
+*.txt
+*.db
+.env*
+Procfile
+backend/
+routes/
+agents/
+brokers/
+tests/
+data/
+scratch/
+skills_reference/
+__pycache__/

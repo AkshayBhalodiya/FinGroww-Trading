@@ -13,7 +13,7 @@ import time
 from collections import defaultdict, deque
 from typing import Any, Dict, List, Optional, Set, Tuple
 
-from backend.config import settings
+from backend.config import LEGACY_PUBLIC_FALLBACK_SECRET, settings
 
 
 # -------------------------------------------------------------------------
@@ -283,9 +283,15 @@ def decrypt_secret(token: str) -> str:
         nonce = _b64url_decode(nonce_b64)
         ciphertext = _b64url_decode(ct_b64)
         provided_mac = _b64url_decode(mac_b64)
-        master = settings.SECRET_ENCRYPTION_KEY.encode("utf-8")
-        expected_mac = hmac.new(master, nonce + ciphertext, hashlib.sha256).digest()
-        if not hmac.compare_digest(provided_mac, expected_mac):
+        master = None
+        # Current key first; then the legacy public fallback key so credentials encrypted before the
+        # secret fix can still be read (they are re-encrypted under the current key on next save).
+        for candidate in (settings.SECRET_ENCRYPTION_KEY, LEGACY_PUBLIC_FALLBACK_SECRET):
+            cand = candidate.encode("utf-8")
+            if hmac.compare_digest(provided_mac, hmac.new(cand, nonce + ciphertext, hashlib.sha256).digest()):
+                master = cand
+                break
+        if master is None:
             raise ValueError("Secret integrity check failed")
 
         keystream = bytearray()
