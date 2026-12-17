@@ -921,13 +921,15 @@ def paper_get_leaderboard():
     active_param = request.args.get("active_only") or request.args.get("only_active")
     only_active = str(active_param).strip().lower() in ("true", "1", "yes") if active_param is not None else False
     mode = request.args.get("mode") or request.args.get("filter_mode") or "mix"
-    leaderboard = srv.paper_manager.get_leaderboard(only_active=only_active, mode=mode)
+    period = (request.args.get("period") or "all").strip().lower()
+    leaderboard = srv.paper_manager.get_leaderboard(only_active=only_active, mode=mode, period=period)
     return jsonify({
         "ok": True,
         "leaderboard": leaderboard,
         "total_traders": len(leaderboard),
         "only_active": only_active,
         "mode": mode,
+        "period": period,
         "generated_at": srv.get_ist_str()
     })
 

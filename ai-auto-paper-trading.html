@@ -3637,6 +3637,14 @@ button[disabled],
           </button>
         </div>
 
+        <!-- Time window: rankings for today / this week / this month / all-time -->
+        <div class="lb-seg-group" title="Rank profiles by P&amp;L within this time window">
+          <button type="button" id="btnLbPeriodToday" class="lb-seg-btn active" onclick="setLeaderboardPeriod('today')">Today</button>
+          <button type="button" id="btnLbPeriodWeek" class="lb-seg-btn" onclick="setLeaderboardPeriod('week')">This Week</button>
+          <button type="button" id="btnLbPeriodMonth" class="lb-seg-btn" onclick="setLeaderboardPeriod('month')">This Month</button>
+          <button type="button" id="btnLbPeriodAll" class="lb-seg-btn" onclick="setLeaderboardPeriod('all')">All Time</button>
+        </div>
+
         <div class="lb-seg-group">
           <button type="button" id="btnLbFilterActive" class="lb-seg-btn active-green" onclick="setLeaderboardFilter('active')">
             <i class="fa-solid fa-bolt"></i> Active Only
@@ -6873,7 +6881,19 @@ function syncConfigFormWithState(state) {
 
 let currentLbFilter = "active";
 let currentLbMode = "mix";
+let currentLbPeriod = "today";
 let currentLeaderboardPage = 1;
+
+function setLeaderboardPeriod(period) {
+  currentLbPeriod = period || "today";
+  currentLeaderboardPage = 1;
+  const ids = { today: "btnLbPeriodToday", week: "btnLbPeriodWeek", month: "btnLbPeriodMonth", all: "btnLbPeriodAll" };
+  Object.entries(ids).forEach(([key, id]) => {
+    const el = document.getElementById(id);
+    if (el) el.classList.toggle("active", key === currentLbPeriod);
+  });
+  refreshLeaderboard();
+}
 const LEADERBOARD_PER_PAGE = 10;
 let cachedLeaderboardList = [];
 
@@ -6893,7 +6913,7 @@ async function refreshLeaderboard(btnEl = null) {
   const btn = btnEl || document.getElementById("btnRefreshLeaderboard");
   return withActionLock("refresh_leaderboard", async () => {
     const activeQuery = currentLbFilter === "active" ? "active_only=true&" : "";
-    const url = `/api/paper/leaderboard?${activeQuery}mode=${encodeURIComponent(currentLbMode)}`;
+    const url = `/api/paper/leaderboard?${activeQuery}mode=${encodeURIComponent(currentLbMode)}&period=${encodeURIComponent(currentLbPeriod)}`;
     const data = await fetchPaperApi(url);
     if (!data || !data.leaderboard) return;
 

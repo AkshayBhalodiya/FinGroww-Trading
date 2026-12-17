@@ -399,6 +399,36 @@ def evaluate_timewise_profit_metrics(setup, current_live_quote=None):
     }
 
 
+TEST_PROFILE_PREFIXES = ("UnitTest_", "E2E_", "CC_", "AutoTradeLiveCheck", "RestApi_")
+OPTION_INSTRUMENT_TYPES = ("INDEX_OPTIONS", "STOCK_OPTIONS")
+LEADERBOARD_PERIODS = ("today", "week", "month", "all")
+
+
+def _is_test_profile(user_name):
+    return str(user_name or "").startswith(TEST_PROFILE_PREFIXES)
+
+
+def _parse_ist_date(value):
+    """Parses the date part of expiry / entry / exit strings stored on positions and trades."""
+    if not value:
+        return None
+    date_part = str(value).strip().split(" ")[0].title()
+    for fmt in ("%Y-%m-%d", "%d-%b-%Y", "%d-%m-%Y"):
+        try:
+            return datetime.strptime(date_part, fmt).date()
+        except ValueError:
+            continue
+    return None
+
+
+def _is_intraday_position(pos):
+    return (
+        pos.get("is_intraday", True)
+        and (pos.get("holding_duration_mins", 15) or 15) <= 375
+        and pos.get("product_type") != "CNC"
+    )
+
+
 def _is_fresh_nse_quote(quote, max_age_seconds=180):
     if not isinstance(quote, dict):
         return False
@@ -868,6 +898,14 @@ class PaperTradingSession:
         self.max_drawdown_inr = 0.0
         self.max_drawdown_pct = 0.0
 
+        # Daily risk window: peak_equity / max_drawdown_* above track the CURRENT IST trading day and
+        # are reset at each new day so the "daily" circuit breaker never blocks a profile forever.
+        self.trading_day = None
+        self.day_start_total_pnl = 0.0
+        self.lifetime_max_drawdown_inr = 0.0
+        self.lifetime_max_drawdown_pct = 0.0
+        self._circuit_breaker_manually_reset = False
+
         # Data stores
         self.positions = []       # Active open trades
         self.closed_trades = []   # Completed trade records
@@ -979,10 +1017,49 @@ class PaperTradingSession:
         self.is_circuit_breaker_triggered = False
         self.circuit_breaker_reason = ""
         self.circuit_breaker_triggered_at = None
+        self.trading_day = None
+        self.day_start_total_pnl = 0.0
+        self.lifetime_max_drawdown_inr = 0.0
+        self.lifetime_max_drawdown_pct = 0.0
+        self._circuit_breaker_manually_reset = False
         self.log_event("SESSION_RESET", f"Paper trading session reset. Capital restored to ₹{cap:,.2f}.")
+
+    @_session_locked
+    def roll_trading_day_if_needed(self):
+        """
+        Starts a fresh daily risk window on the first check of each new IST day:
+        clears the circuit breaker, re-bases daily drawdown on current equity and daily P&L on current total P&L.
+        Returns True when a rollover happened.
+        """
+        today = get_ist_now().strftime("%Y-%m-%d")
+        if self.trading_day == today:
+            return False
+        if self.trading_day is None:
+            # Brand-new in-memory session: adopt today as its first trading day without discarding state.
+            self.trading_day = today
+            return False
+
+        was_halted = bool(self.is_circuit_breaker_triggered)
+        self.trading_day = today
+        self.day_start_total_pnl = float(self.total_pnl or 0.0)
+        self.peak_equity = self.account_equity
+        self.max_drawdown_inr = 0.0
+        self.max_drawdown_pct = 0.0
+        self.is_circuit_breaker_triggered = False
+        self.circuit_breaker_reason = ""
+        self.circuit_breaker_triggered_at = None
+        self._circuit_breaker_manually_reset = False
+        self.log_event(
+            "DAILY_RISK_RESET",
+            "New trading day: daily drawdown & loss limits reset"
+            + (" and circuit breaker cleared." if was_halted else "."),
+        )
+        return True
 
     def can_open_new_trade(self, is_manual=False, market_is_open=False):
         """Enforces pre-trade risk supervisor checks."""
+        self.roll_trading_day_if_needed()
+
         # 1. Circuit Breaker Check
         if getattr(self, "is_circuit_breaker_triggered", False):
             return False, f"CIRCUIT_BREAKER_ACTIVE: {getattr(self, 'circuit_breaker_reason', 'Daily Max Drawdown breached.')}"
@@ -1022,10 +1099,11 @@ class PaperTradingSession:
         if len(self.positions) >= max_pos:
             return False, f"Maximum concurrent positions reached ({len(self.positions)}/{max_pos})."
 
-        # Daily loss limit check (if configured)
+        # Daily loss limit check (if configured) — measured on TODAY's P&L, not lifetime P&L
         daily_loss_limit = self.config.get("daily_loss_limit_inr")
         if daily_loss_limit is not None and float(daily_loss_limit) > 0:
-            if self.total_pnl <= -float(daily_loss_limit):
+            todays_pnl = float(self.total_pnl or 0.0) - float(self.day_start_total_pnl or 0.0)
+            if todays_pnl <= -float(daily_loss_limit):
                 return False, f"Daily max loss limit ₹{float(daily_loss_limit):,.2f} breached. New trades halted."
 
         # Available capital check (only enforce virtual balance in PAPER mode; REAL mode checks live broker funds)
@@ -1929,11 +2007,15 @@ class PaperTradingSession:
         Checks for Target Hit, Stop-Loss Hit, Holding Duration Expiry, or 15:15 IST Square-Off.
         """
         if not market_is_open:
+            # Market closed: no live prices, but positions that can no longer legally be open
+            # (expired options, intraday trades from a previous session) must still be settled.
+            self._settle_positions_while_market_closed(quote_resolver)
             return
 
         now_ts = time.time()
         ist_now = get_ist_now()
         is_eod_square_off = (ist_now.hour > 15 or (ist_now.hour == 15 and ist_now.minute >= 20))
+        stale_quote_grace_secs = 900.0
 
         positions_to_close = []
 
@@ -1974,8 +2056,34 @@ class PaperTradingSession:
                     logger.warning("Live position quote failed for %s: %s", sym, exc)
 
             if curr_price is None or curr_price <= 0:
+                # No fresh quote. Previously the position was silently skipped forever ("stuck").
+                # Track staleness, surface it once, and still honour mandatory exits at the last known price.
+                if not pos.get("quote_stale_since"):
+                    pos["quote_stale_since"] = now_ts
+                    self.log_event(
+                        "POSITION_QUOTE_STALE",
+                        f"No fresh live quote for [{pos['symbol']}]; holding at last price ₹{float(pos.get('current_price') or entry_p):,.2f} until data recovers.",
+                    )
+                pos["quote_stale"] = True
+                stale_for = now_ts - float(pos.get("quote_stale_since") or now_ts)
+                last_px = float(pos.get("current_price") or entry_p or 0.0)
+                forced_reason = None
+                if is_eod_square_off and _is_intraday_position(pos):
+                    forced_reason = "INTRADAY_AUTO_SQUAREOFF"
+                elif (
+                    stale_for >= stale_quote_grace_secs
+                    and pos.get("target_exit_timestamp")
+                    and pos["target_exit_timestamp"] > 0
+                    and now_ts >= pos["target_exit_timestamp"]
+                ):
+                    forced_reason = "TIME_EXPIRED"
+                if forced_reason and last_px > 0:
+                    positions_to_close.append((pos, forced_reason, last_px))
                 continue
 
+            if pos.get("quote_stale"):
+                pos["quote_stale"] = False
+                pos.pop("quote_stale_since", None)
             pos["current_price"] = curr_price
 
             # Calculate Unrealized PnL
@@ -2141,9 +2249,14 @@ class PaperTradingSession:
                 exit_reason = "TIME_EXPIRED"
 
             # EOD Square-Off Check (Applies strictly to Intraday MIS trades <= 375 mins; NEVER for CNC delivery)
-            is_intraday = pos.get("is_intraday", True) and pos.get("holding_duration_mins", 15) <= 375 and pos.get("product_type") != "CNC"
-            if not exit_reason and is_eod_square_off and is_intraday:
+            if not exit_reason and is_eod_square_off and _is_intraday_position(pos):
                 exit_reason = "INTRADAY_AUTO_SQUAREOFF"
+
+            # Option contract expiry: settle on/after expiry day close instead of carrying a dead contract
+            if not exit_reason and inst_type in OPTION_INSTRUMENT_TYPES:
+                exp_day = _parse_ist_date(pos.get("expiry_date"))
+                if exp_day and (exp_day < ist_now.date() or (exp_day == ist_now.date() and is_eod_square_off)):
+                    exit_reason = "OPTION_EXPIRED"
 
             if exit_reason:
                 positions_to_close.append((pos, exit_reason, curr_price))
@@ -2160,6 +2273,63 @@ class PaperTradingSession:
 
         self._recalculate_equity()
         self.save_to_db()
+
+    @_session_locked
+    def _settle_positions_while_market_closed(self, quote_resolver=None):
+        """
+        Closes positions that must not survive a closed market:
+          - options whose expiry date has passed (or expiry day after 15:30 IST) -> OPTION_EXPIRED
+          - intraday (MIS) trades entered on an earlier day, or still open after 15:20 today -> INTRADAY_AUTO_SQUAREOFF
+        Without this, a missed 15:20 tick (server sleep / restart / quote outage) left them open forever.
+        """
+        if not self.positions:
+            return 0
+        ist_now = get_ist_now()
+        today = ist_now.date()
+        now_mins = ist_now.hour * 60 + ist_now.minute
+        past_square_off = now_mins >= 15 * 60 + 20
+        past_close = now_mins >= 15 * 60 + 30
+
+        to_close = []
+        for pos in list(self.positions):
+            reason = None
+            exit_px = float(pos.get("current_price") or pos.get("entry_price") or 0.0)
+            if pos.get("instrument_type") in OPTION_INSTRUMENT_TYPES:
+                exp_day = _parse_ist_date(pos.get("expiry_date"))
+                if exp_day and (exp_day < today or (exp_day == today and past_close)):
+                    reason = "OPTION_EXPIRED"
+                    # Expiry-day settlement at intrinsic value when today's closing spot is available
+                    if exp_day == today and quote_resolver and pos.get("strike"):
+                        try:
+                            q = quote_resolver(pos.get("base_symbol") or pos["symbol"])
+                            spot = float((q or {}).get("lastPrice") or 0.0)
+                            if spot > 0:
+                                strike = float(pos["strike"])
+                                is_put = (pos.get("option_type") or "").upper() == "PE" or " PE" in str(pos["symbol"]).upper()
+                                intrinsic = max(0.0, (strike - spot) if is_put else (spot - strike))
+                                exit_px = max(0.05, round(intrinsic, 2))
+                        except Exception as exc:
+                            logger.warning("Expiry settlement quote failed for %s: %s", pos.get("symbol"), exc)
+            if not reason and _is_intraday_position(pos):
+                entry_day = _parse_ist_date(pos.get("entry_time"))
+                if entry_day and (entry_day < today or past_square_off):
+                    reason = "INTRADAY_AUTO_SQUAREOFF"
+            if reason and exit_px > 0:
+                to_close.append((pos, reason, exit_px))
+
+        for pos, reason, exit_px in to_close:
+            self._close_position(pos, reason, exit_px)
+        if to_close:
+            self.log_event(
+                "STALE_POSITIONS_SETTLED",
+                f"Settled {len(to_close)} position(s) that could not stay open while the market is closed "
+                f"({', '.join(sorted({r for _, r, _ in to_close}))}).",
+            )
+            if not self.positions and self.status == "STOPPED_NEW_TRADES":
+                self.status = "COMPLETED"
+            self._recalculate_equity()
+            self.save_to_db()
+        return len(to_close)
 
     @_session_locked
     def _sync_real_broker_sl(self, pos, new_sl: float):
@@ -2570,6 +2740,10 @@ class PaperTradingSession:
             self.max_drawdown_inr = dd_inr
         if dd_pct > self.max_drawdown_pct:
             self.max_drawdown_pct = dd_pct
+        if self.max_drawdown_inr > self.lifetime_max_drawdown_inr:
+            self.lifetime_max_drawdown_inr = self.max_drawdown_inr
+        if self.max_drawdown_pct > self.lifetime_max_drawdown_pct:
+            self.lifetime_max_drawdown_pct = self.max_drawdown_pct
 
     @_session_locked
     def get_state(self):
@@ -2654,6 +2828,8 @@ class PaperTradingSession:
                 "peak_equity": self.peak_equity,
                 "max_drawdown_inr": self.max_drawdown_inr,
                 "max_drawdown_pct": self.max_drawdown_pct,
+                "lifetime_max_drawdown_pct": self.lifetime_max_drawdown_pct,
+                "todays_pnl": round(float(self.total_pnl or 0.0) - float(self.day_start_total_pnl or 0.0), 2),
                 "is_circuit_breaker_triggered": getattr(self, "is_circuit_breaker_triggered", False),
             },
             "circuit_breaker": {
@@ -2669,6 +2845,59 @@ class PaperTradingSession:
             "total_closed_trades_count": len(self.closed_trades),
             "logs": self.logs[:30],
             "scanned_signals": self.scanned_signals,
+        }
+
+    @_session_locked
+    def get_period_performance(self, period="all", execution_type=None):
+        """
+        Leaderboard stats for a time window ('today', 'week', 'month', 'all').
+        Closed trades are bucketed by exit date (IST); open positions' unrealized P&L counts toward the current window.
+        """
+        period = str(period or "all").strip().lower()
+        if period not in LEADERBOARD_PERIODS or period == "all":
+            return self.get_performance_analytics(execution_type=execution_type)
+
+        today = get_ist_now().date()
+        if period == "today":
+            start = today
+        elif period == "week":
+            start = today - timedelta(days=today.weekday())
+        else:
+            start = today.replace(day=1)
+
+        et = str(execution_type or "").upper().strip()
+
+        def _matches(item):
+            if et in ("MANUAL", "MANUAL_ONLY"):
+                return item.get("execution_type") == "MANUAL"
+            if et:
+                return item.get("execution_type") != "MANUAL"
+            return True
+
+        trades = []
+        for t in self.closed_trades:
+            if not _matches(t):
+                continue
+            exit_day = _parse_ist_date(t.get("exit_time") or t.get("closed_at"))
+            if exit_day and start <= exit_day <= today:
+                trades.append(t)
+        unrealized = sum(float(p.get("unrealized_pnl", 0.0) or 0.0) for p in self.positions if _matches(p))
+
+        wins = [t for t in trades if t.get("is_win")]
+        losses = [t for t in trades if not t.get("is_win")]
+        gross_profit = sum(float(t.get("gross_pnl", 0.0) or 0.0) for t in wins)
+        gross_loss = abs(sum(float(t.get("gross_pnl", 0.0) or 0.0) for t in losses))
+        total = len(trades)
+        return {
+            "total_trades": total,
+            "winning_trades": len(wins),
+            "losing_trades": len(losses),
+            "win_rate": round(len(wins) / total * 100, 2) if total else 0.0,
+            "net_pnl": round(sum(float(t.get("net_pnl", 0.0) or 0.0) for t in trades) + unrealized, 2),
+            "profit_factor": (
+                round(gross_profit / gross_loss, 2) if gross_loss > 0
+                else (99.0 if gross_profit > 0 else (1.0 if total else 0.0))
+            ),
         }
 
     @_session_locked
@@ -2798,6 +3027,16 @@ class PaperTradingSession:
                 "max_drawdown_pct": self.max_drawdown_pct,
                 "overall_return_pct": ret_pct,
             },
+            "risk_state": {
+                "trading_day": self.trading_day,
+                "day_start_total_pnl": self.day_start_total_pnl,
+                "lifetime_max_drawdown_inr": self.lifetime_max_drawdown_inr,
+                "lifetime_max_drawdown_pct": self.lifetime_max_drawdown_pct,
+                "is_circuit_breaker_triggered": bool(self.is_circuit_breaker_triggered),
+                "circuit_breaker_reason": self.circuit_breaker_reason,
+                "circuit_breaker_triggered_at": self.circuit_breaker_triggered_at,
+                "circuit_breaker_manually_reset": bool(self._circuit_breaker_manually_reset),
+            },
             "positions": self.positions,
             "closed_trades": self.closed_trades,
             "logs": self.logs[:50],
@@ -2821,6 +3060,7 @@ class PaperTradingSession:
             "losing_trades": analytics.get("losing_trades", 0),
             "profit_factor": analytics.get("profit_factor", 0.0),
             "max_drawdown_pct": self.max_drawdown_pct,
+            "lifetime_max_drawdown_pct": self.lifetime_max_drawdown_pct,
             "open_positions_count": len(self.positions),
             "active_stocks": open_syms,
             "status": self.status,
@@ -2966,6 +3206,17 @@ class PaperTradingSession:
             self.peak_equity = float(acc.get("peak_equity", self.peak_equity))
             self.max_drawdown_inr = float(acc.get("max_drawdown_inr", self.max_drawdown_inr))
             self.max_drawdown_pct = float(acc.get("max_drawdown_pct", self.max_drawdown_pct))
+            risk = doc.get("risk_state") or {}
+            # Documents saved before the daily risk window existed get "LEGACY" so the first check
+            # rolls them into a fresh trading day (un-sticking profiles halted by lifetime drawdown).
+            self.trading_day = risk.get("trading_day") or "LEGACY"
+            self.day_start_total_pnl = float(risk.get("day_start_total_pnl", self.total_pnl) or 0.0)
+            self.lifetime_max_drawdown_inr = max(float(risk.get("lifetime_max_drawdown_inr") or 0.0), self.max_drawdown_inr)
+            self.lifetime_max_drawdown_pct = max(float(risk.get("lifetime_max_drawdown_pct") or 0.0), self.max_drawdown_pct)
+            self.is_circuit_breaker_triggered = bool(risk.get("is_circuit_breaker_triggered", False))
+            self.circuit_breaker_reason = risk.get("circuit_breaker_reason") or ""
+            self.circuit_breaker_triggered_at = risk.get("circuit_breaker_triggered_at")
+            self._circuit_breaker_manually_reset = bool(risk.get("circuit_breaker_manually_reset", False))
             self.positions = doc.get("positions", [])
             self.closed_trades = doc.get("closed_trades", [])
             self.logs = doc.get("logs", [])
@@ -3812,18 +4063,22 @@ class PaperTradingEngine:
            executes autonomous paper entries using validated cached setups.
         """
         if not self._tick_lock.acquire(blocking=False):
+            # Another tick (background worker or a parallel HTTP /tick) is running: return a snapshot.
+            # NOTE: market_is_open is not computed on this path; previously referencing it here raised
+            # UnboundLocalError and returned HTTP 500 to the UI whenever two ticks overlapped.
             state = self.session.get_state()
             state["engine_health"] = {
                 "last_skip_reason": self.last_skip_reason,
                 "last_skip_at": self.last_skip_at,
                 "last_auto_trade_at": self.last_auto_trade_at,
                 "last_scan_at": self.last_scan_at,
-                "market_is_open": market_is_open,
+                "market_is_open": bool(getattr(self, "last_market_is_open", False)),
             }
             return state
 
         try:
             self.session.last_tick_at = time.time()
+            self.session.roll_trading_day_if_needed()
 
             market_is_open = False
             if self.market_status_resolver:
@@ -3895,7 +4150,7 @@ class PaperTradingEngine:
             if not market_is_open and self.session.status == "RUNNING":
                 self.last_skip_reason = "NSE market is closed or status unavailable"
                 self.last_skip_at = time.time()
-            if market_is_open:
+            if market_is_open and self.session.status == "RUNNING":
                 # Always run setup radar scan in background so HTTP /tick never stalls
                 if not self.session.scanned_signals or (time.time() - self.last_scan_at >= 20):
                     if not self._scan_in_flight:
@@ -4712,17 +4967,22 @@ class MultiUserPaperSessionManager:
         self._profiles_cache_at = time.time()
         return res
 
-    def get_leaderboard(self, only_active=False, mode="mix"):
+    def get_leaderboard(self, only_active=False, mode="mix", period="all"):
         """
         Returns sorted, universally consistent leaderboard ranking users by Net PnL and Return %.
         Supports 3 filter modes:
           1) 'mix': Combined (AI Auto Trades + Manual Trades)
           2) 'ai_only': Only AI Auto Trades performance
           3) 'manual_only': Only Manual Trades performance
+        and 4 time windows (period): 'today', 'week', 'month', 'all' (lifetime, default).
         """
-        profiles = [dict(p) for p in self.list_profiles()]
+        profiles = [dict(p) for p in self.list_profiles() if not _is_test_profile(p.get("user_name"))]
         if only_active:
             profiles = [p for p in profiles if p.get("status") in ("RUNNING", "STOPPED_NEW_TRADES")]
+
+        clean_period = str(period or "all").strip().lower()
+        if clean_period not in LEADERBOARD_PERIODS:
+            clean_period = "all"
 
         clean_mode = str(mode or "mix").strip().lower()
         if clean_mode in ("ai", "ai_only", "auto", "auto_only", "only_ai"):
@@ -4764,8 +5024,26 @@ class MultiUserPaperSessionManager:
                     p["mode_filter"] = "MANUAL_ONLY"
                 else:
                     p["mode_filter"] = "MIX"
+
+                if clean_period != "all":
+                    exec_filter = {"ai_only": "AUTO", "manual_only": "MANUAL"}.get(clean_mode)
+                    per = sess.get_period_performance(clean_period, execution_type=exec_filter)
+                    p["net_pnl"] = per["net_pnl"]
+                    p["return_pct"] = round((per["net_pnl"] / init_cap) * 100, 2)
+                    p["win_rate"] = per["win_rate"]
+                    p["total_trades"] = per["total_trades"]
+                    p["winning_trades"] = per["winning_trades"]
+                    p["losing_trades"] = per["losing_trades"]
+                    p["profit_factor"] = per["profit_factor"]
             else:
                 p["mode_filter"] = clean_mode.upper()
+                if clean_period != "all":
+                    # Profile not loaded in memory: no trade history available for this window
+                    for k in ("net_pnl", "return_pct", "win_rate", "profit_factor"):
+                        p[k] = 0.0
+                    for k in ("total_trades", "winning_trades", "losing_trades"):
+                        p[k] = 0
+            p["period"] = clean_period
 
         # Sort by Net PnL (descending), Return % (descending), Win Rate (descending)
         profiles.sort(key=lambda x: (x.get("net_pnl", 0.0), x.get("return_pct", 0.0), x.get("win_rate", 0.0)), reverse=True)
@@ -4792,10 +5070,12 @@ class MultiUserPaperSessionManager:
         with self._manager_lock:
             items = [(uname, sess, self.engines.get(uname)) for uname, sess in self.sessions.items()]
         for uname, sess, eng in items:
-            if uname.startswith(("UnitTest_", "E2E_", "CC_", "AutoTradeLiveCheck", "RestApi_")):
+            if _is_test_profile(uname):
                 continue
             try:
-                if sess.status in ("RUNNING", "STOPPED_NEW_TRADES") and eng:
+                # Any profile holding open positions must keep being monitored (SL / target / expiry),
+                # including PAUSED, IDLE and COMPLETED ones; tick() only opens new trades when RUNNING.
+                if eng and (sess.status in ("RUNNING", "STOPPED_NEW_TRADES") or sess.positions):
                     results[uname] = eng.tick()
             except Exception:
                 logger.exception("Paper trading tick failed for profile %s", uname)

@@ -1556,7 +1556,7 @@ class TestPaperTradingEngine(unittest.TestCase):
                 "symbol": f"{base_sym} {strike} {opt_type}",
                 "strike": strike,
                 "option_type": opt_type,
-                "expiry": "17-Nov-2026",
+                "expiry": "17-Nov-2099",
                 "lastPrice": live_opt_ltp["val"],
                 "fetched_at": time.time(),
             }
@@ -1593,7 +1593,7 @@ class TestPaperTradingEngine(unittest.TestCase):
             "target_price": 259.70,
             "strike": 25300,
             "option_type": "CE",
-            "expiry_date": "17-Nov-2026",
+            "expiry_date": "17-Nov-2099",
             "strategy": "80%+ Live Option Test",
         }
         pos, err = self.session.execute_trade(
@@ -1605,7 +1605,7 @@ class TestPaperTradingEngine(unittest.TestCase):
         self.assertIsNotNone(pos, err)
         # Must be close to 179.10 (+slippage), NOT 253.00 (1% of spot)
         self.assertLess(pos["entry_price"], 190.0)
-        self.assertEqual(pos["expiry_date"], "17-Nov-2026")
+        self.assertEqual(pos["expiry_date"], "17-Nov-2099")
 
         # Simulate live CE option premium rising to 215.50 even while spot stays at 25300
         live_opt_ltp["val"] = 215.50
@@ -1631,7 +1631,7 @@ class TestPaperTradingEngine(unittest.TestCase):
 
         def mock_opt(base_sym, strike, opt_type, expiry=None):
             kind = "Monthly" if "BANK" in base_sym or "FIN" in base_sym else "Weekly"
-            dt = "23-Nov-2026" if kind == "Monthly" else "17-Nov-2026"
+            dt = "23-Nov-2099" if kind == "Monthly" else "17-Nov-2099"
             return {
                 "source": "NSE",
                 "symbol": f"{base_sym} {strike} {opt_type}",
@@ -1698,9 +1698,9 @@ class TestPaperTradingEngine(unittest.TestCase):
                 "base_symbol": base_sym,
                 "strike": strike,
                 "option_type": opt_type,
-                "expiry": "23-Nov-2026",
+                "expiry": "23-Nov-2099",
                 "expiry_kind": "Monthly",
-                "expiry_label": "Monthly (23-Nov-2026)",
+                "expiry_label": "Monthly (23-Nov-2099)",
                 "lastPrice": opt_ltp["val"],
                 "fetched_at": time.time(),
             }
@@ -1720,7 +1720,7 @@ class TestPaperTradingEngine(unittest.TestCase):
             self.assertNotIn(s["base_symbol"], ("HUDCO", "SJVN", "ZOMATO"))
             self.assertIn(s["option_type"], ("CE", "PE"))
             self.assertEqual(s["expiry_kind"], "Monthly")
-            self.assertEqual(s["expiry_label"], "Monthly (23-Nov-2026)")
+            self.assertEqual(s["expiry_label"], "Monthly (23-Nov-2099)")
 
         # Start engine and execute top stock option trade
         self.session.start()
@@ -1729,7 +1729,7 @@ class TestPaperTradingEngine(unittest.TestCase):
         self.assertEqual(state_run["active_positions_count"], 1)
         pos = state_run["active_positions"][0]
         self.assertEqual(pos["instrument_type"], "STOCK_OPTIONS")
-        self.assertEqual(pos["expiry_label"], "Monthly (23-Nov-2026)")
+        self.assertEqual(pos["expiry_label"], "Monthly (23-Nov-2099)")
         self.assertGreater(pos["quantity"], 0)
         self.assertLess(pos["allocated_margin"], 200000.0)
 
