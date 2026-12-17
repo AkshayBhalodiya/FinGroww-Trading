@@ -12,7 +12,6 @@ from typing import Dict, List, Optional, Tuple
 DEFAULT_ALLOWED_ORIGINS = {
     "https://fin-groww-trading.vercel.app",
     "https://fingroww-trading.onrender.com",
-    "https://fingroww-trading-y3na.onrender.com",
     "https://fingroww.tech",       # main production site (static host; calls the API cross-origin)
     "https://www.fingroww.tech",
     "https://api.fingroww.tech",
