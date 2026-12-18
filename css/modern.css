@@ -26,6 +26,7 @@
   --radius-md: 14px;
   --mx-ink: #17243B;
   --mx-gold-grad: linear-gradient(135deg, #DDB25E 0%, #D5A64A 60%, #C79A3E 100%);
+  --accent-gold: #8A6417;
 }
 
 [data-theme="dark"] {
@@ -79,7 +80,7 @@ header.site-header.is-scrolled { box-shadow: 0 10px 30px -18px rgba(15, 23, 42, 
 .btn-launch,
 .btn-primary {
   background: var(--mx-gold-grad);
-  color: #17243B !important;
+  color: #17243B;
   border-color: transparent;
   box-shadow: 0 8px 22px -10px rgba(196, 146, 47, 0.8);
 }
@@ -225,3 +226,40 @@ footer.site-footer .footer-bottom a:hover { color: #D5A64A; }
 /* Footer icons and brand text: always visible on navy */
 footer.site-footer .footer-col i { color: #D5A64A !important; opacity: .95; margin-right: 4px; }
 footer.site-footer .footer-brand p { color: #C9D1DD !important; }
+
+/* ---------- Contrast fixes ---------- */
+/* Active chips/tabs: navy fill + white text on light, gold fill + navy text on dark */
+[data-theme="light"] .chip.active,
+[data-theme="light"] .radar-tab.active, [data-theme="light"] .status-tab-btn.active, [data-theme="light"] .tab.active,
+[data-theme="light"] .skill-pill.active, [data-theme="light"] .billing-seg-btn.active, [data-theme="light"] .tier-pill.recommended { color: #FFFFFF !important; }
+[data-theme="light"] .chip.active i, [data-theme="light"] .radar-tab.active i,
+[data-theme="light"] .status-tab-btn.active i, [data-theme="light"] .tab.active i, [data-theme="light"] .skill-pill.active i,
+[data-theme="light"] .billing-seg-btn.active i { color: #FFFFFF !important; }
+[data-theme="dark"] .chip.active, [data-theme="dark"] .filter-btn.active, [data-theme="dark"] .strike-badge-atm,
+[data-theme="dark"] .radar-tab.active, [data-theme="dark"] .status-tab-btn.active, [data-theme="dark"] .tab.active,
+[data-theme="dark"] .skill-pill.active, [data-theme="dark"] .billing-seg-btn.active, [data-theme="dark"] .tier-pill.recommended,
+[data-theme="dark"] .count-badge { color: #17243B !important; }
+[data-theme="dark"] .chip.active i, [data-theme="dark"] .filter-btn.active i, [data-theme="dark"] .radar-tab.active i,
+[data-theme="dark"] .status-tab-btn.active i, [data-theme="dark"] .tab.active i, [data-theme="dark"] .skill-pill.active i,
+[data-theme="dark"] .billing-seg-btn.active i { color: #17243B !important; }
+/* Gold buttons: navy text in both themes (buttons with their own inline background are left alone) */
+.btn-control.btn-start, .btn-scan, .btn-launch,
+.btn-primary:not([style*="background"]), .btn-sm.btn-primary:not([style*="background"]) { color: #17243B !important; }
+.btn-control.btn-start i, .btn-scan i, .btn-launch i, .btn-primary:not([style*="background"]) i,
+.btn-primary:not([style*="background"]) span { color: #17243B !important; }
+
+/* Hard-coded gold text that lands on light cards (light theme only) */
+[data-theme="light"] .tier-pill.elite, [data-theme="light"] .price-save-tag, [data-theme="light"] .sb-val,
+[data-theme="light"] .kpi-value, [data-theme="light"] .edu-takeaway, [data-theme="light"] .edu-takeaway strong,
+[data-theme="light"] .badge-market-closed, [data-theme="light"] .prof-tag-risk, [data-theme="light"] .acc-val,
+[data-theme="light"] .val, [data-theme="light"] .btn-outline[class*="elite"] { color: #8A6417 !important; }
+
+/* Gradient-gold buttons always carry navy text; muted log tags stay legible */
+.btn-gradient-gold, .btn-gradient-gold i { color: #17243B !important; }
+/* Dark theme: hard-coded dark blue/green text used on light cards becomes bright again */
+[data-theme="dark"] [style*="color:#047857"] { color: #34D399 !important; }
+[data-theme="dark"] [style*="color:#1D4ED8"] { color: #93C5FD !important; }
+
+.filter-btn.active, .strike-badge-atm, .count-badge, .paper-ws-tab.active span, .paper-ws-tab.active { color: #17243B !important; }
+.btn-launch span, .btn-gradient-gold span { color: #17243B !important; }
+.stream-type.st-sys { color: #CBD5E1 !important; }

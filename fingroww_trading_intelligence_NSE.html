@@ -284,7 +284,7 @@ main .btn:active{transform:scale(.98)}
   border:1px solid #17243B;color:#fff;
 }
 [data-theme="dark"] .btn-scan{
-  background:#D5A64A;color: #FFFFFF;border-color:var(--gold);
+  background:#D5A64A;color: #17243B;border-color:var(--gold);
 }
 .btn-scan:hover{opacity:.94}
 .btn-ghost{background:transparent;color:var(--muted);font-weight:600;font-size:12px;flex:0;min-width:auto;padding:14px 16px}
@@ -568,7 +568,7 @@ td b{font-family:var(--font-mono)}
         <span>Sign In</span>
       </a>
       <a href="fingroww_trading_intelligence_NSE.html" class="btn btn-launch btn-sm" title="Open the live NSE trading terminal">
-        <i class="fa-solid fa-robot"></i>
+        <i class="fa-solid fa-chart-line"></i>
         <span>Open Terminal</span>
       </a>
       <button type="button" class="mobile-toggle" id="mobileMenuBtn" aria-label="Toggle navigation" aria-expanded="false">
@@ -789,7 +789,7 @@ td b{font-family:var(--font-mono)}
         </p>
       </div>
       <div style="display:flex;gap:8px;align-items:center;">
-        <button type="button" class="chip active" id="btnSyncAllSkills" style="background:#D5A64A;color: #FFFFFF;font-weight:800;border:none;">🔄 Sync 11 Skills</button>
+        <button type="button" class="chip active" id="btnSyncAllSkills" style="background:#D5A64A;color: #17243B;font-weight:800;border:none;">🔄 Sync 11 Skills</button>
       </div>
     </div>
 
@@ -2858,7 +2858,7 @@ function renderOptionChain(data) {
         <td style="${bgCe}text-align:right;font-family:var(--font-mono)"><b style="color:var(--blue)">₹${round(row.CE.ltp)}</b> <span style="font-size:10px;color:${ceChgCol}">(${row.CE.change>=0?'+':''}${round(row.CE.change)})</span></td>
         <td style="${bgCe}text-align:center"><button type="button" class="chip" style="padding:2px 8px;font-size:10px;background:rgba(213, 166, 74, .15);color:var(--green);border-color:rgba(213, 166, 74, .3)" onclick="alert('Option BUY Order Signal\\n\\nSymbol: ${escHtml(data.symbol)}\\nStrike: ${row.strikePrice} CE\\nLTP: ₹${row.CE.ltp}\\nStatus: Option Trade Ready')">BUY CE</button></td>
         
-        <td style="${bgAtm}text-align:center;font-family:var(--font-mono);font-size:13px;color:${isAtm?'var(--gold)':'var(--text)'}">${row.strikePrice} ${isAtm?'<span style="font-size:9px;padding:2px 5px;border-radius:var(--radius-sm);background:#D5A64A;color:#FFFFFF;font-weight:800">ATM</span>':''}</td>
+        <td style="${bgAtm}text-align:center;font-family:var(--font-mono);font-size:13px;color:${isAtm?'var(--gold)':'var(--text)'}">${row.strikePrice} ${isAtm?'<span style="font-size:9px;padding:2px 5px;border-radius:var(--radius-sm);background:#D5A64A;color:#17243B;font-weight:800">ATM</span>':''}</td>
         
         <td style="${bgPe}text-align:center"><button type="button" class="chip" style="padding:2px 8px;font-size:10px;background:rgba(100, 116, 139, .15);color:var(--red);border-color:rgba(100, 116, 139, .3)" onclick="alert('Option BUY Order Signal\\n\\nSymbol: ${escHtml(data.symbol)}\\nStrike: ${row.strikePrice} PE\\nLTP: ₹${row.PE.ltp}\\nStatus: Option Trade Ready')">BUY PE</button></td>
         <td style="${bgPe}text-align:left;font-family:var(--font-mono)"><b style="color:var(--blue)">₹${round(row.PE.ltp)}</b> <span style="font-size:10px;color:${peChgCol}">(${row.PE.change>=0?'+':''}${round(row.PE.change)})</span></td>

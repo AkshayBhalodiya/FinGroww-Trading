@@ -212,7 +212,7 @@
   height: 52px;
   border-radius: 14px;
   background: #D5A64A;
-  color: #FFFFFF;
+  color: #17243B;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -706,7 +706,7 @@
 [data-theme="dark"] .fib-progress-fill.completed { background: #D5A64A; }
 [data-theme="dark"] .fib-progress-fill.cancelled { background: rgba(244, 241, 234, 0.45); }
 [data-theme="dark"] .btn-track { background: rgba(255, 255, 255, 0.08); color: #FFFFFF; border: 1px solid #D5A64A; }
-[data-theme="dark"] .btn-track.active-tracked { background: #D5A64A; color: #FFFFFF; }
+[data-theme="dark"] .btn-track.active-tracked { background: #D5A64A; color: #17243B; }
 
 /* Rules Badges Row */
 .card-rules-row {
@@ -1021,7 +1021,7 @@
         <span>Sign In</span>
       </a>
       <a href="fingroww_trading_intelligence_NSE.html" class="btn btn-launch btn-sm" title="Open the live NSE trading terminal">
-        <i class="fa-solid fa-robot"></i>
+        <i class="fa-solid fa-chart-line"></i>
         <span>Open Terminal</span>
       </a>
       <button type="button" class="mobile-toggle" id="mobileMenuBtn" aria-label="Toggle navigation" aria-expanded="false">
@@ -1091,7 +1091,7 @@
         <div style="font-size:11px; color:var(--text-muted); margin-top:6px" id="liveSyncTime">
           Last Sync: Live Quote Connected
         </div>
-        <button type="button" onclick="fetchRealLiveData()" class="btn btn-primary btn-sm" style="width:100%; margin-top:14px; background:#D5A64A; color: #FFFFFF; border:none">
+        <button type="button" onclick="fetchRealLiveData()" class="btn btn-primary btn-sm" style="width:100%; margin-top:14px; background:#D5A64A; color: #17243B; border:none">
           <i class="fa-solid fa-rotate"></i> Sync Live Market Quotes
         </button>
       </div>
@@ -1277,7 +1277,7 @@
           <div id="moversBreadthMeta" style="font-size:12px;color:var(--text-muted,#94a3b8);margin-top:4px;">Loading live NSE Top Gainers, Top Losers, Top Volume &amp; Sector Breadth...</div>
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <span id="moversSentimentPill" style="font-size:11px;font-weight:700;padding:4px 10px;border-radius:999px;background:rgba(59,130,246,0.15);color:#60a5fa;">LIVE 30s</span>
+          <span id="moversSentimentPill" style="font-size:11px;font-weight:700;padding:4px 10px;border-radius:999px;background:rgba(59,130,246,0.15);color:#1D4ED8;">LIVE 30s</span>
           <button type="button" class="btn-icon-toggle active" onclick="loadMarketMovers(true)" style="padding:6px 12px;font-size:12px;">
             <i class="fa-solid fa-rotate"></i> <span>Refresh Movers</span>
           </button>
@@ -1293,7 +1293,7 @@
       <!-- Top Gainers / Top Losers / Top Volume 3-Column Grid -->
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;">
         <div style="background:var(--bg-surface,rgba(30,41,59,0.55));border:1px solid rgba(34,197,94,0.25);border-radius:12px;padding:12px;">
-          <div style="font-size:13px;font-weight:800;color:#22c55e;margin-bottom:8px;display:flex;align-items:center;gap:6px;">
+          <div style="font-size:13px;font-weight:800;color:#047857;margin-bottom:8px;display:flex;align-items:center;gap:6px;">
             <i class="fa-solid fa-arrow-trend-up"></i> Top Gainers (Live)
           </div>
           <div id="moversGainersList"></div>
@@ -1307,7 +1307,7 @@
         </div>
 
         <div style="background:var(--bg-surface,rgba(30,41,59,0.55));border:1px solid rgba(59,130,246,0.25);border-radius:12px;padding:12px;">
-          <div style="font-size:13px;font-weight:800;color:#60a5fa;margin-bottom:8px;display:flex;align-items:center;gap:6px;">
+          <div style="font-size:13px;font-weight:800;color:#1D4ED8;margin-bottom:8px;display:flex;align-items:center;gap:6px;">
             <i class="fa-solid fa-chart-bar"></i> Top Volume &amp; Turnover
           </div>
           <div id="moversVolumeList"></div>
@@ -1323,7 +1323,7 @@
     <div class="drawer-title">
       <i class="fa-solid fa-briefcase" style="color:var(--accent-gold)"></i>
       <span>My Selected Options Trades Terminal</span>
-      <span class="count-badge" id="drawerSelectedCount" style="background:#D5A64A; color: #FFFFFF">0 Selected</span>
+      <span class="count-badge" id="drawerSelectedCount" style="background:#D5A64A; color: #17243B">0 Selected</span>
     </div>
 
     <div class="drawer-summary-pills">
@@ -1361,7 +1361,7 @@
 
     <div style="padding-right:20px">
       <div style="display:flex; align-items:center; gap:12px; margin-bottom:16px">
-        <div style="width:44px; height:44px; border-radius:12px; background:#D5A64A; color: #FFFFFF; display:flex; align-items:center; justify-content:center; font-size:20px">
+        <div style="width:44px; height:44px; border-radius:12px; background:#D5A64A; color: #17243B; display:flex; align-items:center; justify-content:center; font-size:20px">
           <i class="fa-solid fa-shield-halved"></i>
         </div>
         <div>
@@ -1410,7 +1410,7 @@
         </div>
       </div>
 
-      <button type="button" class="btn btn-primary" onclick="closeRulesModal()" style="width:100%; padding:12px; background:#D5A64A; color: #FFFFFF; border:none">
+      <button type="button" class="btn btn-primary" onclick="closeRulesModal()" style="width:100%; padding:12px; background:#D5A64A; color: #17243B; border:none">
         Understood & Return to Radar
       </button>
     </div>
@@ -1774,7 +1774,7 @@ async function fetchRealLiveData() {
 
   if (syncStatusEl) {
     syncStatusEl.textContent = marketOpen ? '🟢 LIVE TRADING' : '🌙 MARKET CLOSED';
-    syncStatusEl.style.color = marketOpen ? '#D5A64A' : '#D5A64A';
+    syncStatusEl.style.color = document.documentElement.getAttribute('data-theme') === 'dark' ? '#D5A64A' : '#8A6417';
   }
 
   if (marketPillEl) {
@@ -2316,7 +2316,7 @@ function renderSetups() {
               <i class="fa-solid fa-diagram-project"></i>
               <span>Fib Levels & Rules</span>
             </button>
-            <button type="button" class="btn-execute-paper" onclick="execute1ClickPaperTrade('${setup.id}', this)" style="grid-column: 1 / -1; background: #D5A64A; color: #FFFFFF; border:none; border-radius:10px; padding:10px 14px; font-weight:800; font-size:12px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px; box-shadow:0 4px 14px rgba(213, 166, 74, 0.25); transition:all 0.2s">
+            <button type="button" class="btn-execute-paper" onclick="execute1ClickPaperTrade('${setup.id}', this)" style="grid-column: 1 / -1; background: #D5A64A; color: #17243B; border:none; border-radius:10px; padding:10px 14px; font-weight:800; font-size:12px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px; box-shadow:0 4px 14px rgba(213, 166, 74, 0.25); transition:all 0.2s">
               <i class="fa-solid fa-bolt"></i>
               <span>⚡ 1-Click Paper Trade Execution</span>
             </button>
@@ -2591,7 +2591,7 @@ function openFibModal(tradeId) {
     </div>
 
     <div style="display:flex; gap:10px">
-      <button type="button" class="btn btn-primary" onclick="toggleTrackTrade('${s.id}'); closeFibModal()" style="flex:1; background:#D5A64A; color: #FFFFFF; border:none">
+      <button type="button" class="btn btn-primary" onclick="toggleTrackTrade('${s.id}'); closeFibModal()" style="flex:1; background:#D5A64A; color: #17243B; border:none">
         <i class="fa-solid fa-plus"></i> Track Trade in My Terminal
       </button>
       <button type="button" class="btn btn-outline" onclick="closeFibModal()" style="flex:1">
