@@ -745,6 +745,24 @@ footer.site-footer {
   font-weight: 800;
 }
 
+/* Laptop widths: keep the whole header (links + actions) on one line */
+@media (min-width: 1241px) and (max-width: 1560px) {
+  .nav-links { gap: 0; min-width: 0; }
+  .nav-links a { font-size: 12px; padding: 6px 7px; gap: 4px; }
+  .nav-pill-free { display: none; }
+  .nav-actions { gap: 6px; flex-shrink: 0; }
+  header.site-header .nav-actions .btn span { white-space: nowrap; }
+}
+@media (min-width: 1241px) and (max-width: 1400px) {
+  .nav-links a i { display: none; }
+}
+
+/* Small phones: free up room so the logo is never clipped */
+@media (max-width: 480px) {
+  #fgCmdTriggerBtn { display: none !important; }
+  .brand { flex-shrink: 0; }
+}
+
 @media (max-width: 1240px) {
   .nav-links { display: none !important; }
   .mobile-toggle { display: inline-flex !important; }
