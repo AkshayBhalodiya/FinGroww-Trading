@@ -1,0 +1,147 @@
+/* FinGroww modern UI layer — loaded last on every page (injected by theme.js).
+   Restyles through the design tokens first, then polishes shared components. */
+
+/* ---------- Tokens: cooler canvas, crisper surfaces ---------- */
+:root,
+[data-theme="light"] {
+  --bg-base: #F5F7FB;
+  --fg-bg: #F5F7FB;
+  --bg-input: #F1F4F9;
+  --bg-hud: #F1F4F9;
+  --header-bg: rgba(255, 255, 255, 0.82);
+  --border-subtle: rgba(15, 23, 42, 0.08);
+  --border-card: rgba(15, 23, 42, 0.10);
+  --text-muted: #5B6779;
+  --text-dim: #6B7686;
+  --accent-green: #0E9F6E;
+  --accent-red: #E0364A;
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-md: 0 6px 18px -8px rgba(15, 23, 42, 0.14);
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 12px 30px -16px rgba(15, 23, 42, 0.16);
+  --shadow-floating: 0 24px 60px -20px rgba(15, 23, 42, 0.28);
+  --radius-xl: 22px;
+  --radius-lg: 18px;
+  --radius-md: 14px;
+  --mx-ink: #0B1220;
+  --mx-gold-grad: linear-gradient(135deg, #E8BD63 0%, #D5A64A 55%, #C4922F 100%);
+}
+
+[data-theme="dark"] {
+  --bg-base: #0A1020;
+  --fg-bg: #0A1020;
+  --bg-surface: #101A2E;
+  --bg-card: #121D33;
+  --bg-card-solid: #121D33;
+  --bg-card-hover: #162340;
+  --bg-input: #0E172A;
+  --header-bg: rgba(10, 16, 32, 0.78);
+  --border-subtle: rgba(148, 163, 184, 0.14);
+  --border-card: rgba(148, 163, 184, 0.18);
+  --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 18px 40px -22px rgba(0, 0, 0, 0.7);
+  --mx-ink: #050912;
+  --mx-gold-grad: linear-gradient(135deg, #E8BD63 0%, #D5A64A 55%, #C4922F 100%);
+}
+
+/* ---------- Page canvas ---------- */
+html { scroll-behavior: smooth; }
+body {
+  background-color: var(--bg-base);
+  background-image:
+    radial-gradient(1100px 520px at 12% -8%, rgba(213, 166, 74, 0.10), transparent 60%),
+    radial-gradient(900px 480px at 100% 0%, rgba(23, 36, 59, 0.07), transparent 60%);
+  background-repeat: no-repeat;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+[data-theme="dark"] body {
+  background-image:
+    radial-gradient(1100px 520px at 12% -8%, rgba(213, 166, 74, 0.10), transparent 60%),
+    radial-gradient(900px 520px at 100% 0%, rgba(56, 100, 200, 0.14), transparent 60%);
+}
+::selection { background: rgba(213, 166, 74, 0.35); }
+:focus-visible { outline: 2px solid #D5A64A; outline-offset: 2px; border-radius: 6px; }
+
+/* ---------- Header: frosted bar ---------- */
+header.site-header {
+  background: var(--header-bg);
+  backdrop-filter: saturate(160%) blur(18px);
+  -webkit-backdrop-filter: saturate(160%) blur(18px);
+  border-bottom: 1px solid var(--border-subtle);
+}
+header.site-header.is-scrolled { box-shadow: 0 10px 30px -18px rgba(15, 23, 42, 0.45); }
+.nav-links a { border-radius: 999px; }
+.nav-links a.active { background: rgba(213, 166, 74, 0.16); color: var(--text-main); }
+[data-theme="dark"] .nav-links a.active { background: rgba(213, 166, 74, 0.20) !important; }
+.nav-links a.active::after { display: none; }
+
+/* ---------- Buttons ---------- */
+.btn { border-radius: 999px; font-weight: 700; letter-spacing: 0; transition: transform .16s ease, box-shadow .16s ease, background .16s ease; }
+.btn:active { transform: translateY(1px); }
+.btn-launch,
+.btn-primary {
+  background: var(--mx-gold-grad);
+  color: #0B1220 !important;
+  border-color: transparent;
+  box-shadow: 0 8px 22px -10px rgba(196, 146, 47, 0.8);
+}
+.btn-launch:hover,
+.btn-primary:hover { transform: translateY(-1px); box-shadow: 0 12px 26px -10px rgba(196, 146, 47, 0.9); }
+.btn-outline { background: transparent; border: 1px solid var(--border-card); }
+.btn-outline:hover { border-color: #D5A64A; background: rgba(213, 166, 74, 0.08); }
+
+/* ---------- Cards, panels, tables ---------- */
+.dash-panel, .card, .glass-card, .feature-card, .pricing-card, .value-card, .kpi-card,
+.contact-card, .faq-item, .audit-box, .stat-card, .panel {
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-card);
+  box-shadow: var(--shadow-card);
+}
+.feature-card, .pricing-card, .value-card { transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease; }
+.feature-card:hover, .pricing-card:hover, .value-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(213, 166, 74, 0.6);
+  box-shadow: var(--shadow-floating);
+}
+table { border-collapse: separate; border-spacing: 0; }
+thead th { font-weight: 700; letter-spacing: .02em; }
+tbody tr { transition: background .12s ease; }
+.table-responsive { border-radius: var(--radius-md); }
+
+input, select, textarea { border-radius: 12px; transition: border-color .15s ease, box-shadow .15s ease; }
+input:focus, select:focus, textarea:focus {
+  border-color: #D5A64A;
+  box-shadow: 0 0 0 3px rgba(213, 166, 74, 0.22);
+  outline: none;
+}
+
+/* ---------- Ticker strip ---------- */
+.ticker-wrap, .ticker-bar { background: var(--mx-ink); color: #E2E8F0; border-bottom: 1px solid rgba(255,255,255,.06); }
+
+/* ---------- Footer: dark anchor ---------- */
+footer.site-footer {
+  background: linear-gradient(180deg, #0F1A30 0%, #0A1222 100%);
+  border-top: 1px solid rgba(213, 166, 74, 0.25);
+  color: #A9B4C6;
+}
+footer.site-footer .footer-brand p,
+footer.site-footer .footer-col ul a,
+footer.site-footer .footer-bottom { color: #A9B4C6; }
+footer.site-footer .footer-col h5 { color: #FFFFFF; }
+footer.site-footer .footer-col ul a:hover { color: #E8BD63; }
+footer.site-footer .brand-name { color: #FFFFFF; }
+footer.site-footer .brand-name span { color: #E8BD63; }
+footer.site-footer .footer-bottom { border-top-color: rgba(255,255,255,.10); }
+
+/* ---------- Mobile bottom nav ---------- */
+.mobile-bottom-nav, .bottom-nav {
+  backdrop-filter: saturate(160%) blur(16px);
+  -webkit-backdrop-filter: saturate(160%) blur(16px);
+}
+
+/* ---------- Scrollbars ---------- */
+* { scrollbar-width: thin; scrollbar-color: rgba(100, 116, 139, .45) transparent; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .feature-card, .pricing-card, .value-card, .btn { transition: none; }
+}

@@ -4,6 +4,21 @@
   const ACCESS_TOKEN_KEY = 'fg_access_token';
   const REFRESH_TOKEN_KEY = 'fg_refresh_token';
 
+  // Shared modern UI layer: always the last stylesheet so it wins over page styles.
+  (function loadModernLayer() {
+    try {
+      let link = document.getElementById('fgModernCss');
+      if (!link) {
+        link = document.createElement('link');
+        link.id = 'fgModernCss';
+        link.rel = 'stylesheet';
+        link.href = '/css/modern.css?v=1';
+        document.head.appendChild(link);
+      }
+      document.addEventListener('DOMContentLoaded', () => document.head.appendChild(link));
+    } catch (_) {}
+  })();
+
   // Pages accessible without signing in (include both .html and Vercel cleanUrls slugs)
   const PUBLIC_PAGES = new Set([
     '',
