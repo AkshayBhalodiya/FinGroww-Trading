@@ -107,7 +107,7 @@
 
 /* Final CTA */
 .hm-final { text-align: center; border-radius: 24px; padding: 48px 24px; background: linear-gradient(135deg, #17243B, #22345a); color: #fff; }
-.hm-final h2 { color: #fff; font-size: clamp(1.6rem, 3.6vw, 2.4rem); margin: 0 0 10px; letter-spacing: -0.02em; }
+.hm-final h2, .hm-section .hm-final h2 { color: #fff !important; font-size: clamp(1.6rem, 3.6vw, 2.4rem); margin: 0 0 10px; letter-spacing: -0.02em; }
 .hm-final p { color: #CBD5E1; max-width: 52ch; margin: 0 auto 22px; line-height: 1.6; }
 
 /* Sticky mobile CTA */
