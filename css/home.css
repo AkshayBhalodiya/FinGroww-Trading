@@ -145,27 +145,27 @@
 /* ---- v3: dark hero + bento tools grid (promotes the whole platform) ---- */
 .hm-hero { background:
   radial-gradient(900px 460px at 88% -10%, rgba(213, 166, 74, .28), transparent 60%),
-  radial-gradient(700px 420px at -5% 110%, rgba(56, 100, 200, .28), transparent 60%),
-  linear-gradient(180deg, #0B1428 0%, #111F3A 100%); }
+  radial-gradient(700px 420px at -5% 110%, rgba(244, 241, 234, .06), transparent 60%),
+  linear-gradient(180deg, #17243B 0%, #1D2D49 100%); }
 .hm-hero .hm-h1 { color: #fff !important; }
-.hm-hero .hm-h1 em { color: #E8BD63; }
-.hm-hero .hm-sub { color: #C3CDDD; }
+.hm-hero .hm-h1 em { color: #D5A64A; }
+.hm-hero .hm-sub { color: rgba(244, 241, 234, .86); }
 .hm-hero .hm-badge { background: rgba(255, 255, 255, .08); color: #E2E8F0; border: 1px solid rgba(255, 255, 255, .14); }
-.hm-hero .hm-trust { color: #C3CDDD; }
+.hm-hero .hm-trust { color: rgba(244, 241, 234, .86); }
 .hm-hero .hm-trust i { color: #34D399; }
 .hm-hero .hm-btn-ghost { color: #fff; border-color: rgba(255, 255, 255, .28); }
-.hm-hero .hm-btn-ghost:hover { border-color: #E8BD63; background: rgba(255, 255, 255, .06); }
+.hm-hero .hm-btn-ghost:hover { border-color: #D5A64A; background: rgba(255, 255, 255, .06); }
 .hm-hero .hm-pulse { box-shadow: 0 30px 70px -24px rgba(0, 0, 0, .65); }
 
 .hm-bento { display: grid; gap: 16px; margin-top: 28px; grid-template-columns: 1fr; }
 .hm-bento .hm-card { padding: 24px; }
 .hm-bento .hm-b-lg { background: linear-gradient(160deg, var(--bg-card) 0%, rgba(213, 166, 74, .07) 100%); }
 .hm-bento .hm-b-lg h3 { font-size: 1.3rem; }
-.hm-bento .hm-b-wide { background: linear-gradient(135deg, #0F1B33, #1B2E52); border-color: rgba(213, 166, 74, .35); }
+.hm-bento .hm-b-wide { background: linear-gradient(135deg, #17243B, #22345A); border-color: rgba(213, 166, 74, .35); }
 .hm-bento .hm-b-wide h3 { color: #fff; font-size: 1.3rem; }
-.hm-bento .hm-b-wide p { color: #C3CDDD; max-width: 70ch; }
-.hm-bento .hm-b-wide .hm-more { color: #E8BD63; }
-.hm-bento .hm-b-wide .hm-ico { background: rgba(213, 166, 74, .18); color: #E8BD63; }
+.hm-bento .hm-b-wide p { color: #F4F1EA; max-width: 70ch; }
+.hm-bento .hm-b-wide .hm-more { color: #D5A64A; }
+.hm-bento .hm-b-wide .hm-ico { background: rgba(213, 166, 74, .18); color: #D5A64A; }
 @media (min-width: 700px) {
   .hm-bento { grid-template-columns: repeat(2, 1fr); }
   .hm-bento .hm-b-wide { grid-column: 1 / -1; }
