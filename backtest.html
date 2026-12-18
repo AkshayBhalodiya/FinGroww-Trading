@@ -8,8 +8,8 @@
 <link rel="apple-touch-icon" href="/static/img/fingroww-favicon.png">
   <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#F4F1EA">
-  <title>5-Year Strategy Backtest Engine & Quantitative Proof — FinGroww</title>
-  <meta name="description" content="Verify options trading strategies across 5 years (2021-2026) of historical NSE tick data. Detailed equity curves, max drawdown analysis, win-rate, and Sharpe ratio.">
+  <title>Strategy Backtest Simulator – Illustrative Only | FinGroww</title>
+  <meta name="description" content="Illustrative strategy simulator with equity curve, drawdown and win-rate views. Simulated data for learning only, not real trading results or advice.">
   <meta name="keywords" content="5 year options strategy backtest, nifty options backtesting tool india, algorithmic trading backtesting nse, win rate max drawdown calculator, quantitative trading proof, bank nifty backtest">
   <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1">
   <link rel="canonical" href="https://fingroww.tech/backtest.html">
@@ -17,7 +17,7 @@
   <!-- OpenGraph / Social Tags -->
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://fingroww.tech/backtest.html">
-  <meta property="og:title" content="5-Year Strategy Backtest Engine & Quantitative Proof — FinGroww">
+  <meta property="og:title" content="Strategy Backtest Simulator – Illustrative Only | FinGroww">
   <meta property="og:description" content="Verify options trading strategies across 5 years (2021-2026) of historical NSE tick data with full equity curves.">
   <meta property="og:image" content="https://fingroww.tech/static/img/og-preview.png">
 
@@ -423,7 +423,7 @@
     <a href="options.html"><i class="fa-solid fa-layer-group"></i> Options Chain &amp; Greeks</a>
     <a href="trades.html"><i class="fa-solid fa-crosshairs"></i> Stock Radar (500+ Scanned)</a>
     <a href="ai-agents.html"><i class="fa-solid fa-network-wired"></i> 4-Agent Algo Swarm</a>
-    <a href="accuracy.html"><i class="fa-solid fa-bullseye"></i> Verified Accuracy &amp; Audit</a>
+    <a href="accuracy.html"><i class="fa-solid fa-bullseye"></i> Signal Methodology</a>
     <a href="dashboard.html"><i class="fa-solid fa-gauge-high"></i> Trader Dashboard</a>
     <a href="journal.html"><i class="fa-solid fa-book-open"></i> Journal &amp; AI Coach</a>
     <a href="pricing.html"><i class="fa-solid fa-gem"></i> Subscriptions &amp; Plans</a>
@@ -449,7 +449,7 @@
     <section class="bt-hero">
       <div class="bt-badge">
         <i class="fa-solid fa-shield-halved"></i>
-        <span>Verified Historical Proof • 2021 – 2026 (5 Full Years)</span>
+        <span>Illustrative simulation • not real trading results</span>
       </div>
       <h1 class="bt-title">
         Institutional Quantitative <span>Strategy Backtester</span>
@@ -460,7 +460,7 @@
       <div style="display:flex;justify-content:center;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--text-muted);font-weight:600;">
         <span><i class="fa-solid fa-check" style="color:var(--accent-green);margin-right:4px;"></i> Zero Lookahead Bias</span>
         <span><i class="fa-solid fa-check" style="color:var(--accent-green);margin-right:4px;"></i> 1,230+ Actual NSE Sessions</span>
-        <span><i class="fa-solid fa-check" style="color:var(--accent-green);margin-right:4px;"></i> Dynamic Breakeven Trailing Proof</span>
+        <span><i class="fa-solid fa-check" style="color:var(--accent-green);margin-right:4px;"></i> Dynamic Breakeven Trailing</span>
         <span><i class="fa-solid fa-check" style="color:var(--accent-green);margin-right:4px;"></i> Real Indian STT & Slippage Costs</span>
       </div>
     </section>
@@ -491,7 +491,7 @@
         <div>
           <label class="field-label"><i class="fa-solid fa-chess-knight"></i> Quantitative Strategy</label>
           <select id="selStrategy" class="console-select" onchange="triggerBacktest()">
-            <option value="🎯 80%+ Smart Money Pullback & Breakeven" selected>🎯 80%+ Smart Money Pullback & Breakeven (Flagship)</option>
+            <option value="🎯 Smart Money Pullback & Breakeven" selected>🎯 Smart Money Pullback & Breakeven (Flagship)</option>
             <option value="15m 9/21 EMA + VWAP Breakout">15m 9/21 EMA + VWAP Breakout</option>
             <option value="9/21 EMA Golden Cross">9/21 EMA Golden Cross (Momentum)</option>
             <option value="15m EMA20/50 + VWAP Breakout">15m EMA20/50 + VWAP Breakout (Legacy)</option>
@@ -553,7 +553,7 @@
           <i class="fa-solid fa-bullseye" style="color:var(--accent-green);"></i>
         </div>
         <div class="kpi-value" id="kpiWinRate" style="color:var(--accent-green);">--%</div>
-        <div class="kpi-sub" id="kpiWinSub"><span class="pulse-dot" style="background:var(--accent-green);"></span> 80%+ Target Achieved</div>
+        <div class="kpi-sub" id="kpiWinSub"><span class="pulse-dot" style="background:var(--accent-green);"></span> Simulated result</div>
       </div>
 
       <div class="kpi-card" style="border-left:4px solid var(--accent-blue);">
@@ -672,7 +672,7 @@
           <tbody id="tbYearBreakdown">
             <tr>
               <td colspan="10" style="text-align:center;padding:24px;color:var(--text-muted);">
-                <i class="fa-solid fa-spinner fa-spin"></i> Loading audited performance breakdown...
+                <i class="fa-solid fa-spinner fa-spin"></i> Loading simulated performance breakdown...
               </td>
             </tr>
           </tbody>
@@ -687,7 +687,7 @@
           <i class="fa-solid fa-graduation-cap"></i> New Trader Masterclass • Core Methodology
         </span>
         <h2 class="fg-section-title" style="margin-top:6px;">
-          How Does This Strategy Deliver an 80%+ Win Rate? (The 3 Pillars of Edge)
+          How This Strategy Is Designed (The 3 Pillars)
         </h2>
         <p class="fg-section-sub" style="max-width:700px;margin:8px auto 0;">
           Retail traders frequently suffer losses chasing false breakouts. FinGroww's algorithmic execution operates on 3 core quantitative principles:
@@ -778,7 +778,7 @@
     <!-- Bottom Action CTA -->
     <section style="background:#FFFFFF;border:1px solid rgba(213, 166, 74, 0.25);border-radius:var(--radius-lg);padding:36px;text-align:center;margin-top:40px;">
       <h3 style="font-size:1.6rem;font-weight: 800;color:var(--text-main);margin-bottom:8px;">
-        Ready to trade with 80%+ Win-Rate in Real-Time?
+        Ready to practise these ideas in real time?
       </h3>
       <p style="font-size:13.5px;color:var(--text-muted);max-width:600px;margin:0 auto 20px;">
         Apply the exact same Triple Confluence Pullback & Dynamic Breakeven Trailing logic live with zero risk on our AI Auto Paper Trading platform.
@@ -824,7 +824,7 @@
         <h5>Platform &amp; Support</h5>
         <ul>
           <li><a href="ai-agents.html"><i class="fa-solid fa-network-wired" style="font-size:11px;color:var(--accent-purple);"></i> 4-Agent Algo Swarm</a></li>
-          <li><a href="accuracy.html"><i class="fa-solid fa-bullseye" style="font-size:11px;color:var(--accent-green);"></i> Verified Accuracy &amp; Audit</a></li>
+          <li><a href="accuracy.html"><i class="fa-solid fa-bullseye" style="font-size:11px;color:var(--accent-green);"></i> Signal Methodology</a></li>
           <li><a href="pricing.html"><i class="fa-solid fa-gem" style="font-size:11px;"></i> Subscriptions &amp; Plans</a></li>
           <li><a href="about.html"><i class="fa-solid fa-compass" style="font-size:11px;"></i> About FinGroww</a></li>
           <li><a href="contact.html"><i class="fa-solid fa-headset" style="font-size:11px;color:var(--accent-blue);"></i> Helpline: +91 79841 16859 (Akshay)</a></li>

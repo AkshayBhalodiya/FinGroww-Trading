@@ -8,8 +8,8 @@
 <link rel="apple-touch-icon" href="/static/img/fingroww-favicon.png">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#F4F1EA">
-<title>Strategy Accuracy & Confluence Engine Proof — FinGroww</title>
-<meta name="description" content="Detailed transparency report on FinGroww's 15m Fibonacci Golden Zone and multi-factor confluence engine accuracy, win-rate metrics, and risk discipline.">
+<title>How FinGroww Signals Are Tested – Methodology & Results</title>
+<meta name="description" content="How FinGroww tests its 15-minute signal rules on real NSE data: sample size, win rate, average result per trade and limits. Educational, not advice.">
 <meta name="keywords" content="options strategy accuracy proof, trading win rate analysis, confluence engine transparency, algorithmic trading performance metrics, nifty golden zone accuracy">
 <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1">
 <link rel="canonical" href="https://fingroww.tech/accuracy.html">
@@ -17,7 +17,7 @@
 <!-- OpenGraph / Social Tags -->
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://fingroww.tech/accuracy.html">
-<meta property="og:title" content="Strategy Accuracy & Confluence Engine Proof — FinGroww">
+<meta property="og:title" content="How FinGroww Signals Are Tested – Methodology & Results">
 <meta property="og:description" content="Transparency report on FinGroww 15m Fibonacci Golden Zone accuracy, backtested win-rate metrics, and risk management.">
 <meta property="og:image" content="https://fingroww.tech/static/img/og-preview.png">
 <!-- CDNs: Font Awesome & AOS Animation -->
@@ -208,7 +208,7 @@
     <a href="options.html"><i class="fa-solid fa-layer-group"></i> Options Chain &amp; Greeks</a>
     <a href="trades.html"><i class="fa-solid fa-crosshairs"></i> Stock Radar (500+ Scanned)</a>
     <a href="ai-agents.html"><i class="fa-solid fa-network-wired"></i> 4-Agent Algo Swarm</a>
-    <a href="accuracy.html" class="active"><i class="fa-solid fa-bullseye"></i> Verified Accuracy &amp; Audit</a>
+    <a href="accuracy.html" class="active"><i class="fa-solid fa-bullseye"></i> Signal Methodology</a>
     <a href="dashboard.html"><i class="fa-solid fa-gauge-high"></i> Trader Dashboard</a>
     <a href="journal.html"><i class="fa-solid fa-book-open"></i> Journal &amp; AI Coach</a>
     <a href="pricing.html"><i class="fa-solid fa-gem"></i> Subscriptions &amp; Plans</a>
@@ -238,7 +238,7 @@
       <span style="color: var(--accent-gold-ink, #17243B);">High-Confluence Quantitative Signals</span>
     </h1>
     <p class="hero-sub">
-      Retail traders lose money on lagging indicators and emotional biases. FinGroww filters out 98% of fake breakouts using multi-timeframe mathematical confluence.
+      Retail traders lose money on lagging indicators and emotional biases. FinGroww scores each setup on trend, VWAP, volume and volatility, and we publish how those rules actually performed.
     </p>
 
     <div style="display:flex;gap:14px;justify-content:center;flex-wrap:wrap;">
@@ -307,7 +307,7 @@
         <div class="p-icon-box" style="background:var(--accent-purple-dim);color:var(--accent-purple)">4</div>
         <h3>Multi-Timeframe Fractal Alignment</h3>
         <p>
-          Trading a 5-minute chart against a 1-hour trend causes 80% of retail stop-outs. FinGroww requires higher timeframe (1H & Daily) institutional trend confirmation before giving an intraday scalping entry.
+          Trading a 5-minute chart against a 1-hour trend often leads to stop-outs. FinGroww looks for higher timeframe (1H & Daily) trend agreement before suggesting an intraday entry.
         </p>
       </div>
     </div>
@@ -316,37 +316,17 @@
   <!-- Monthly Performance Breakdown -->
   <section>
     <div class="section-head">
-      <h2>2026 Monthly Audited Performance Breakdown</h2>
-      <p>Real-time tracked trade outcomes across Nifty, Bank Nifty, and top NSE equities.</p>
+      <h2>How we measure our signals</h2>
+      <p>We test the live signal rules on real historical 15-minute NSE candles, not on made-up numbers.</p>
     </div>
 
     <div class="audit-box">
-      <div class="month-row">
-        <strong style="width:130px;">September 2026</strong>
-        <div class="progress-track"><div class="progress-bar-fill" style="width:96.2%"></div></div>
-        <span class="mono up" style="font-weight:800;width:80px;text-align:right;">96.2% Acc</span>
-      </div>
-      <div class="month-row">
-        <strong style="width:130px;">August 2026</strong>
-        <div class="progress-track"><div class="progress-bar-fill" style="width:84.6%"></div></div>
-        <span class="mono up" style="font-weight:800;width:80px;text-align:right;">84.6% Precision</span>
-      </div>
-      <div class="month-row">
-        <strong style="width:130px;">July 2026</strong>
-        <div class="progress-track"><div class="progress-bar-fill" style="width:94.7%"></div></div>
-        <span class="mono up" style="font-weight:800;width:80px;text-align:right;">94.7% Acc</span>
-      </div>
-      <div class="month-row">
-        <strong style="width:130px;">June 2026</strong>
-        <div class="progress-track"><div class="progress-bar-fill" style="width:82.8%"></div></div>
-        <span class="mono up" style="font-weight:800;width:80px;text-align:right;">82.8% Precision</span>
-      </div>
-      <div class="month-row">
-        <strong style="width:130px;">May 2026</strong>
-        <div class="progress-track"><div class="progress-bar-fill" style="width:94.9%"></div></div>
-        <span class="mono up" style="font-weight:800;width:80px;text-align:right;">94.9% Acc</span>
-      </div>
+      <div class="month-row"><strong style="width:230px;">Test data</strong><span>69 F&amp;O stocks, 56 trading sessions of real 15-minute candles</span></div>
+      <div class="month-row"><strong style="width:230px;">Original rules</strong><span>About 40% of trades won; average result was a small loss per trade (about -0.2R)</span></div>
+      <div class="month-row"><strong style="width:230px;">Current rules (wider ATR stop, volume filter)</strong><span>Average result close to break-even (about -0.01R to -0.08R)</span></div>
+      <div class="month-row"><strong style="width:230px;">What this means</strong><span>The engine is a learning tool. It is not a proven profit system, and past results do not predict future results.</span></div>
     </div>
+    <p style="margin-top:14px;color:var(--text-muted);font-size:13px;">R = the amount risked on one trade. These are simulated results without live slippage; we update this page when the rules change.</p>
   </section>
 </main>
 
@@ -380,7 +360,7 @@
         <h5>Platform &amp; Support</h5>
         <ul>
           <li><a href="ai-agents.html"><i class="fa-solid fa-network-wired" style="font-size:11px;color:var(--accent-purple);"></i> 4-Agent Algo Swarm</a></li>
-          <li><a href="accuracy.html"><i class="fa-solid fa-bullseye" style="font-size:11px;color:var(--accent-green);"></i> Verified Accuracy &amp; Audit</a></li>
+          <li><a href="accuracy.html"><i class="fa-solid fa-bullseye" style="font-size:11px;color:var(--accent-green);"></i> Signal Methodology</a></li>
           <li><a href="pricing.html"><i class="fa-solid fa-gem" style="font-size:11px;"></i> Subscriptions &amp; Plans</a></li>
           <li><a href="about.html"><i class="fa-solid fa-compass" style="font-size:11px;"></i> About FinGroww</a></li>
           <li><a href="contact.html"><i class="fa-solid fa-headset" style="font-size:11px;color:var(--accent-blue);"></i> Helpline: +91 79841 16859 (Akshay)</a></li>
