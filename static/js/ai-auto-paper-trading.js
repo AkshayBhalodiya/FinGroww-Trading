@@ -2756,7 +2756,7 @@ function maybeShowOnboarding() {
       <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;">
         <button type="button" class="btn btn-sm btn-outline" onclick="applyQuickPreset('SAFE_SWING');closeOnboardingModal()">🛡️ Safe Equity Swing (Conservative CNC)</button>
         <button type="button" class="btn btn-sm btn-outline" onclick="applyQuickPreset('NIFTY_SCALPER');closeOnboardingModal()">⚡ Nifty Scalper (15m + Dynamic TSL)</button>
-        <button type="button" class="btn btn-sm btn-launch" onclick="applyQuickPreset('OPTIONS_PRO');closeOnboardingModal()">🎯 80%+ Options Pro (Recommended)</button>
+        <button type="button" class="btn btn-sm btn-launch" onclick="applyQuickPreset('OPTIONS_PRO');closeOnboardingModal()">🎯 Options Pro (Recommended)</button>
       </div>
       <div style="text-align:right;">
         <button type="button" class="btn btn-sm btn-outline" onclick="closeOnboardingModal()">Skip for now</button>

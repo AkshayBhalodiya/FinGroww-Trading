@@ -12,7 +12,7 @@
         link = document.createElement('link');
         link.id = 'fgModernCss';
         link.rel = 'stylesheet';
-        link.href = '/css/modern.css?v=3';
+        link.href = '/css/modern.css?v=6';
         document.head.appendChild(link);
       }
       document.addEventListener('DOMContentLoaded', () => document.head.appendChild(link));

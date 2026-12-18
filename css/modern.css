@@ -2,7 +2,7 @@
    Restyles through the design tokens first, then polishes shared components. */
 
 /* ---------- Tokens: cooler canvas, crisper surfaces ---------- */
-:root,
+:root:not([data-theme="dark"]),
 [data-theme="light"] {
   /* Midnight Explorer: #17243B primary, #D5A64A secondary, #F4F1EA background, #FFFFFF surface, #64748B text */
   --bg-base: #F4F1EA;
@@ -42,6 +42,10 @@
   --border-card: rgba(244, 241, 234, 0.16);
   --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 18px 40px -22px rgba(0, 0, 0, 0.55);
   --mx-ink: #17243B;
+  --radius-xl: 22px;
+  --radius-lg: 18px;
+  --radius-md: 14px;
+  --mx-gold-grad: linear-gradient(135deg, #DDB25E 0%, #D5A64A 60%, #C79A3E 100%);
 }
 
 /* ---------- Page canvas ---------- */
@@ -153,3 +157,71 @@ footer.site-footer .footer-bottom { border-top-color: rgba(255,255,255,.10); }
 @media (min-width: 1241px) and (max-width: 1300px) {
   .nav-links a { padding: 8px 9px; }
 }
+
+/* ---------- Footer logo: the footer is always navy, so always use the light-on-dark logo ---------- */
+footer.site-footer .brand-logo-light { display: none !important; }
+footer.site-footer .brand-logo-dark { display: block !important; }
+
+/* ---------- Consistent surfaces + hover (every page) ---------- */
+.dash-panel, .panel, .panel-card, .acc-card, .kpi-card, .dash-kpi-card, .perf-kpi-card, .lead-kpi-card,
+.pillar-card, .val-card, .price-card, .risk-card, .ts-card, .m-card, .stat-box, .skill-box, .faq-item,
+.pts-item, .broker-select-card, .instrument-check-card, .agent-node-card, .swarm-glass-panel, .auth-bento-card {
+  border-radius: var(--radius-lg);
+  transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease, background-color .2s ease;
+}
+/* Cards you can click or select: lift and gold edge */
+.pillar-card:hover, .val-card:hover, .price-card:hover, .broker-select-card:hover, .instrument-check-card:hover,
+.agent-node-card:hover, .acc-card:hover, .ts-card:hover, .m-card:hover, .skill-box:hover, .auth-bento-card:hover {
+  transform: translateY(-3px);
+  border-color: #D5A64A;
+  box-shadow: var(--shadow-floating);
+}
+/* Information panels: calm, only the edge reacts */
+.dash-panel:hover, .panel:hover, .panel-card:hover, .kpi-card:hover, .dash-kpi-card:hover, .perf-kpi-card:hover,
+.lead-kpi-card:hover, .risk-card:hover, .stat-box:hover, .faq-item:hover, .pts-item:hover, .swarm-glass-panel:hover {
+  border-color: rgba(213, 166, 74, .55);
+}
+tbody tr:hover { background: var(--table-row-hover); }
+
+/* Links and small controls */
+a { transition: color .15s ease; }
+.footer-col ul a { transition: color .15s ease, transform .15s ease; display: inline-block; }
+.footer-col ul a:hover { transform: translateX(3px); }
+.mobile-drawer a { transition: background-color .15s ease, color .15s ease; }
+.mobile-drawer a:hover { background: rgba(213, 166, 74, .14); }
+.theme-toggle-btn, .notif-bell-btn, .fg-cmd-trigger-pill, .mobile-toggle { transition: border-color .15s ease, background-color .15s ease, transform .15s ease; }
+.theme-toggle-btn:hover, .notif-bell-btn:hover, .fg-cmd-trigger-pill:hover, .mobile-toggle:hover { border-color: #D5A64A; background: rgba(213, 166, 74, .12); }
+.theme-toggle-btn:active, .notif-bell-btn:active { transform: scale(.96); }
+
+/* ---------- Dark theme: readable icons, controls and text ---------- */
+[data-theme="dark"] .theme-toggle-btn,
+[data-theme="dark"] .notif-bell-btn,
+[data-theme="dark"] .mobile-toggle,
+[data-theme="dark"] .fg-cmd-trigger-pill { color: #F4F1EA; border-color: var(--border-card); background: rgba(244, 241, 234, .06); }
+[data-theme="dark"] .theme-toggle-btn i,
+[data-theme="dark"] .notif-bell-btn i,
+[data-theme="dark"] .mobile-toggle i { color: #F4F1EA; }
+[data-theme="dark"] h1, [data-theme="dark"] h2, [data-theme="dark"] h3, [data-theme="dark"] h4 { color: var(--text-main); }
+[data-theme="dark"] .btn-outline { color: #F4F1EA; }
+[data-theme="dark"] input, [data-theme="dark"] select, [data-theme="dark"] textarea { color: #F4F1EA; }
+[data-theme="dark"] input::placeholder, [data-theme="dark"] textarea::placeholder { color: rgba(244, 241, 234, .55); }
+
+/* ---------- Footer disclosure box: readable on the navy footer (light and dark) ---------- */
+footer.site-footer .sebi-disclaimer-box {
+  background: rgba(244, 241, 234, 0.06) !important;
+  border: 1px solid rgba(213, 166, 74, 0.35) !important;
+  border-radius: 14px;
+  color: #C9D1DD !important;
+}
+footer.site-footer .sebi-disclaimer-box p,
+footer.site-footer .sebi-disclaimer-box span,
+footer.site-footer .sebi-disclaimer-box div { color: #C9D1DD !important; }
+footer.site-footer .sebi-disclaimer-box strong,
+footer.site-footer .sebi-disclaimer-box h4,
+footer.site-footer .sebi-disclaimer-box b { color: #D5A64A !important; }
+footer.site-footer .footer-bottom a { color: #F4F1EA; }
+footer.site-footer .footer-bottom a:hover { color: #D5A64A; }
+
+/* Footer icons and brand text: always visible on navy */
+footer.site-footer .footer-col i { color: #D5A64A !important; opacity: .95; margin-right: 4px; }
+footer.site-footer .footer-brand p { color: #C9D1DD !important; }
