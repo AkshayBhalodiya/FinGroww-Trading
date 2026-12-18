@@ -844,6 +844,31 @@ def paper_test_telegram_alert():
     })
 
 
+@paper_bp.post("/api/paper/admin/reset-all")
+def paper_admin_reset_all():
+    """Admin only: reset every profile's balance/P&L/history, keeping each profile's own capital."""
+    from backend.services.auth_service import get_user_from_access_token
+    auth_header = request.headers.get("Authorization", "")
+    if not auth_header.startswith("Bearer "):
+        return jsonify({"ok": False, "error": "Admin sign-in required."}), 401
+    user = get_user_from_access_token(auth_header.split(" ", 1)[1].strip())
+    if not user:
+        return jsonify({"ok": False, "error": "Invalid, expired, or revoked access token"}), 401
+    if (user.get("role") or "trader").lower() not in ("admin", "super_admin"):
+        return jsonify({"ok": False, "error": "Only Admin or Super Admin can reset all profiles."}), 403
+    data = request.get_json(silent=True) or {}
+    if data.get("confirm") != "RESET ALL":
+        return jsonify({"ok": False, "error": 'Send {"confirm": "RESET ALL"} to proceed.'}), 400
+    results = srv.paper_manager.reset_all_profiles()
+    srv.logger.warning("Admin %s reset %d paper profiles", user.get("email") or user.get("user_id"), len(results))
+    return jsonify({
+        "ok": all(r.get("ok") for r in results),
+        "reset": sum(1 for r in results if r.get("ok")),
+        "failed": [r for r in results if not r.get("ok")],
+        "profiles": results,
+    })
+
+
 @paper_bp.get("/api/paper/profiles")
 def paper_list_profiles():
     """Returns registered trader profiles; isolates normal authenticated users to their own trading profile."""

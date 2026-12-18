@@ -1084,6 +1084,23 @@ const AdminController = (() => {
     }
   }
 
+  async function resetAllPaperProfiles() {
+    const typed = window.prompt(
+      "This resets balance, P&L and trade history of EVERY user's paper profile (each keeps its own capital) and stops all auto-trading until users press Start again.\n\nType RESET ALL to confirm."
+    );
+    if (typed !== "RESET ALL") { toast("Reset cancelled.", "info"); return; }
+    try {
+      const res = await FinGrowwAuth.request("/api/paper/admin/reset-all", {
+        method: "POST",
+        body: JSON.stringify({ confirm: "RESET ALL" }),
+      });
+      toast(`Reset ${res.reset} profiles` + ((res.failed || []).length ? `, ${res.failed.length} failed` : ""), (res.failed || []).length ? "error" : "success");
+      loadEngineDiagnostics();
+    } catch (err) {
+      toast(err.message || "Reset failed", "error");
+    }
+  }
+
   async function loadEngineDiagnostics() {
     const tbody = document.getElementById("admEngineDiagBody");
     const summary = document.getElementById("admEngineDiagSummary");
@@ -1143,6 +1160,7 @@ const AdminController = (() => {
     changeUsersPage,
     loadSessions,
     loadEngineDiagnostics,
+    resetAllPaperProfiles,
     revokeSession,
     revokeAllUserSessions,
     loadFeatureFlags,

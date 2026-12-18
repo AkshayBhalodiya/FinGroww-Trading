@@ -258,6 +258,35 @@ class MultiUserPaperSessionManager:
             self._persisted_cache_at = 0.0
             return sess, f"Profile [{uname}] created and persisted!"
 
+    def reset_all_profiles(self):
+        """Admin: resets every profile's money and history but keeps each profile's own chosen capital.
+
+        Sessions go back to IDLE, so each user starts again by pressing Start. Returns a per-profile
+        summary of what was cleared so the caller can keep a record.
+        """
+        names = set(self.sessions.keys())
+        try:
+            for prof in self.list_profiles():
+                uname = (prof.get("user_name") or "").strip()
+                if uname:
+                    names.add(uname)
+        except Exception as exc:
+            _core.logger.warning("reset_all_profiles: could not list persisted profiles: %s", exc)
+        results = []
+        for uname in sorted(names):
+            try:
+                sess, _eng = self.get_session(uname)
+                before = {"total_pnl": round(float(sess.total_pnl or 0.0), 2), "trades": len(sess.closed_trades or [])}
+                sess.reset()
+                sess.save_to_db()
+                results.append({"user_name": uname, "capital": sess.initial_capital, "before": before, "ok": True})
+            except Exception as exc:
+                _core.logger.exception("reset_all_profiles failed for %s", uname)
+                results.append({"user_name": uname, "ok": False, "error": str(exc)})
+        self._persisted_profiles_cache = {}
+        self._persisted_cache_at = 0
+        return results
+
     def list_profiles(self):
         """Returns list of all registered profile names and up-to-date metrics across all users."""
         now = time.time()
