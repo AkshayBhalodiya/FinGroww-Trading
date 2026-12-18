@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /admin.html
+Disallow: /dashboard.html
+Disallow: /journal.html
+Disallow: /auth.html
+
+Sitemap: https://fingroww.tech/sitemap.xml

@@ -6,6 +6,7 @@
 *.pine
 *.md
 *.txt
+!robots.txt
 *.db
 .env*
 Procfile
