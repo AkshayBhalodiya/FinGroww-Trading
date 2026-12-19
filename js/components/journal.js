@@ -1,6 +1,8 @@
 /**
  * FinGroww Trading Journal, AI Trading Coach & Multi-Account Paper Manager (Phase 3)
  */
+const fgEsc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fgNotify = (m) => { if (window.showToast) window.showToast(String(m)); else window.alert(String(m)); };
 const JournalController = (() => {
   async function init() {
     if (!FinGrowwAuth.getAccessToken()) {
@@ -46,7 +48,7 @@ const JournalController = (() => {
         recsBox.innerHTML = (res.recommendations || []).map(r => `
           <div style="display:flex;align-items:flex-start;gap:8px;padding:8px 10px;background:var(--bg-surface);border-left:3px solid var(--accent-purple);border-radius:0 6px 6px 0;font-size:12.5px;color:var(--text-muted);margin-bottom:8px;">
             <i class="fa-solid fa-robot" style="color:var(--accent-purple);margin-top:3px;"></i>
-            <span>${r}</span>
+            <span>${fgEsc(r)}</span>
           </div>
         `).join("");
       }
@@ -72,15 +74,15 @@ const JournalController = (() => {
         const pnlBadge = pnl !== null
           ? `<span class="mono font-bold ${pnl >= 0 ? 'up' : 'down'}">${pnl >= 0 ? '+' : ''}₹${pnl.toFixed(2)}</span>`
           : `<span style="color:var(--text-dim);font-size:11px;">Log Only</span>`;
-        const tagsHtml = (e.mistake_tags || []).map(t => `<span class="fg-verdict-badge fg-verdict-sell" style="margin-right:4px;">${t}</span>`).join("");
+        const tagsHtml = (e.mistake_tags || []).map(t => `<span class="fg-verdict-badge fg-verdict-sell" style="margin-right:4px;">${fgEsc(t)}</span>`).join("");
 
         return `
           <div class="dash-panel" style="padding:14px 16px;margin-bottom:12px;">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;flex-wrap:wrap;gap:8px;">
               <div>
-                <strong class="mono" style="font-size:14px;color:var(--text-main);">${e.symbol}</strong>
+                <strong class="mono" style="font-size:14px;color:var(--text-main);">${fgEsc(e.symbol)}</strong>
                 <span class="fg-verdict-badge ${e.side === 'BUY' ? 'fg-verdict-buy' : 'fg-verdict-sell'}" style="margin-left:6px;">${e.side}</span>
-                <span style="font-size:11px;color:var(--text-dim);margin-left:8px;">${e.timeframe} • ${e.setup_tag}</span>
+                <span style="font-size:11px;color:var(--text-dim);margin-left:8px;">${fgEsc(e.timeframe)} • ${fgEsc(e.setup_tag)}</span>
               </div>
               <div style="display:flex;align-items:center;gap:10px;">
                 ${pnlBadge}
@@ -90,19 +92,21 @@ const JournalController = (() => {
               </div>
             </div>
             <div style="font-size:11.5px;color:var(--text-muted);margin-bottom:6px;">
-              Mood: <strong style="color:var(--text-main);text-transform:uppercase;">${e.mood}</strong> •
+              Mood: <strong style="color:var(--text-main);text-transform:uppercase;">${fgEsc(e.mood)}</strong> •
               Rules Followed: <strong class="${e.rules_followed ? 'up' : 'down'}">${e.rules_followed ? 'YES' : 'NO'}</strong>
             </div>
             ${tagsHtml ? `<div style="margin-bottom:8px;">${tagsHtml}</div>` : ''}
-            ${e.notes ? `<p style="font-size:12.5px;color:var(--text-muted);margin:0 0 8px;line-height:1.5;">${e.notes}</p>` : ''}
+            ${e.notes ? `<p style="font-size:12.5px;color:var(--text-muted);margin:0 0 8px;line-height:1.5;">${fgEsc(e.notes)}</p>` : ''}
             <div style="background:var(--bg-surface);border-left:3px solid var(--accent-blue);padding:8px 10px;border-radius:0 4px 4px 0;font-size:12px;color:var(--text-muted);">
-              <strong style="color:var(--accent-blue);">AI Coach Feedback:</strong> ${e.ai_feedback}
+              <strong style="color:var(--accent-blue);">AI Coach Feedback:</strong> ${fgEsc(e.ai_feedback)}
             </div>
           </div>
         `;
       }).join("");
     } catch (err) {
       console.error("Journal load error:", err);
+      const c = document.getElementById("journalEntriesList");
+      if (c && !c.children.length) c.innerHTML = `<div class="dash-empty"><i class="fa-solid fa-triangle-exclamation"></i><div>Could not load your journal. Please refresh in a moment.</div></div>`;
     }
   }
 
@@ -130,16 +134,17 @@ const JournalController = (() => {
       document.getElementById("jRules").checked = true;
       await Promise.all([loadJournals(), loadCoachInsights()]);
     } catch (err) {
-      alert(err.message);
+      fgNotify(err.message);
     }
   }
 
   async function deleteEntry(id) {
+    if (!confirm("Delete this journal entry? This cannot be undone.")) return;
     try {
       await FinGrowwAuth.request(`/api/v2/journal/${id}`, { method: "DELETE" });
       await Promise.all([loadJournals(), loadCoachInsights()]);
     } catch (err) {
-      alert(err.message);
+      fgNotify(err.message);
     }
   }
 
@@ -153,10 +158,10 @@ const JournalController = (() => {
       grid.innerHTML = accounts.map(a => `
         <div class="dash-panel" style="padding:18px;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-            <strong style="font-size:14.5px;color:var(--text-main);">${a.name}</strong>
+            <strong style="font-size:14.5px;color:var(--text-main);">${fgEsc(a.name)}</strong>
             ${a.is_default ? '<span class="fg-sec-badge" style="margin-bottom:0;">PRIMARY</span>' : '<span style="font-size:11px;color:var(--text-dim);">SUB-ACCOUNT</span>'}
           </div>
-          <div style="font-size:11.5px;color:var(--text-dim);margin-bottom:12px;">ID: ${a.account_id} • Style: ${a.trading_style}</div>
+          <div style="font-size:11.5px;color:var(--text-dim);margin-bottom:12px;">ID: ${fgEsc(a.account_id)} • Style: ${fgEsc(a.trading_style)}</div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--bg-surface);padding:10px;border-radius:6px;margin-bottom:12px;">
             <div>
               <div style="font-size:10px;color:var(--text-dim);">Virtual Capital</div>
@@ -176,18 +181,20 @@ const JournalController = (() => {
             </div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-sm btn-outline" style="flex:1;font-size:11.5px;" onclick="JournalController.resetAccount('${a.account_id}')">
+            <button type="button" class="btn btn-sm btn-outline" style="flex:1;font-size:11.5px;" onclick="JournalController.resetAccount('${fgEsc(a.account_id)}')">
               <i class="fa-solid fa-rotate"></i> Reset
             </button>
-            <button type="button" class="btn btn-sm btn-outline" style="flex:1;font-size:11.5px;" onclick="JournalController.downloadCsv('${a.account_id}')">
+            <button type="button" class="btn btn-sm btn-outline" style="flex:1;font-size:11.5px;" onclick="JournalController.downloadCsv('${fgEsc(a.account_id)}')">
               <i class="fa-solid fa-download"></i> CSV
             </button>
-            ${!a.is_default ? `<button type="button" class="btn btn-sm btn-outline" style="font-size:11.5px;color:var(--accent-red);border-color:rgba(244,63,94,0.3);" onclick="JournalController.archiveAccount('${a.account_id}')">Archive</button>` : ''}
+            ${!a.is_default ? `<button type="button" class="btn btn-sm btn-outline" style="font-size:11.5px;color:var(--accent-red);border-color:rgba(244,63,94,0.3);" onclick="JournalController.archiveAccount('${fgEsc(a.account_id)}')">Archive</button>` : ''}
           </div>
         </div>
       `).join("");
     } catch (err) {
       console.error("Accounts error:", err);
+      const g = document.getElementById("paperAccountsGrid");
+      if (g && !g.children.length) g.innerHTML = `<div class="dash-empty"><i class="fa-solid fa-triangle-exclamation"></i><div>Could not load your paper accounts. Please refresh in a moment.</div></div>`;
     }
   }
 
@@ -211,7 +218,7 @@ const JournalController = (() => {
         errBox.textContent = err.message;
         errBox.style.display = "block";
       } else {
-        alert(err.message);
+        fgNotify(err.message);
       }
     }
   }
@@ -225,25 +232,28 @@ const JournalController = (() => {
       });
       await loadPaperAccounts();
     } catch (err) {
-      alert(err.message);
+      fgNotify(err.message);
     }
   }
 
   async function archiveAccount(id) {
+    if (!confirm("Archive this paper account? It will be hidden from your list.")) return;
     try {
       await FinGrowwAuth.request(`/api/v2/paper/accounts/${id}/archive`, { method: "POST" });
       await loadPaperAccounts();
     } catch (err) {
-      alert(err.message);
+      fgNotify(err.message);
     }
   }
 
   async function downloadCsv(id) {
     try {
       const token = FinGrowwAuth.getAccessToken();
-      const res = await fetch(`/api/v2/paper/accounts/${id}/export.csv`, {
+      const base = (window.FinGrowwAuth && FinGrowwAuth.getApiBase) ? FinGrowwAuth.getApiBase() : "";
+      const res = await fetch(`${base}/api/v2/paper/accounts/${encodeURIComponent(id)}/export.csv`, {
         headers: { Authorization: `Bearer ${token}` },
       });
+      if (!res.ok) throw new Error("Could not export this account (" + res.status + ").");
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -252,7 +262,7 @@ const JournalController = (() => {
       a.click();
       URL.revokeObjectURL(url);
     } catch (err) {
-      alert(err.message);
+      fgNotify(err.message);
     }
   }
 

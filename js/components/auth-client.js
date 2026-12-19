@@ -160,6 +160,7 @@ const FinGrowwAuth = (() => {
 
   return {
     getAccessToken,
+    getApiBase,
     getRefreshToken,
     getUser,
     saveSession,

@@ -1,6 +1,8 @@
 /**
  * FinGroww Personalised User Dashboard Controller (Phase 2)
  */
+const fgEsc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fgNotify = (m) => { if (window.showToast) window.showToast(String(m)); else window.alert(String(m)); };
 const DashboardController = (() => {
   let overviewData = null;
   let activeTab = "overview";
@@ -100,8 +102,11 @@ const DashboardController = (() => {
       pnlEl.className = "dk-val " + (totalPnl >= 0 ? "up" : "down");
       document.getElementById("kpiPnlSub").textContent = `Realized: ${formatInr(s.realized_pnl)} | Unrealized: ${formatInr(s.unrealized_pnl)}`;
 
-      document.getElementById("kpiWinRate").textContent = `${Number(s.win_rate_pct || 0).toFixed(1)}%`;
-      document.getElementById("kpiMetricsSub").textContent = `Profit Factor: ${s.profit_factor || 0} • Max DD: ${s.max_drawdown_pct || 0}% (${s.total_trades || 0} trades)`;
+      const nTr = Number(s.total_trades || 0);
+      document.getElementById("kpiWinRate").textContent = nTr > 0 && s.win_rate_pct != null ? `${Number(s.win_rate_pct).toFixed(1)}%` : "n/a";
+      document.getElementById("kpiMetricsSub").textContent = nTr > 0
+        ? `Profit Factor: ${s.profit_factor != null ? s.profit_factor : "n/a"} • Max DD: ${s.max_drawdown_pct || 0}% (${nTr} trade${nTr === 1 ? "" : "s"})`
+        : "No closed trades yet. Metrics appear after your first closed trade.";
 
       // Update sidebar badges
       const counts = data.counts || {};
@@ -116,6 +121,8 @@ const DashboardController = (() => {
       renderRecentTrades(data.recent_trades || []);
     } catch (err) {
       console.error("Dashboard overview load error:", err);
+      const sub = document.getElementById("kpiPnlSub");
+      if (sub) sub.textContent = "Could not refresh your numbers. Showing the last loaded values.";
     }
   }
 
@@ -177,7 +184,7 @@ const DashboardController = (() => {
       const pnl = Number(p.unrealized_pnl || 0);
       return `
         <tr>
-          <td><strong class="mono">${p.symbol}</strong></td>
+          <td><strong class="mono">${fgEsc(p.symbol)}</strong></td>
           <td class="td-center"><span class="fg-verdict-badge ${p.side === 'BUY' ? 'fg-verdict-buy' : 'fg-verdict-sell'}">${p.side}</span></td>
           <td class="td-right mono">${p.quantity}</td>
           <td class="td-right mono">₹${Number(p.entry_price || 0).toFixed(2)}</td>
@@ -200,7 +207,7 @@ const DashboardController = (() => {
       return `
         <div class="session-item" style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:6px;margin-bottom:8px;">
           <div>
-            <strong class="mono" style="color:var(--text-main);font-size:12.5px;">${t.symbol}</strong>
+            <strong class="mono" style="color:var(--text-main);font-size:12.5px;">${fgEsc(t.symbol)}</strong>
             <div style="font-size:11px;color:var(--text-dim);">${t.side || 'BUY'} • ${t.exit_reason || 'CLOSED'}</div>
           </div>
           <div class="mono font-bold ${pnl >= 0 ? 'up' : 'down'}" style="font-size:13px;">
@@ -226,12 +233,12 @@ const DashboardController = (() => {
         const chg = Number(it.pChange || 0);
         return `
           <tr>
-            <td><strong class="mono">${it.symbol}</strong></td>
+            <td><strong class="mono">${fgEsc(it.symbol)}</strong></td>
             <td class="td-right mono">${it.ltp ? '₹' + Number(it.ltp).toFixed(2) : '<span style="color:var(--text-dim)">Live on Market</span>'}</td>
             <td class="td-right mono ${chg >= 0 ? 'up' : 'down'}">${it.ltp ? ((chg >= 0 ? '+' : '') + chg.toFixed(2) + '%') : '-'}</td>
             <td class="td-right mono" style="color:var(--accent-gold);">${it.alert_above ? '≥ ₹' + Number(it.alert_above).toFixed(2) : (it.alert_below ? '≤ ₹' + Number(it.alert_below).toFixed(2) : 'None')}</td>
             <td class="td-center">
-              <button type="button" class="btn btn-sm btn-outline" style="padding:4px 8px;color:var(--accent-red);border-color:rgba(244,63,94,0.3);" onclick="DashboardController.removeWatchlistSymbol('${it.symbol}')">
+              <button type="button" class="btn btn-sm btn-outline" style="padding:4px 8px;color:var(--accent-red);border-color:rgba(244,63,94,0.3);" onclick="DashboardController.removeWatchlistSymbol('${fgEsc(it.symbol)}')">
                 <i class="fa-solid fa-trash"></i>
               </button>
             </td>
@@ -261,7 +268,7 @@ const DashboardController = (() => {
       document.getElementById("wlAlertInput").value = "";
       await Promise.all([loadWatchlists(), loadOverview()]);
     } catch (err) {
-      alert(err.message);
+      fgNotify(err.message);
     }
   }
 
@@ -273,7 +280,7 @@ const DashboardController = (() => {
       });
       await Promise.all([loadWatchlists(), loadOverview()]);
     } catch (err) {
-      alert(err.message);
+      fgNotify(err.message);
     }
   }
 
@@ -290,10 +297,10 @@ const DashboardController = (() => {
       container.innerHTML = sigs.map(s => `
         <div class="dash-panel" style="padding:14px 16px;">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-            <strong class="mono" style="font-size:14px;">${s.symbol}</strong>
+            <strong class="mono" style="font-size:14px;">${fgEsc(s.symbol)}</strong>
             <span class="fg-verdict-badge ${s.side === 'BUY' ? 'fg-verdict-buy' : 'fg-verdict-sell'}">${s.side}</span>
           </div>
-          <div style="font-size:11.5px;color:var(--text-muted);margin-bottom:8px;">${s.strategy}</div>
+          <div style="font-size:11.5px;color:var(--text-muted);margin-bottom:8px;">${fgEsc(s.strategy)}</div>
           <div style="display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:12px;margin-bottom:10px;">
             <span>Entry: <strong>₹${Number(s.entry_price).toFixed(2)}</strong></span>
             <span class="down">SL: ₹${Number(s.stop_loss).toFixed(2)}</span>
@@ -309,7 +316,7 @@ const DashboardController = (() => {
     try {
       await FinGrowwAuth.request(`/api/v2/signals/saved/${id}`, { method: "DELETE" });
       await Promise.all([loadSavedSignals(), loadOverview()]);
-    } catch (_) {}
+    } catch (err) { fgNotify(err.message || "Could not remove the signal."); }
   }
 
   async function loadNotifications() {
@@ -325,8 +332,8 @@ const DashboardController = (() => {
       box.innerHTML = items.map(n => `
         <div class="dash-notif-item ${n.is_read ? '' : 'unread'}">
           <div>
-            <div style="font-weight:800;font-size:13px;color:var(--text-main);">${n.title}</div>
-            <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">${n.message}</div>
+            <div style="font-weight:800;font-size:13px;color:var(--text-main);">${fgEsc(n.title)}</div>
+            <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">${fgEsc(n.message)}</div>
             <div style="font-size:10.5px;color:var(--text-dim);margin-top:4px;">${new Date(n.created_at).toLocaleString()}</div>
           </div>
           ${!n.is_read ? `<button type="button" class="btn btn-sm btn-outline" style="font-size:11px;" onclick="DashboardController.markNotificationRead('${n.notification_id}')">Mark Read</button>` : `<span style="font-size:11px;color:var(--text-dim);">Read</span>`}
@@ -367,7 +374,7 @@ const DashboardController = (() => {
       }
       loadProfile();
     } catch (err) {
-      alert(err.message);
+      fgNotify(err.message);
     }
   }
 
@@ -390,11 +397,11 @@ const DashboardController = (() => {
         <div class="dash-notif-item">
           <div style="width:100%;">
             <div style="display:flex;justify-content:space-between;align-items:center;">
-              <strong style="font-size:13px;color:var(--text-main);">${t.subject}</strong>
+              <strong style="font-size:13px;color:var(--text-main);">${fgEsc(t.subject)}</strong>
               <span class="fg-verdict-badge ${t.status === 'resolved' ? 'fg-verdict-buy' : 'fg-verdict-hold'}">${t.status.toUpperCase()}</span>
             </div>
             <div style="font-size:11.5px;color:var(--text-muted);margin-top:6px;">
-              ${(t.messages || []).map(m => `<div><strong>${m.sender_role}:</strong> ${m.body}</div>`).join("")}
+              ${(t.messages || []).map(m => `<div><strong>${fgEsc(m.sender_role)}:</strong> ${fgEsc(m.body)}</div>`).join("")}
             </div>
           </div>
         </div>
@@ -417,7 +424,7 @@ const DashboardController = (() => {
       document.getElementById("tktMessage").value = "";
       await loadSupportTickets();
     } catch (err) {
-      alert(err.message);
+      fgNotify(err.message);
     }
   }
 
@@ -439,15 +446,15 @@ const DashboardController = (() => {
               <span class="fg-sec-badge" style="margin-bottom:0;">STAGE ${c.stage} • ${c.level}</span>
               <span class="mono up" style="font-size:12px;font-weight:800;">${c.progress_pct}%</span>
             </div>
-            <h4 style="font-size:14.5px;font-weight:800;color:var(--text-main);margin:4px 0 6px;">${c.title}</h4>
-            <p style="font-size:12px;color:var(--text-muted);margin-bottom:12px;line-height:1.45;">${c.description}</p>
+            <h4 style="font-size:14.5px;font-weight:800;color:var(--text-main);margin:4px 0 6px;">${fgEsc(c.title)}</h4>
+            <p style="font-size:12px;color:var(--text-muted);margin-bottom:12px;line-height:1.45;">${fgEsc(c.description)}</p>
             <div style="display:flex;flex-direction:column;gap:6px;">
               ${(c.lessons || []).map(ls => {
                 const isDone = doneSet.has(ls.lesson_id);
                 return `
                   <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 10px;background:var(--bg-surface);border-radius:6px;border:1px solid var(--border-subtle);font-size:12px;">
                     <span style="color:${isDone ? 'var(--accent-green)' : 'var(--text-main)'};">
-                      <i class="fa-solid ${isDone ? 'fa-circle-check' : 'fa-circle-play'}" style="margin-right:6px;"></i>${ls.title}
+                      <i class="fa-solid ${isDone ? 'fa-circle-check' : 'fa-circle-play'}" style="margin-right:6px;"></i>${fgEsc(ls.title)}
                     </span>
                     ${!isDone ? `<button type="button" class="btn btn-sm btn-outline" style="padding:2px 8px;font-size:10.5px;" onclick="DashboardController.completeLesson('${c.course_id}', '${ls.lesson_id}')">Complete</button>` : `<span style="font-size:10.5px;color:var(--accent-green);font-weight:700;">Done</span>`}
                   </div>
@@ -468,7 +475,7 @@ const DashboardController = (() => {
       });
       await Promise.all([loadAcademy(), loadNotifications()]);
     } catch (err) {
-      alert(err.message);
+      fgNotify(err.message);
     }
   }
 
@@ -492,7 +499,7 @@ const DashboardController = (() => {
       tbody.innerHTML = invs.map(inv => `
         <tr>
           <td class="mono font-bold">${inv.invoice_id}</td>
-          <td>${inv.plan_code}</td>
+          <td>${fgEsc(inv.plan_code)}</td>
           <td class="td-right mono">₹${Number(inv.base_amount_inr).toFixed(2)}</td>
           <td class="td-right mono">₹${Number(inv.gst_18_inr).toFixed(2)}</td>
           <td class="td-right mono up font-bold">₹${Number(inv.total_amount_inr).toFixed(2)}</td>
@@ -519,10 +526,10 @@ const DashboardController = (() => {
           await Promise.all([loadBilling(), loadProfile(), loadNotifications()]);
         }
       } else {
-        alert("Checkout initialized: " + res.checkout.payment_id);
+        fgNotify("Checkout initialized: " + res.checkout.payment_id);
       }
     } catch (err) {
-      alert(err.message);
+      fgNotify(err.message);
     }
   }
 
@@ -532,7 +539,7 @@ const DashboardController = (() => {
       await FinGrowwAuth.request("/api/v2/subscriptions/cancel", { method: "POST" });
       await Promise.all([loadBilling(), loadProfile()]);
     } catch (err) {
-      alert(err.message);
+      fgNotify(err.message);
     }
   }
 
