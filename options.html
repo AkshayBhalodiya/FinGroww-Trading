@@ -539,19 +539,7 @@ table.chain-table tbody tr:hover {
 <!-- Real-time Live Price & Signal Ticker -->
 <div class="global-ticker-bar">
   <div class="ticker-track">
-    <div class="t-item"><span class="t-val">NIFTY 50</span> 25,800.60 <span class="up">▲ +2.27%</span></div>
-    <div class="t-item"><span class="t-val">BANK NIFTY</span> 64,635.20 <span class="up">▲ +4.19%</span></div>
-    <div class="t-item"><span class="t-val">RELIANCE</span> ₹1,377.50 <span class="up">▲ +0.14%</span></div>
-    <div class="t-item"><span class="t-val">HDFCBANK</span> ₹846.00 <span class="up">▲ +2.94%</span></div>
-    <div class="t-item"><span class="t-val"><i class="fa-solid fa-robot" style="color:var(--accent-green)"></i> AI PAPER TRADING:</span> <span class="up" style="font-weight:800">FREE ₹1,00,000 CREDITS ACTIVE</span></div>
-    <div class="t-item"><span class="t-val"><i class="fa-solid fa-bolt" style="color:var(--accent-gold)"></i> 15M GOLDEN ZONE:</span> <span class="active-sig-dyn">NIFTY 25,800 CE @ ₹142.50 (ACTIVE)</span></div>
-    <!-- Duplicate for infinite ticker -->
-    <div class="t-item"><span class="t-val">NIFTY 50</span> 25,800.60 <span class="up">▲ +2.27%</span></div>
-    <div class="t-item"><span class="t-val">BANK NIFTY</span> 64,635.20 <span class="up">▲ +4.19%</span></div>
-    <div class="t-item"><span class="t-val">RELIANCE</span> ₹1,377.50 <span class="up">▲ +0.14%</span></div>
-    <div class="t-item"><span class="t-val">HDFCBANK</span> ₹846.00 <span class="up">▲ +2.94%</span></div>
-    <div class="t-item"><span class="t-val"><i class="fa-solid fa-robot" style="color:var(--accent-green)"></i> AI PAPER TRADING:</span> <span class="up" style="font-weight:800">FREE ₹1,00,000 CREDITS ACTIVE</span></div>
-    <div class="t-item"><span class="t-val"><i class="fa-solid fa-bolt" style="color:var(--accent-gold)"></i> 15M GOLDEN ZONE:</span> <span class="active-sig-dyn">NIFTY 25,800 CE @ ₹142.50 (ACTIVE)</span></div>
+    <div class="t-item"><span class="t-val">LIVE PRICES</span> <span class="tick-note">loading from the market feed…</span></div>
   </div>
 </div>
 
@@ -766,22 +754,22 @@ table.chain-table tbody tr:hover {
       <div class="greeks-deck">
         <div class="greek-stat">
           <div class="lbl">Spot Price / ATM</div>
-          <div class="val" id="cardSpot">₹24,682</div>
-          <div style="font-size:11px; color:var(--text-muted); margin-top:2px" id="cardAtm">ATM Strike: 24,700</div>
+          <div class="val" id="cardSpot">—</div>
+          <div style="font-size:11px; color:var(--text-muted); margin-top:2px" id="cardAtm">ATM Strike: —</div>
         </div>
         <div class="greek-stat">
           <div class="lbl">Put-Call Ratio (PCR)</div>
-          <div class="val" style="color:var(--accent-green)" id="cardPcr">1.24</div>
-          <div style="font-size:11px; color:var(--text-muted); margin-top:2px" id="cardPcrSentiment">Bullish (Put Writing)</div>
+          <div class="val" style="color:var(--accent-green)" id="cardPcr">—</div>
+          <div style="font-size:11px; color:var(--text-muted); margin-top:2px" id="cardPcrSentiment">Waiting for chain</div>
         </div>
         <div class="greek-stat">
           <div class="lbl">Option Delta (Δ)</div>
-          <div class="val" id="cardDelta">+0.54</div>
+          <div class="val" id="cardDelta">—</div>
           <div style="font-size:11px; color:var(--text-muted); margin-top:2px">Sensitivity to Spot</div>
         </div>
         <div class="greek-stat">
           <div class="lbl">Estimated Theta (Θ)</div>
-          <div class="val" style="color:var(--accent-red)" id="cardTheta">-8.5 / day</div>
+          <div class="val" style="color:var(--accent-red)" id="cardTheta">—</div>
           <div style="font-size:11px; color:var(--text-muted); margin-top:2px">Time Decay Rate</div>
         </div>
       </div>

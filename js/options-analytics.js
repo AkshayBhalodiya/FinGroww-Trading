@@ -235,7 +235,8 @@
       uEntry: entryU, uStop: lg.stop, uT1: lg.target, uT2: lg.target + sgn * 0.618 * rng, uT3: lg.target + sgn * 1.0 * rng };
     // scale to the real traded price so levels line up with what the chain quotes
     var model = px(ctx.spot), k = (ctx.ltp > 0 && model > 0) ? ctx.ltp / model : 1;
-    ['trigger', 'stop', 't1', 't2', 't3'].forEach(function (n) { o[n] = o[n] * k; });
+    o.zoneLoPrem = px(isCall ? lg.zoneLo : lg.zoneHi);
+    ['trigger', 'stop', 't1', 't2', 't3', 'zoneLoPrem'].forEach(function (n) { o[n] = o[n] * k; });
     if (!(o.stop > 0 && o.stop < o.trigger && o.trigger < o.t1 && o.t1 < o.t2 && o.t2 < o.t3)) return null;
     o.iv = ctx.iv; o.risk = o.trigger - o.stop; o.rr = (o.t1 - o.trigger) / o.risk;
     return o;

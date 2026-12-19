@@ -1205,7 +1205,7 @@
     const token = window.FinGrowwAuth && typeof window.FinGrowwAuth.getAccessToken === 'function'
       ? window.FinGrowwAuth.getAccessToken()
       : '';
-    if (!token) return;
+    if (!token) { track.innerHTML = '<div class="t-item"><span class="t-val">LIVE PRICES</span> <a href="auth.html" style="color:inherit;text-decoration:underline">Sign in to see the live market ticker</a></div>'; return; }
     try {
       let tickerData = null;
       if (typeof FinGrowwAPI !== 'undefined' && typeof FinGrowwAPI.getMarketTicker === 'function') {
