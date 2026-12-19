@@ -116,8 +116,14 @@
       }
       if (refreshInFlight) return refreshInFlight;
 
-      refreshInFlight = (async () => {
+      const withTabLock = (fn) => (navigator.locks && navigator.locks.request) ? navigator.locks.request('fg_token_refresh', fn) : fn();
+      refreshInFlight = withTabLock(async () => {
         try {
+          // Another tab may have refreshed while we waited for the lock: reuse its token instead of reusing an old refresh token
+          const nowTok = localStorage.getItem(ACCESS_TOKEN_KEY);
+          if (nowTok && failedWithToken && nowTok !== failedWithToken) {
+            return { ok: true, access_token: nowTok, authRejected: false };
+          }
           const rt = localStorage.getItem(REFRESH_TOKEN_KEY);
           if (!rt) return { ok: false, authRejected: true };
 
@@ -171,7 +177,7 @@
         } finally {
           refreshInFlight = null;
         }
-      })();
+      });
       return refreshInFlight;
     }
 

@@ -100,7 +100,8 @@ const FinGrowwAuth = (() => {
         body: JSON.stringify({ refresh_token: rt }),
       });
       if (!res.ok) {
-        clearSession();
+        // Only a real rejection ends the session. A 502/503/504 while the server wakes up must not log the user out.
+        if (res.status === 401 || res.status === 403) clearSession();
         return false;
       }
       const data = await res.json();
