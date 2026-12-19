@@ -461,7 +461,16 @@ class TestPaperTradingEngine(unittest.TestCase):
 
     def test_10_backtesting_engine(self):
         """Test historical backtest with simulated transaction costs & disclaimer."""
-        res = PaperTradingEngine.run_backtest(symbol="NIFTY 50", strategy="15m ORB Breakout")
+        import random as _r
+        _r.seed(3)
+        rows, p = [], 100.0
+        for i in range(300):
+            o = p
+            p = p * (1 + _r.gauss(0.0004, 0.01))
+            rows.append({"t": 1600000000000 + i * 86400000, "o": o, "h": max(o, p) * 1.004, "l": min(o, p) * 0.996, "c": p, "v": 1000})
+        res = PaperTradingEngine.run_backtest(symbol="NIFTY 50", strategy="15m ORB Breakout", candles=rows, years=2)
+        with self.assertRaises(ValueError):
+            PaperTradingEngine.run_backtest(symbol="NIFTY 50", strategy="15m ORB Breakout")
         self.assertEqual(res["mode"], "HISTORICAL BACKTEST (SIMULATED)")
         self.assertIn("win_rate", res)
         self.assertIn("profit_factor", res)

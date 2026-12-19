@@ -207,15 +207,19 @@ const MarketOverviewController = (() => {
     const finRow = rows.find(r => (r.symbol || "").includes("FINNIFTY"));
 
     const sectors = [
-      { name: "Nifty Bank", item: bankRow, fallback: 1.79 },
-      { name: "Nifty IT", item: itRow, fallback: 2.37 },
-      { name: "Nifty Energy", item: energyRow, fallback: 1.70 },
-      { name: "Nifty Financials", item: finRow, fallback: 2.17 },
-      { name: "Nifty Auto", item: autoRow, fallback: 1.45 }
+      { name: "Nifty Bank", item: bankRow },
+      { name: "Nifty IT", item: itRow },
+      { name: "Nifty Energy", item: energyRow },
+      { name: "Nifty Financials", item: finRow },
+      { name: "Nifty Auto", item: autoRow }
     ];
 
     list.innerHTML = sectors.map(sec => {
-      const pchg = sec.item ? Number(sec.item.pChange ?? sec.item.changePct ?? sec.fallback) : sec.fallback;
+      const raw = sec.item ? (sec.item.pChange ?? sec.item.changePct) : null;
+      if (raw == null || !isFinite(Number(raw))) {
+        return `<div class="fg-sector-row"><span style="font-weight:700;color:var(--text-main);">${sec.name}</span><span style="color:var(--text-dim)">n/a</span></div>`;
+      }
+      const pchg = Number(raw);
       const isUp = pchg >= 0;
       const colorClass = isUp ? "up font-bold" : "down font-bold";
       const icon = isUp ? "▲" : "▼";

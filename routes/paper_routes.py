@@ -975,19 +975,24 @@ def paper_run_backtest():
     try:
         range_str = f"{years}y" if years in (1, 2, 3, 5) else "5y"
         rows, meta = srv.fetch_yahoo_chart(ticker, "1d", range_str)
-        if rows and len(rows) >= 30:
+        if rows and len(rows) >= 60:
             candles = rows
     except Exception as exc:
         srv.logger.warning("Could not fetch Yahoo historical candles for %s: %s", sym, exc)
 
-    results = pe.PaperTradingEngine.run_backtest(
-        symbol=sym,
-        strategy=strat,
-        initial_capital=cap,
-        candles=candles,
-        risk_profile=risk_prof,
-        years=years,
-    )
+    if not candles or len(candles) < 60:
+        return jsonify({"ok": False, "error": "Historical price data for this symbol is unavailable right now. No backtest is run on invented prices; please try again shortly."}), 503
+    try:
+        results = pe.PaperTradingEngine.run_backtest(
+            symbol=sym,
+            strategy=strat,
+            initial_capital=cap,
+            candles=candles,
+            risk_profile=risk_prof,
+            years=years,
+        )
+    except ValueError:
+        return jsonify({"ok": False, "error": "Not enough historical candles for this symbol."}), 503
     return jsonify(results)
 
 

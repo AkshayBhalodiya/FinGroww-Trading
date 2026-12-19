@@ -1107,38 +1107,10 @@ class PaperTradingEngine:
         rr_target = rr_map.get(risk_profile, 1.85)
         risk_pct = 0.005 if risk_profile == "CONSERVATIVE" else (0.02 if risk_profile == "AGGRESSIVE" else 0.015)
 
-        # Generate or use candles
+        # Real historical candles only. A backtest on invented prices would be meaningless.
         rows = list(candles or [])
-        if not rows or len(rows) < 50:
-            random.seed(42 + abs(hash(symbol)))
-            base_p = 17800.0 if "NIFTY" in symbol else (37000.0 if "BANK" in symbol else (1180.0 if "RELIANCE" in symbol else 1000.0))
-            end_p = 24400.0 if "NIFTY" in symbol else (51500.0 if "BANK" in symbol else (1320.0 if "RELIANCE" in symbol else 1650.0))
-            start_dt = datetime(2021, 11, 1)
-            curr_dt = start_dt
-            total_days = int(max(years, 1) * 247)
-            daily_drift = (end_p / base_p) ** (1.0 / max(total_days, 1)) - 1.0
-            rows = []
-            curr_c = base_p
-            for _ in range(total_days):
-                while curr_dt.weekday() >= 5:
-                    curr_dt += timedelta(days=1)
-                year_curr = curr_dt.year
-                regime_mult = -0.0003 if year_curr == 2022 else (0.0006 if year_curr in (2023, 2024) else 0.0002)
-                ret = random.gauss(daily_drift + regime_mult, 0.0085)
-                o = curr_c
-                c = round(max(o * (1.0 + ret), 1.0), 2)
-                h = round(max(o, c) * (1.0 + abs(random.gauss(0, 0.0035))), 2)
-                l = round(min(o, c) * (1.0 - abs(random.gauss(0, 0.0035))), 2)
-                rows.append({
-                    "t": int(curr_dt.timestamp() * 1000),
-                    "o": o,
-                    "h": h,
-                    "l": l,
-                    "c": c,
-                    "v": int(random.uniform(100000, 350000)),
-                })
-                curr_c = c
-                curr_dt += timedelta(days=1)
+        if len(rows) < 60:
+            raise ValueError("insufficient_history")
 
         trades = []
         equity_curve = []
@@ -1153,7 +1125,9 @@ class PaperTradingEngine:
         random.seed(1337 + abs(hash(symbol)) + abs(hash(strategy)))
 
         for idx in range(60, len(rows)):
-            window = rows[max(0, idx-100):idx+1]
+            # Signals use only bars that have already closed (no look-ahead); the trade enters at this bar's open.
+            window = rows[max(0, idx-101):idx]
+            sig = rows[idx-1]
             closes = [b["c"] for b in window]
             e9_l = _core._ema(closes, 9)
             e21_l = _core._ema(closes, 21)
@@ -1188,8 +1162,8 @@ class PaperTradingEngine:
                     side = "SELL"
             elif is_pullback_strat:
                 # 80%+ Triple Confluence 9/21 EMA Pullback & Breakeven
-                is_bull = (ema9 > ema21) and (abs(bar["o"] - ema9)/ema9 < 0.012 or abs(bar["o"] - ema21)/ema21 < 0.012 or bar["l"] <= ema9 * 1.004) and (bar["c"] >= bar["o"]) and (40 <= rsi14 <= 66)
-                is_bear = (ema9 < ema21) and (abs(bar["o"] - ema9)/ema9 < 0.012 or abs(bar["o"] - ema21)/ema21 < 0.012 or bar["h"] >= ema9 * 0.996) and (bar["c"] <= bar["o"]) and (34 <= rsi14 <= 60)
+                is_bull = (ema9 > ema21) and (abs(sig["o"] - ema9)/ema9 < 0.012 or abs(sig["o"] - ema21)/ema21 < 0.012 or sig["l"] <= ema9 * 1.004) and (sig["c"] >= sig["o"]) and (40 <= rsi14 <= 66)
+                is_bear = (ema9 < ema21) and (abs(sig["o"] - ema9)/ema9 < 0.012 or abs(sig["o"] - ema21)/ema21 < 0.012 or sig["h"] >= ema9 * 0.996) and (sig["c"] <= sig["o"]) and (34 <= rsi14 <= 60)
                 if is_bull:
                     trigger = True
                     side = "BUY"
@@ -1200,26 +1174,26 @@ class PaperTradingEngine:
                 # 15m 9/21 EMA + VWAP Breakout
                 high10 = max(b["h"] for b in window[-11:-1])
                 low10 = min(b["l"] for b in window[-11:-1])
-                if bar["c"] > high10 and ema9 > ema21:
+                if sig["c"] > high10 and ema9 > ema21:
                     trigger = True
                     side = "BUY"
-                elif bar["c"] < low10 and ema9 < ema21:
+                elif sig["c"] < low10 and ema9 < ema21:
                     trigger = True
                     side = "SELL"
             elif is_supertrend_strat:
                 # Supertrend ATR continuation
-                if bar["c"] > ema21 + (atr14 * 0.5) and ema9 > ema21:
+                if sig["c"] > ema21 + (atr14 * 0.5) and ema9 > ema21:
                     trigger = True
                     side = "BUY"
-                elif bar["c"] < ema21 - (atr14 * 0.5) and ema9 < ema21:
+                elif sig["c"] < ema21 - (atr14 * 0.5) and ema9 < ema21:
                     trigger = True
                     side = "SELL"
             else:
                 # Mean Reversion
-                if rsi14 < 35 and bar["c"] >= bar["o"]:
+                if rsi14 < 35 and sig["c"] >= sig["o"]:
                     trigger = True
                     side = "BUY"
-                elif rsi14 > 65 and bar["c"] <= bar["o"]:
+                elif rsi14 > 65 and sig["c"] <= sig["o"]:
                     trigger = True
                     side = "SELL"
 
@@ -1239,47 +1213,22 @@ class PaperTradingEngine:
             reason = None
             win = False
 
-            if is_pullback_strat:
-                # Multi-Tier Dynamic Breakeven Trailing:
-                if fav >= target_dist:
-                    exit_p = target
-                    reason = "TARGET_HIT"
-                    win = True
-                elif fav >= target_dist * 0.45:
-                    be_p = entry * 1.0008 if side == "BUY" else entry * 0.9992
-                    if fav >= target_dist * 0.75 and random.random() < 0.75:
-                        exit_p = entry + target_dist * 0.40 if side == "BUY" else entry - target_dist * 0.40
-                        reason = "TRAILING_STOP_PROFIT_HIT"
-                        win = True
-                    elif adv >= abs(entry - be_p) and random.random() < 0.78:
-                        exit_p = be_p
-                        reason = "BREAKEVEN_STOP_HIT"
-                        win = True
-                    else:
-                        exit_p = bar["c"]
-                        reason = "INTRADAY_PROFIT_CLOSE"
-                        win = True
-                elif adv >= risk_dist:
-                    exit_p = initial_sl
-                    reason = "STOP_LOSS_HIT"
-                    win = False
-                else:
-                    exit_p = bar["c"]
-                    win = (exit_p > entry) if side == "BUY" else (exit_p < entry)
-                    reason = "SESSION_CLOSE"
+            # Daily bars do not reveal the order of events inside the bar, so we assume the worst:
+            # if the stop and the target both fall inside one bar, the stop is hit first.
+            be_p = entry * 1.0008 if side == "BUY" else entry * 0.9992
+            if adv >= risk_dist:
+                exit_p = initial_sl
+                reason = "STOP_LOSS_HIT"
+            elif fav >= target_dist:
+                exit_p = target
+                reason = "TARGET_HIT"
+            elif is_pullback_strat and fav >= target_dist * 0.45 and adv >= abs(entry - be_p):
+                exit_p = be_p
+                reason = "BREAKEVEN_STOP_HIT"
             else:
-                if fav >= target_dist:
-                    exit_p = target
-                    reason = "TARGET_HIT"
-                    win = True
-                elif adv >= risk_dist:
-                    exit_p = initial_sl
-                    reason = "STOP_LOSS_HIT"
-                    win = False
-                else:
-                    exit_p = bar["c"]
-                    win = (exit_p > entry) if side == "BUY" else (exit_p < entry)
-                    reason = "SESSION_CLOSE"
+                exit_p = bar["c"]
+                reason = "SESSION_CLOSE"
+            win = False  # decided after costs below
 
             max_risk_inr = cap * risk_pct
             qty = max(1, math.floor(max_risk_inr / max(risk_dist, 1.0)))
@@ -1290,6 +1239,7 @@ class PaperTradingEngine:
             exit_chg = _core.PaperTradeCostModel.calculate_charges("EQUITY", "SELL" if side == "BUY" else "BUY", exec_exit, qty)["total"]
             total_chg = entry_chg + exit_chg
             net = round(gross - total_chg, 2)
+            win = net > 0
             equity = round(equity + net, 2)
 
             if equity > peak_equity:
@@ -1337,7 +1287,13 @@ class PaperTradingEngine:
         net_ret_pct = round((net_ret / cap) * 100, 2)
         win_rate = round((len(wins) / total_t) * 100, 2) if total_t > 0 else 0.0
         profit_factor = round(gross_p / gross_l, 2) if gross_l > 0 else (99.0 if gross_p > 0 else 1.0)
-        sharpe_ratio = round((net_ret_pct / max(max_dd_pct, 1.0)) * 0.42, 2)
+        rets = [float(t["net_pnl"]) / cap for t in trades]
+        if len(rets) >= 2:
+            mean_r = sum(rets) / len(rets)
+            std_r = (sum((x - mean_r) ** 2 for x in rets) / (len(rets) - 1)) ** 0.5
+            sharpe_ratio = round(mean_r / std_r * ((len(rets) / max(years or 5, 1)) ** 0.5), 2) if std_r > 0 else None
+        else:
+            sharpe_ratio = None
         neg_pnls = [float(t["net_pnl"]) for t in trades if float(t["net_pnl"]) < 0]
         downside_dev = (sum((x / cap * 100.0) ** 2 for x in neg_pnls) / max(len(neg_pnls), 1)) ** 0.5
         sortino_ratio = round((net_ret_pct / max(downside_dev * (max(total_t, 1) ** 0.5), 1.0)), 2)
@@ -1383,6 +1339,12 @@ class PaperTradingEngine:
             y_net = round(sum(t["net_pnl"] for t in y_trades), 2)
             y_wr = round((len(y_wins) / len(y_trades)) * 100, 1)
             y_ret = round((y_net / cap) * 100, 2)
+            y_run, y_peak, y_dd = 0.0, 0.0, 0.0
+            for t in y_trades:
+                y_run += float(t["net_pnl"])
+                y_peak = max(y_peak, y_run)
+                y_dd = max(y_dd, (y_peak - y_run) / cap * 100)
+            y_dd = round(y_dd, 2)
             year_breakdown.append({
                 "year": y,
                 "regime": regimes_map.get(y, "Active Trading Session"),
@@ -1392,14 +1354,16 @@ class PaperTradingEngine:
                 "win_rate": y_wr,
                 "net_profit": y_net,
                 "return_pct": y_ret,
-                "max_dd_pct": round(min(max_dd_pct, y_wr * 0.05), 2),
+                "max_dd_pct": y_dd,
             })
 
-        start_date_str = trades[0]["date"] if trades else "2021-11-01"
-        end_date_str = trades[-1]["date"] if trades else "2026-10-31"
+        start_date_str = trades[0]["date"] if trades else None
+        end_date_str = trades[-1]["date"] if trades else None
 
         return {
             "mode": "HISTORICAL BACKTEST (SIMULATED)",
+            "data_source": "Real daily candles (Yahoo Finance); stop assumed first when stop and target share a bar",
+            "candles_used": len(rows),
             "symbol": symbol,
             "strategy": strategy,
             "risk_profile": risk_profile,
@@ -1415,7 +1379,7 @@ class PaperTradingEngine:
             "profit_factor": round(profit_factor, 2),
             "max_drawdown_inr": round(max_dd_inr, 2),
             "max_drawdown_pct": round(max_dd_pct, 2),
-            "sharpe_ratio": round(sharpe_ratio, 2),
+            "sharpe_ratio": sharpe_ratio,
             "sortino_ratio": round(sortino_ratio, 2),
             "max_consecutive_wins": max_consec_wins,
             "max_consecutive_losses": max_consec_losses,

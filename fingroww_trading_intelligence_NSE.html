@@ -2770,11 +2770,9 @@ async function fetchOptionChain(symbol) {
     currentOptionChain = data;
     renderOptionChain(data);
   } catch (err) {
-    console.warn("Live Option Chain unavailable, generating realistic analytical chain:", err.message);
-    const spot = state.price || baseFor(sym);
-    const fallbackChain = generateFallbackOptionChain(sym, spot);
-    currentOptionChain = fallbackChain;
-    renderOptionChain(fallbackChain);
+    console.warn("Live option chain unavailable:", err.message);
+    currentOptionChain = null;
+    if ($("optionChainBody")) $("optionChainBody").innerHTML = '<tr><td colspan="9" style="padding:24px;color:var(--muted);text-align:center">Live option chain is unavailable right now. We show nothing rather than made-up prices. Please try again in a moment.</td></tr>';
   }
 }
 
@@ -2891,22 +2889,12 @@ async function loadLive(){
     setLiveStatus("","Live LTP",statusText);
     if (activeTabId === "optionchain") fetchOptionChain(sym);
   }catch(e){
-    console.warn("Live API connecting or offline, engaging instant high-fidelity market fallback:", e.message);
-    const fallbackBase = baseFor(sym);
-    if (!state.series || state.series.length < 20) {
-      state.series = genSeries(fallbackBase * (1 + rnd(-0.005, 0.005)));
-      state.price = state.series[state.series.length - 1].c;
-    }
-    const currentPrice = state.price || fallbackBase;
-    syncHero(sym, currentPrice);
-    $("priceCard").textContent = round(currentPrice);
-    
-    // Run complete calculation: renders chart, indicators, CPR, Fibonacci, ORB, Volume Profile, and Buy/Sell signals!
-    calc();
-
-    setLiveStatus("warning", "Auto-Feed (Connecting Live...)", sym + " • " + tf + " (Connecting to live server in background...)");
-    $("signalText").textContent = "Connecting to NSE Live Cloud feed (Render waking up)... Real-time analytical model active in meantime.";
-    
+    console.warn("Live feed unavailable:", e.message);
+    // Never run signals on invented candles: show the outage instead.
+    $("priceCard").textContent = state.price ? round(state.price) : "—";
+    $("signalCard").textContent = "—"; $("scoreCard").textContent = "—"; $("probCard").textContent = "—";
+    setLiveStatus("warning", "Live feed unavailable", sym + " • " + tf);
+    $("signalText").textContent = "The live market feed did not respond (the server may be waking up). No signal is shown because there is no real data. Press Scan again in a few seconds.";
     if (activeTabId === "optionchain") fetchOptionChain(sym);
   }finally{
     $("btnScan").disabled=false;

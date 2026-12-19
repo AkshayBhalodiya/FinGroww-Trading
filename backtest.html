@@ -900,14 +900,14 @@
               body: JSON.stringify(payload)
             });
 
-        if (!_btRes || (_btRes.ok === false)) throw new Error(`HTTP ${_btRes ? _btRes.status : 'NET'}`);
+        if (!_btRes || (_btRes.ok === false)) throw new Error((_btRes && _btRes.error) || `HTTP ${_btRes ? _btRes.status : 'NET'}`);
         const data = typeof _btRes.json === "function" ? await _btRes.json() : _btRes;
         lastBacktestResult = data;
         renderBacktestDashboard(data);
         if (window.showToast) window.showToast(`5-Year Backtest for [${sym}] completed successfully!`, "success");
       } catch (err) {
         console.error("Backtest error:", err);
-        if (window.showToast) window.showToast("Failed to run backtest simulation. Check server connection.", "error");
+        if (window.showToast) window.showToast((err && err.message && !/^HTTP/.test(err.message)) ? err.message : "Could not run the backtest. Check your connection and try again.", "error");
       } finally {
         btn.disabled = false;
         btn.innerHTML = `<i class="fa-solid fa-play"></i> Run ${currentYears}-Year Simulation`;
@@ -947,7 +947,7 @@
       document.getElementById("kpiTradesPerMonth").textContent = `~${tPerMonth} quality setups / month`;
 
       document.getElementById("kpiBeTrades").textContent = `${res.breakeven_trades || 0} Trades`;
-      document.getElementById("kpiSharpe").textContent = res.sharpe_ratio ? res.sharpe_ratio.toFixed(2) : "2.14";
+      document.getElementById("kpiSharpe").textContent = res.sharpe_ratio != null ? res.sharpe_ratio.toFixed(2) : "n/a";
       document.getElementById("kpiCagr").textContent = `${res.cagr_pct ? res.cagr_pct.toFixed(1) : ((res.return_pct / res.period_years).toFixed(1))}%`;
 
       // Render Equity Chart
@@ -966,7 +966,7 @@
 
       if (!curve.length) {
         curve.push({ date: res.start_date || "2021-11-01", equity: res.initial_capital, benchmark_equity: res.initial_capital });
-        curve.push({ date: res.end_date || "2026-10-31", equity: res.final_equity, benchmark_equity: res.initial_capital * 1.4 });
+        curve.push({ date: res.end_date || "2026-10-31", equity: res.final_equity, benchmark_equity: res.initial_capital });
       }
 
       const labels = curve.map(c => c.date);
