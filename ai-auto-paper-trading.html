@@ -525,14 +525,14 @@ if (typeof LightweightCharts === "undefined") {
             <label class="form-label">Investment Virtual Capital (₹)</label>
             <div class="input-with-symbol">
               <span class="sym-icon">₹</span>
-              <input type="number" id="inpCapital" value="100000" min="5000" step="1000" required>
+              <input type="number" id="inpCapital" value="100000" min="5000" max="10000000" step="1000" required oninput="syncCapitalChips()">
             </div>
             <div class="preset-chips">
-              <button type="button" class="chip-btn" onclick="setCapitalPreset(25000)">₹25k</button>
-              <button type="button" class="chip-btn" onclick="setCapitalPreset(50000)">₹50k</button>
-              <button type="button" class="chip-btn active" onclick="setCapitalPreset(100000)">₹1 Lakh</button>
-              <button type="button" class="chip-btn" onclick="setCapitalPreset(250000)">₹2.5 Lakh</button>
-              <button type="button" class="chip-btn" onclick="setCapitalPreset(500000)">₹5 Lakh</button>
+              <button type="button" class="chip-btn" onclick="setCapitalPreset(25000, this)">₹25k</button>
+              <button type="button" class="chip-btn" onclick="setCapitalPreset(50000, this)">₹50k</button>
+              <button type="button" class="chip-btn active" onclick="setCapitalPreset(100000, this)">₹1 Lakh</button>
+              <button type="button" class="chip-btn" onclick="setCapitalPreset(250000, this)">₹2.5 Lakh</button>
+              <button type="button" class="chip-btn" onclick="setCapitalPreset(500000, this)">₹5 Lakh</button>
             </div>
           </div>
 
@@ -1487,7 +1487,7 @@ if (typeof LightweightCharts === "undefined") {
                 <span style="width:30px; height:30px; border-radius: var(--radius-sm); background:rgba(213, 166, 74, 0.18); color: var(--accent-gold-ink, #17243B); display:inline-flex; align-items:center; justify-content:center; font-weight: 800; font-size:14px; border:1px solid rgba(213, 166, 74, 0.3);">SH</span>
                 <span style="font-weight: 800; font-size: 15px; color: var(--text-main);">Shoonya (Finvasia)</span>
               </div>
-              <span style="font-size: 10px; padding: 2px 8px; border-radius: var(--radius-sm); background: rgba(213, 166, 74, 0.18); color: var(--accent-gold-ink, #17243B); font-weight: 700;">100% Zero ₹0</span>
+              <span style="font-size: 10px; padding: 2px 8px; border-radius: var(--radius-sm); background: rgba(213, 166, 74, 0.18); color: var(--accent-gold-ink, #17243B); font-weight: 700;">Low-cost plan</span>
             </div>
             <p style="font-size: 12px; color: var(--text-dim); line-height: 1.5; margin-bottom: 16px;">
               Zero brokerage forever across Equity, Futures &amp; Options. High-speed Noren REST API protocol.
@@ -2519,7 +2519,7 @@ if (typeof LightweightCharts === "undefined") {
         </optgroup>
         <optgroup label="Zero Brokerage Brokers">
           <option value="KOTAK_NEO">Kotak Neo (Zero Brokerage Intraday)</option>
-          <option value="SHOONYA">Shoonya by Finvasia (100% Zero ₹0)</option>
+          <option value="SHOONYA">Shoonya by Finvasia</option>
         </optgroup>
         <optgroup label="Bank &amp; Pro Institutional">
           <option value="ICICI_DIRECT">ICICI Direct (Breeze API)</option>
@@ -2722,7 +2722,7 @@ if (typeof LightweightCharts === "undefined") {
         </div>
         <div style="font-size:11.5px; color:var(--text-dim); background:rgba(213, 166, 74, 0.08); border:1px solid rgba(213, 166, 74, 0.2); border-radius: var(--radius-sm); padding:8px 12px; margin-bottom:14px;">
           <i class="fa-solid fa-circle-info" style="color: var(--accent-gold-ink, #17243B); margin-right:4px;"></i>
-          Finvasia Shoonya offers lifetime 100% zero brokerage. Enable API from your Prism dashboard.
+          Finvasia Shoonya advertises a zero-brokerage plan; check their current charges before you trade. Enable API from your Prism dashboard.
         </div>
       </div>
 
@@ -2944,7 +2944,7 @@ if (typeof LightweightCharts === "undefined") {
 
 <script src="theme.js"></script>
 <script src="api.js"></script>
-<script src="static/js/ai-auto-paper-trading.js?v=38b2e1c4a7"></script>
+<script src="static/js/ai-auto-paper-trading.js?v=39c3d5b8e2"></script>
 
 </body>
 </html>

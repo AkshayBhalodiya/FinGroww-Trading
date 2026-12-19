@@ -195,10 +195,40 @@ function formatInr(val) {
 }
 
 // Capital Preset Chip selection
-function setCapitalPreset(amount) {
+function setCapitalPreset(amount, btn) {
   document.getElementById("inpCapital").value = amount;
   document.querySelectorAll(".preset-chips .chip-btn").forEach(b => b.classList.remove("active"));
-  if (event && event.target) event.target.classList.add("active");
+  if (btn) btn.classList.add("active");
+}
+
+// Keep the preset chips honest when the user types their own capital
+function syncCapitalChips() {
+  const v = Number((document.getElementById("inpCapital") || {}).value);
+  document.querySelectorAll(".preset-chips .chip-btn").forEach(b => {
+    const m = (b.getAttribute("onclick") || "").match(/setCapitalPreset\((\d+)/);
+    b.classList.toggle("active", !!m && Number(m[1]) === v);
+  });
+}
+
+// Shows a banner when the live session feed stops answering, so stale numbers are never mistaken for live ones
+let _feedLastOk = Date.now();
+function markFeed(ok) {
+  let bar = document.getElementById("feedStaleBar");
+  if (ok) {
+    _feedLastOk = Date.now();
+    if (bar) bar.style.display = "none";
+    return;
+  }
+  if (Date.now() - _feedLastOk < 25000) return;
+  if (!bar) {
+    bar = document.createElement("div");
+    bar.id = "feedStaleBar";
+    bar.setAttribute("role", "status");
+    bar.style.cssText = "position:sticky;top:0;z-index:50;padding:8px 14px;text-align:center;font-size:12.5px;font-weight:700;background:rgba(213,166,74,.95);color:#17243B";
+    document.body.insertBefore(bar, document.body.firstChild);
+  }
+  bar.style.display = "block";
+  bar.textContent = "Connection to the trading engine lost. Showing the last known data from " + new Date(_feedLastOk).toLocaleTimeString() + ". Retrying automatically.";
 }
 
 function toggleCustomDuration(val) {
@@ -212,7 +242,8 @@ function toggleCustomDuration(val) {
 
 // Read Config Form Payload
 function getFormConfig() {
-  const cap = parseFloat(document.getElementById("inpCapital").value) || 100000;
+  let cap = parseFloat(document.getElementById("inpCapital").value) || 100000;
+  cap = Math.min(10000000, Math.max(5000, cap));
   let instruments = Array.from(document.querySelectorAll("input[name='instrument']:checked")).map(c => c.value);
   if (!instruments.length) instruments = ["EQUITY", "INDEX_FUTURES", "INDEX_OPTIONS", "STOCK_OPTIONS"];
   let marketCaps = Array.from(document.querySelectorAll("input[name='market_cap']:checked")).map(c => c.value);
@@ -3201,7 +3232,12 @@ async function pollSessionTick() {
     });
     if (res && res.state) {
       updateUiWithState(res.state);
+      markFeed(true);
+    } else if (res === null && localStorage.getItem("fg_access_token") && !window.__fgAuthDead) {
+      markFeed(false);
     }
+  } catch (e) {
+    markFeed(false);
   } finally {
     isSessionTicking = false;
   }
