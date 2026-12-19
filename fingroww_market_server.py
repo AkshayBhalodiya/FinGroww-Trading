@@ -251,7 +251,7 @@ _PUBLIC_STATIC_EXTENSIONS = {
     ".html", ".css", ".js", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".ico",
     ".woff", ".woff2", ".ttf", ".otf", ".map",
 }
-_PUBLIC_STATIC_FILES = {"manifest.json", "robots.txt", "sitemap.xml"}
+_PUBLIC_STATIC_FILES = {"manifest.json", "robots.txt", "sitemap.xml", "llms.txt"}
 _PRIVATE_STATIC_DIRS = {
     "backend", "routes", "agents", "brokers", "tests", "data", "scratch",
     "skills_reference", "__pycache__", "node_modules",

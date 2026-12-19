@@ -1,0 +1,21 @@
+# FinGroww
+
+> FinGroww is a free paper trading app for Indian traders. Practise share market trading with ₹1,00,000 of virtual money, using live stock charts, the Nifty and Bank Nifty option chain with Greeks, an F&O stock scanner, AI-generated trade setups and a trading journal. It is an educational and simulation platform. It is not a broker, not a SEBI-registered investment adviser, and nothing on the site is a recommendation to buy or sell.
+
+## Key pages
+- [Home](https://fingroww.tech/): overview of every tool and how to use it
+- [Live NSE Trading Arena](https://fingroww.tech/fingroww_trading_intelligence_NSE.html): live charts, indicators and a confluence score for NSE stocks and indices
+- [Options Chain and Greeks](https://fingroww.tech/options.html): open interest, PCR, implied volatility and Greeks for Nifty, Bank Nifty and stock options
+- [Today's Options Radar](https://fingroww.tech/today-options.html): 15-minute option setups using the Fibonacci golden zone, VWAP and PCR
+- [Stock Radar Scanner](https://fingroww.tech/trades.html): scanner across 500+ NSE instruments
+- [AI Auto Paper Trading](https://fingroww.tech/ai-auto-paper-trading.html): paper trading with ₹1,00,000 virtual money, stop-loss, targets and a daily drawdown lock
+- [AI Agent Command Center](https://fingroww.tech/ai-agents.html): specialised agents for scanning, scoring, execution and risk
+- [Signal Methodology](https://fingroww.tech/accuracy.html): how signals are scored and tested, with stated limits
+- [Plans](https://fingroww.tech/pricing.html): Free Starter, Pro Trader Algo and Quant Automation Elite
+- [About](https://fingroww.tech/about.html), [Contact](https://fingroww.tech/contact.html), [Disclaimer](https://fingroww.tech/disclaimer.html)
+
+## Facts
+- The free account uses virtual money only. Paid plans are optional.
+- Auto paper entries cover cash equities only, and only while NSE is open.
+- Paper results are simulated. Most individual F&O traders lose money (SEBI studies).
+- Location: Ahmedabad, India. Language: English (India).

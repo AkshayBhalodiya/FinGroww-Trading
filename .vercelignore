@@ -7,6 +7,7 @@
 *.md
 *.txt
 !robots.txt
+!llms.txt
 *.db
 .env*
 Procfile

@@ -118,8 +118,55 @@
     document.querySelectorAll("[data-cta-label]").forEach((el) => { el.textContent = "Continue to AI Paper Trading"; });
   }
 
+
+  function initShowcase() {
+    const tabs = Array.from(document.querySelectorAll(".hm-ft"));
+    if (!tabs.length) return;
+    const panels = tabs.map((t) => document.getElementById(t.getAttribute("aria-controls")));
+    function select(i, focus) {
+      tabs.forEach((t, k) => {
+        const on = k === i;
+        t.setAttribute("aria-selected", String(on));
+        t.tabIndex = on ? 0 : -1;
+        panels[k].classList.toggle("show", on);
+      });
+      if (focus) tabs[i].focus();
+      if (window.matchMedia("(max-width: 899px)").matches) tabs[i].scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+    }
+    tabs.forEach((t, i) => {
+      t.addEventListener("click", () => select(i));
+      t.addEventListener("keydown", (e) => {
+        const n = tabs.length;
+        const map = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
+        if (map[e.key]) { e.preventDefault(); select((i + map[e.key] + n) % n, true); }
+        else if (e.key === "Home") { e.preventDefault(); select(0, true); }
+        else if (e.key === "End") { e.preventDefault(); select(n - 1, true); }
+      });
+    });
+    select(0);
+  }
+
+  function initLocalNav() {
+    const nav = $("hmLocal"), hdr = $("mainHeader");
+    const setTop = () => document.documentElement.style.setProperty("--hm-hdr", (hdr ? hdr.offsetHeight : 68) + "px");
+    setTop();
+    window.addEventListener("resize", setTop);
+    if (!nav || !("IntersectionObserver" in window)) return;
+    const links = Array.from(nav.querySelectorAll("ul a"));
+    const map = new Map(links.map((a) => [a.getAttribute("href").slice(1), a]));
+    const io = new IntersectionObserver((entries) => entries.forEach((e) => {
+      if (!e.isIntersecting) return;
+      links.forEach((a) => { a.classList.remove("on"); a.removeAttribute("aria-current"); });
+      const a = map.get(e.target.id);
+      if (a) { a.classList.add("on"); a.setAttribute("aria-current", "true"); }
+    }), { rootMargin: "-45% 0px -50% 0px" });
+    map.forEach((_, id) => { const el = document.getElementById(id); if (el) io.observe(el); });
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
     initTabs();
+    initShowcase();
+    initLocalNav();
     initReveal();
     initStickyCta();
     initSignedInState();
