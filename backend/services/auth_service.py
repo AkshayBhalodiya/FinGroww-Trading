@@ -16,6 +16,7 @@ import requests
 
 from backend import config as _config
 from backend.config import settings
+from backend.services import email_service
 
 
 def _expose_dev_secrets() -> bool:
@@ -348,6 +349,7 @@ def register_user(
         "expires_in": settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
         "user": _sanitize_user(user_doc),
     }
+    email_service.send_verification_code(user_doc["email"], verify_otp)
     # In local/dev environment expose verification OTP for easy testing when SMTP isn't configured
     if _expose_dev_secrets():
         resp["verification_otp_dev"] = verify_otp
@@ -404,7 +406,8 @@ def resend_verification(email: str) -> Dict[str, Any]:
             }
         },
     )
-    out: Dict[str, Any] = {"ok": True, "message": "Verification code regenerated"}
+    email_service.send_verification_code(user_doc["email"], verify_otp)
+    out: Dict[str, Any] = {"ok": True, "message": "Verification code sent. Check your email." if email_service.is_configured() else "Verification code regenerated"}
     if _expose_dev_secrets():
         out["verification_otp_dev"] = verify_otp
     return out
@@ -699,6 +702,7 @@ def forgot_password(email: str, ip_address: str = "unknown") -> Dict[str, Any]:
     )
     record_audit_log(user_doc["user_id"], user_doc.get("role", "trader"), "FORGOT_PASSWORD_REQUEST", f"users/{user_doc['user_id']}", ip_address)
 
+    email_service.send_password_reset(email_norm, reset_token)
     resp: Dict[str, Any] = {"ok": True, "message": "If an account exists for this email, a reset link has been generated."}
     if _expose_dev_secrets():
         resp["reset_token_dev"] = reset_token

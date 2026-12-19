@@ -95,6 +95,9 @@ class Settings(BaseSettings):
     SMTP_PORT: int = int(os.getenv("SMTP_PORT", "587"))
     SMTP_USER: str = os.getenv("SMTP_USER", "")
     SMTP_PASS: str = os.getenv("SMTP_PASS", "")
+    SUPPORT_EMAIL: str = os.getenv("SUPPORT_EMAIL", "support@fingroww.tech")
+    # Sender address shown on outgoing mail. Many providers (Gmail) only allow their own address or a verified alias.
+    SMTP_FROM: str = os.getenv("SMTP_FROM", "support@fingroww.tech")
     FRONTEND_URL: str = os.getenv("FRONTEND_URL", "https://fingroww.tech")
 
     # Rate Limiting

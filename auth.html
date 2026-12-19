@@ -1400,6 +1400,15 @@ document.addEventListener("DOMContentLoaded", () => {
   try {
     const m = (new URLSearchParams(window.location.search).get("mode") || "").toLowerCase();
     if (["register", "verify", "forgot"].includes(m)) switchAuthMode(m);
+    if (m === "reset") {
+      const tk = new URLSearchParams(window.location.search).get("token") || "";
+      switchAuthMode("forgot");
+      const ti = document.getElementById("resetTokenInput");
+      if (ti && tk) ti.value = tk;
+      // Remove the token from the address bar and history so it is not left lying around
+      history.replaceState(null, "", window.location.pathname);
+      showAlert("authAlertBox", "Enter your new password below to finish the reset.", "success");
+    }
   } catch (_) {}
   if (FinGrowwAuth.getAccessToken()) {
     renderAuthenticatedDashboard();
