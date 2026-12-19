@@ -771,7 +771,7 @@ async function load() {
     S.audit = out.recent_outcomes || [];
     const n = S.audit.length;
     $('tradeWinAcc').textContent = out.win_rate_percent != null ? out.win_rate_percent + '%' : '—';
-    $('tradeWinNote').textContent = n ? 'Based on the last ' + n + ' closed setups' : 'No closed setups yet';
+    $('tradeWinNote').textContent = out.total_evaluated_trades ? 'Based on ' + out.total_evaluated_trades + ' closed setups' : 'No closed setups yet';
     paintAudit();
   }
   if (sig) {
@@ -819,11 +819,11 @@ document.addEventListener('DOMContentLoaded', () => {
   const nb = $('rtNotify');
   nb.setAttribute('aria-pressed', String(S.notify));
   nb.onclick = async () => {
-    if (!('Notification' in window)) { alert('This browser does not support notifications.'); return; }
+    if (!('Notification' in window)) { (window.showToast||alert)('This browser does not support notifications.'); return; }
     if (S.notify) { S.notify = false; } else {
       const p = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
       S.notify = p === 'granted';
-      if (!S.notify) alert('Notifications are blocked. Allow them in your browser settings to use this.');
+      if (!S.notify) (window.showToast||alert)('Notifications are blocked. Allow them in your browser settings to use this.');
     }
     store.set('fg_radar_notify', S.notify); nb.setAttribute('aria-pressed', String(S.notify));
   };

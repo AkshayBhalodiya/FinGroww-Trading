@@ -761,11 +761,27 @@ async function agentFetch(path, options = {}) {
   return fetch(path, options);
 }
 
+let _swarmBusy = false, _swarmLastOk = Date.now(), _tickLast = 0;
+function swarmFeed(ok) {
+  let bar = document.getElementById('swarmStaleBar');
+  if (ok) { _swarmLastOk = Date.now(); if (bar) bar.style.display = 'none'; return; }
+  if (Date.now() - _swarmLastOk < 20000) return;
+  if (!bar) {
+    bar = document.createElement('div'); bar.id = 'swarmStaleBar'; bar.setAttribute('role', 'status');
+    bar.style.cssText = 'position:sticky;top:0;z-index:50;padding:8px 14px;text-align:center;font-size:12.5px;font-weight:700;background:rgba(213,166,74,.95);color:#17243B';
+    document.body.insertBefore(bar, document.body.firstChild);
+  }
+  bar.style.display = 'block';
+  bar.textContent = 'Agent engine not responding. Showing the last known data from ' + new Date(_swarmLastOk).toLocaleTimeString() + '. Retrying automatically.';
+}
 async function fetchSwarmStatus() {
+  if (_swarmBusy) return;
+  _swarmBusy = true;
   try {
     const res = await agentFetch('/api/agents/status');
     const json = await res.json();
-    if (!json.ok || !json.data) return;
+    if (!json.ok || !json.data) { swarmFeed(false); return; }
+    swarmFeed(true);
     const d = json.data;
 
     // Mode Buttons
@@ -900,8 +916,9 @@ async function fetchSwarmStatus() {
       }).join('');
     }
 
-    // Live Market Radar Dynamic Feed
-    try {
+    // Live Market Radar Dynamic Feed (throttled: prices do not need a 3.5s refresh)
+    if (Date.now() - _tickLast > 20000) try {
+      _tickLast = Date.now();
       const tickRes = await agentFetch('/api/market/ticker');
       const tickJson = await tickRes.json();
       if (tickJson.ok && tickJson.data && tickJson.data.length > 0) {
@@ -929,24 +946,32 @@ async function fetchSwarmStatus() {
           }).join('');
         }
       }
-    } catch(e) {}
+    } catch(e) {
+      const g = document.getElementById('liveMarketRadarGrid');
+      if (g && /Loading/.test(g.textContent)) g.innerHTML = '<div style="font-size:12px;color:var(--text-muted);padding:12px">Live prices are unavailable right now. Retrying.</div>';
+    }
 
   } catch (err) {
+    swarmFeed(false);
     console.debug('Swarm status sync:', err);
+  } finally {
+    _swarmBusy = false;
   }
 }
 
 async function setSwarmMode(mode) {
   try {
-    await agentFetch('/api/agents/control', {
+    const cr = await agentFetch('/api/agents/control', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ mode: mode })
     });
+    let cj = null; try { cj = await cr.json(); } catch (_) {}
     fetchSwarmStatus();
-    if (window.showToast) window.showToast(`Swarm Mode updated to ${mode} ✔`);
+    if (window.showToast) window.showToast(cr && cr.ok && (!cj || cj.ok !== false) ? `Swarm mode updated to ${mode}` : ((cj && cj.error) || 'Could not change the swarm mode. Please try again.'));
   } catch(e) {
     console.error(e);
+    if (window.showToast) window.showToast('Could not reach the agent engine. Mode not changed.');
   }
 }
 
@@ -1426,7 +1451,7 @@ async function toggleGlobalKillSwitch() {
         const r = await agentFetch('/api/agents/approve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ signal_id: b.dataset.sig }) });
         const j = await r.json();
         if (window.showToast) window.showToast(j.ok ? 'Approved. Sent to the execution agent.' : (j.error || 'Could not approve.'));
-      } catch (err) {} finally { refresh(); }
+      } catch (err) { if (window.showToast) window.showToast('Could not reach the agent engine. Not approved.'); } finally { refresh(); }
     });
     document.querySelectorAll('.dd-chip[data-k]').forEach((c) => c.addEventListener('click', () => {
       st.kind = c.dataset.k; st.page = 1;

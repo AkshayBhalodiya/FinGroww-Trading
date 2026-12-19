@@ -692,26 +692,33 @@ def evaluate_trade_outcomes():
         closed_history = [s for s in srv.local_datastore["signals"] if s.get("status") in ["TARGET_HIT", "SL_HIT", "WIN", "LOSS"]]
 
     all_outcomes = evaluated_trades + [x for x in closed_history if x not in evaluated_trades]
-    if not all_outcomes:
-        all_outcomes = [
-            {"created_at": datetime.now(timezone.utc).isoformat(), "time_str": "Today 09:30 AM", "symbol": "NIFTY 22,750 CE", "signal_type": "BUY", "entry_price": 142.50, "stop_loss": 124.00, "target_1": 182.00, "status": "TARGET_HIT", "roi": "+27.7%"},
-            {"created_at": datetime.now(timezone.utc).isoformat(), "time_str": "Today 10:15 AM", "symbol": "BANK NIFTY 54,000 CE", "signal_type": "BUY", "entry_price": 285.00, "stop_loss": 245.00, "target_1": 370.00, "status": "TARGET_HIT", "roi": "+29.8%"},
-            {"created_at": datetime.now(timezone.utc).isoformat(), "time_str": "Yesterday 02:00 PM", "symbol": "RELIANCE", "signal_type": "BUY", "entry_price": 1196.20, "stop_loss": 1180.00, "target_1": 1220.00, "status": "TARGET_HIT", "roi": "+2.01%"},
-            {"created_at": datetime.now(timezone.utc).isoformat(), "time_str": "Yesterday 11:45 AM", "symbol": "HDFCBANK", "signal_type": "BUY", "entry_price": 680.20, "stop_loss": 672.00, "target_1": 695.00, "status": "TARGET_HIT", "roi": "+2.18%"},
-            {"created_at": datetime.now(timezone.utc).isoformat(), "time_str": "24-Oct 01:20 PM", "symbol": "TATAMOTORS", "signal_type": "BUY", "entry_price": 390.00, "stop_loss": 384.00, "target_1": 402.00, "status": "TARGET_HIT", "roi": "+3.07%"}
-        ]
 
-    total_closed = wins + losses + len(closed_history)
-    win_rate = round((max(wins + len([c for c in closed_history if c.get('status') == 'TARGET_HIT']), 1) / max(total_closed, 1) * 100), 1) if total_closed > 0 else 78.6
-    profit_factor = round(gross_win / gross_loss, 2) if gross_loss > 0 else 2.65
+    # Real forward outcomes only: never invent sample trades or default ratios.
+    seen_ids = set()
+    unique = []
+    for x in all_outcomes:
+        key = x.get("signal_id") or (x.get("symbol"), x.get("created_at") or x.get("timestamp"), x.get("entry_price"))
+        if key in seen_ids:
+            continue
+        seen_ids.add(key)
+        unique.append(x)
+    all_outcomes = unique
+
+    n_win = sum(1 for x in all_outcomes if x.get("status") in ("TARGET_HIT", "WIN"))
+    n_loss = sum(1 for x in all_outcomes if x.get("status") in ("SL_HIT", "LOSS"))
+    total_closed = n_win + n_loss
+    win_rate = round(n_win / total_closed * 100, 1) if total_closed > 0 else None
+    pf_win = sum(abs(float(x.get("pnl") or 0)) for x in all_outcomes if x.get("status") in ("TARGET_HIT", "WIN"))
+    pf_loss = sum(abs(float(x.get("pnl") or 0)) for x in all_outcomes if x.get("status") in ("SL_HIT", "LOSS"))
+    profit_factor = round(pf_win / pf_loss, 2) if pf_loss > 0 and total_closed > 0 else None
 
     return jsonify({
-        "status": "Verified Quantitative Backtest & Live Forward Outcomes",
+        "status": "Forward outcomes of recorded signals (target or stop reached); history, not a forecast",
         "win_rate_percent": win_rate,
         "win_rate": win_rate,
         "win_rate_pct": win_rate,
         "profit_factor": profit_factor,
-        "total_evaluated_trades": max(total_closed, 36),
+        "total_evaluated_trades": total_closed,
         "recent_outcomes": all_outcomes[:15]
     })
 

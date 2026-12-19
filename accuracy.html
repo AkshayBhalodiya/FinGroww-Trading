@@ -236,30 +236,31 @@
   </section>
 
   <!-- Stat Strip -->
-  <section class="stat-strip">
+  <section class="stat-strip" aria-live="polite">
     <div class="stat-box">
-      <div class="sb-val mono up">78.6%</div>
-      <div class="sb-lbl">Trend Regime Win Rate</div>
+      <div class="sb-val mono up" id="accWin">—</div>
+      <div class="sb-lbl">Forward win rate (target before stop)</div>
     </div>
     <div class="stat-box">
-      <div class="sb-val mono" style="color:var(--accent-blue)">1 : 2.2</div>
-      <div class="sb-lbl">Average Risk : Reward</div>
+      <div class="sb-val mono" style="color:var(--accent-blue)" id="accRR">—</div>
+      <div class="sb-lbl">Average planned risk : reward</div>
     </div>
     <div class="stat-box">
-      <div class="sb-val mono" style="color:var(--text-main)">Multi-Year</div>
-      <div class="sb-lbl">Walk-Forward Tested</div>
+      <div class="sb-val mono" style="color:var(--text-main)" id="accN">—</div>
+      <div class="sb-lbl">Closed setups in the sample</div>
     </div>
     <div class="stat-box">
-      <div class="sb-val mono" style="color:var(--accent-gold)">81.4%</div>
-      <div class="sb-lbl">Target 1 Precision</div>
+      <div class="sb-val mono" style="color:var(--accent-gold)" id="accPF">—</div>
+      <div class="sb-lbl">Profit factor</div>
     </div>
+    <p id="accNote" style="grid-column:1/-1;font-size:12px;color:var(--text-muted);text-align:center;margin:6px 0 0">Loading live results from the signal log…</p>
   </section>
 
   <!-- 4 Pillars of Quantitative Confluence -->
   <section class="pillars-section">
     <div class="section-head">
       <h2>The 4 Mathematical Pillars Behind High Confluence</h2>
-      <p>No single indicator can predict market direction. Only confluence creates an unbeatable edge.</p>
+      <p>No single indicator can predict market direction. Combining several independent checks filters out weak setups, but no method wins every trade.</p>
     </div>
 
     <div class="pillars-grid">
@@ -383,6 +384,22 @@
 <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
 <script src="theme.js"></script>
 <script>
+(async function () {
+  const h = location.hostname || '';
+  const local = h === '127.0.0.1' || h === 'localhost' || location.protocol === 'file:' || !h;
+  const hosts = [local ? 'http://127.0.0.1:8787' : null, h.includes('vercel.app') ? '' : 'https://fin-groww-trading.vercel.app', 'https://fingroww-trading.onrender.com'].filter(v => v !== null);
+  let out = null, signedOut = false;
+  for (const host of hosts) { try { const r = await fetch(host + '/api/trade-outcomes', { cache: 'no-store' }); if (r.status === 401) { signedOut = true; continue; } if (r.ok) { out = await r.json(); break; } } catch (e) {} }
+  const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  if (!out) { set('accNote', signedOut ? 'Sign in to see the live forward results from the signal log. We show no figure rather than an old one.' : 'Live results are unavailable right now. We show no figure rather than an old one.'); return; }
+  const n = out.total_evaluated_trades || 0;
+  set('accN', String(n));
+  set('accWin', out.win_rate_percent != null ? out.win_rate_percent + '%' : 'n/a');
+  set('accPF', out.profit_factor != null ? String(out.profit_factor) : 'n/a');
+  const rr = (out.recent_outcomes || []).map(o => { const e = +o.entry_price, sl = +o.stop_loss, t = +o.target_1; const risk = Math.abs(e - sl); return risk > 0 && t ? Math.abs(t - e) / risk : null; }).filter(x => x != null && isFinite(x));
+  set('accRR', rr.length ? '1 : ' + (rr.reduce((a, b) => a + b, 0) / rr.length).toFixed(1) : 'n/a');
+  set('accNote', n < 5 ? 'Only ' + n + ' closed setup' + (n === 1 ? '' : 's') + ' so far, too few to draw a conclusion. Figures update as setups reach their target or stop.' : 'Computed from ' + n + ' recorded setups that reached their target or stop. Past results do not predict future returns.');
+})();
 // Initialize AOS Animations
 AOS.init({
   duration: 700,

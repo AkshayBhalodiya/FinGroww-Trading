@@ -3415,8 +3415,8 @@ async function fetchMongoDbSignals() {
     
     if (outRes.ok) {
       const outData = await outRes.json();
-      if ($("dbWinRateVal")) $("dbWinRateVal").textContent = (outData.win_rate_percent || 76.5) + "%";
-      if ($("dbProfitFactorVal")) $("dbProfitFactorVal").textContent = (outData.profit_factor || 2.45);
+      if ($("dbWinRateVal")) $("dbWinRateVal").textContent = (outData.win_rate_percent != null ? outData.win_rate_percent + "% (n=" + (outData.total_evaluated_trades || 0) + ")" : "n/a");
+      if ($("dbProfitFactorVal")) $("dbProfitFactorVal").textContent = (outData.profit_factor != null ? outData.profit_factor : "n/a");
     }
     
     if (sigRes.ok) {

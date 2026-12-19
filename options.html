@@ -1649,14 +1649,14 @@ async function execute1ClickFromOptions(btnEl) {
         }
       }, 3000);
     } else {
-      alert("Order Error: " + (data.error || "Could not execute paper trade"));
+      showOptionsToast("Order not placed: " + escHtml(String(data.error || "Could not execute the paper trade")));
       if (btnEl) {
         btnEl.innerHTML = originalText;
         btnEl.disabled = false;
       }
     }
   } catch (err) {
-    alert("Connection Error: " + err.message);
+    showOptionsToast("Could not reach the trading engine. Order not placed.");
     if (btnEl) {
       btnEl.innerHTML = originalText;
       btnEl.disabled = false;
