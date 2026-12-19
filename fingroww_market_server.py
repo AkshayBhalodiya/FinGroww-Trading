@@ -2425,6 +2425,12 @@ def serve_dashboard_page():
     return send_from_directory(".", "dashboard.html")
 
 
+@app.get("/desk.html")
+@app.get("/desk")
+def serve_desk_page():
+    return send_from_directory(".", "desk.html")
+
+
 @app.get("/journal.html")
 @app.get("/journal")
 def serve_journal_page():

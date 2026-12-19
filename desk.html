@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="icon" type="image/png" sizes="64x64" href="/favicon.png">
+<link rel="apple-touch-icon" href="/static/img/fingroww-favicon.png">
+<title>My Desk — FinGroww</title>
+<meta name="description" content="Your FinGroww desk: balance, open practice trades and AI activity.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#F4F1EA">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="css/homepage-components.css">
+<link rel="stylesheet" href="css/desk.css?v=2">
+</head>
+<body>
+<div id="fgPageLoader" class="fg-page-loader" role="status" aria-live="polite" aria-label="Loading FinGroww">
+  <div class="fg-loader-stage">
+    <div class="fg-loader-glow"></div>
+    <div class="fg-loader-ring-outer"></div>
+    <div class="fg-loader-ring-inner"></div>
+    <div class="fg-loader-icon-box">
+      <img src="/static/img/fingroww-favicon.png" alt="FinGroww">
+    </div>
+  </div>
+  <div class="fg-loader-meta">
+    <div class="fg-loader-brand">
+      <span>Fin<span class="fg-loader-brand-gold">Groww</span></span>
+      <span class="fg-loader-candles" aria-hidden="true"><i></i><i></i><i></i></span>
+    </div>
+    <div class="fg-loader-sub" id="fgPageLoaderLabel">Initializing Trading Intelligence...</div>
+    <div class="fg-loader-progress" aria-hidden="true"></div>
+  </div>
+</div>
+
+<div class="fg-ambient-wrapper"><div class="fg-ambient-mesh"></div></div>
+
+<header class="site-header" id="mainHeader">
+  <div class="container nav-wrap">
+    <a href="index.html" class="brand" title="FinGroww Home">
+      <img src="/static/img/fingroww-logo-dark.png" alt="FinGroww" class="brand-logo-img brand-logo-dark">
+      <img src="/static/img/fingroww-logo.png" alt="FinGroww" class="brand-logo-img brand-logo-light">
+    </a>
+
+    <ul class="nav-links">
+      <li><a href="index.html"><i class="fa-solid fa-house" style="font-size:11px;"></i> Home</a></li>
+      <li><a href="fingroww_trading_intelligence_NSE.html" title="Live NSE Trading Arena"><i class="fa-solid fa-chart-line" style="font-size:11px;"></i> Live Arena</a></li>
+      <li><a href="ai-auto-paper-trading.html" title="Free AI Paper Trading"><i class="fa-solid fa-robot" style="font-size:11px;"></i> AI Paper <span class="nav-pill-free">₹1L FREE</span></a></li>
+      <li><a href="ai-agents.html" title="12-Agent AI Command Center"><i class="fa-solid fa-microchip" style="font-size:11px;"></i> AI Agents</a></li>
+      <li><a href="today-options.html" title="Today's 15m Options Radar"><i class="fa-solid fa-bolt" style="font-size:11px;"></i> Today's Options</a></li>
+      <!-- <li><a href="backtest.html" title="5-Year Backtest Engine"><i class="fa-solid fa-clock-rotate-left" style="font-size:11px;"></i> 5Y Backtest</a></li> -->
+      <li><a href="options.html" title="Options Chain &amp; Greeks"><i class="fa-solid fa-layer-group" style="font-size:11px;"></i> Options Chain</a></li>
+      <li><a href="trades.html" title="Stock Radar Scanner"><i class="fa-solid fa-crosshairs" style="font-size:11px;"></i> Stock Radar</a></li>
+      <li><a href="pricing.html" title="Subscriptions &amp; Plans"><i class="fa-solid fa-gem" style="font-size:11px;"></i> Plans</a></li>
+    </ul>
+
+    <div class="nav-actions">
+      <button type="button" class="theme-toggle-btn" onclick="toggleTheme()" aria-label="Switch Light/Dark Theme" title="Switch Light/Dark Theme">
+        <span class="theme-icon"><i class="fa-solid fa-sun" aria-hidden="true"></i></span>
+      </button>
+      <a href="auth.html" class="btn btn-sm btn-outline" id="headerAuthBtn" title="Sign In or Create FinGroww Account">
+        <i class="fa-solid fa-right-to-bracket"></i>
+        <span>Sign In</span>
+      </a>
+      <a href="fingroww_trading_intelligence_NSE.html" class="btn btn-launch btn-sm" title="Open the live NSE trading terminal">
+        <i class="fa-solid fa-chart-line"></i>
+        <span>Open Terminal</span>
+      </a>
+      <button type="button" class="mobile-toggle" id="mobileMenuBtn" aria-label="Toggle navigation" aria-expanded="false">
+        <i class="fa-solid fa-bars"></i>
+      </button>
+    </div>
+  </div>
+</header>
+
+<!-- Mobile Navigation Drawer -->
+<div id="mobileDrawer" class="mobile-drawer" aria-hidden="true">
+  <div class="mobile-nav-list">
+    <a href="index.html"><i class="fa-solid fa-house"></i> Home</a>
+    <a href="fingroww_trading_intelligence_NSE.html"><i class="fa-solid fa-chart-line"></i> Live NSE Trading Arena</a>
+    <a href="ai-auto-paper-trading.html"><i class="fa-solid fa-robot"></i> AI Auto Paper (₹1L Free)</a>
+    <a href="today-options.html"><i class="fa-solid fa-bolt"></i> Today's Options Radar</a>
+    <!-- <a href="backtest.html"><i class="fa-solid fa-clock-rotate-left"></i> 5Y Strategy Backtest</a> -->
+    <a href="options.html"><i class="fa-solid fa-layer-group"></i> Options Chain &amp; Greeks</a>
+    <a href="trades.html"><i class="fa-solid fa-crosshairs"></i> Stock Radar (500+ Scanned)</a>
+    <a href="ai-agents.html"><i class="fa-solid fa-network-wired"></i> 4-Agent Algo Swarm</a>
+    <a href="accuracy.html"><i class="fa-solid fa-bullseye"></i> Signal Methodology</a>
+    <a href="dashboard.html"><i class="fa-solid fa-gauge-high"></i> Trader Dashboard</a>
+    <a href="journal.html"><i class="fa-solid fa-book-open"></i> Journal &amp; AI Coach</a>
+    <a href="pricing.html"><i class="fa-solid fa-gem"></i> Subscriptions &amp; Plans</a>
+    <a href="about.html"><i class="fa-solid fa-compass"></i> About FinGroww</a>
+    <a href="contact.html"><i class="fa-solid fa-headset"></i> Contact Support</a>
+    <a href="disclaimer.html"><i class="fa-solid fa-file-contract"></i> Regulatory Compliance</a>
+    <div class="mobile-drawer-actions">
+      <button type="button" class="theme-toggle-btn" onclick="toggleTheme()" aria-label="Switch Theme" title="Switch Theme">
+        <span class="theme-icon"><i class="fa-solid fa-sun" aria-hidden="true"></i></span>
+      </button>
+      <a href="auth.html" class="btn btn-sm btn-outline mobile-drawer-auth" id="drawerAuthBtn">
+        <i class="fa-solid fa-right-to-bracket"></i> <span>Sign In</span>
+      </a>
+      <a href="fingroww_trading_intelligence_NSE.html" class="btn btn-sm btn-launch mobile-drawer-cta">
+        <i class="fa-solid fa-chart-line"></i> Open Terminal
+      </a>
+    </div>
+  </div>
+</div>
+
+
+<main class="dk" id="deskMain">
+  <div class="dk-hello">
+    <div>
+      <h1 id="dkHello">Your desk</h1>
+      <p>Everything about your practice account in one place. Each block says what it shows and where the numbers come from. Nothing on this page places an order.</p>
+    </div>
+    <div class="dk-links"><a href="fingroww_trading_intelligence_NSE.html"><i class="fa-solid fa-chart-line"></i> Open live arena</a><a href="ai-auto-paper-trading.html"><i class="fa-solid fa-robot"></i> AI paper trading</a></div>
+  </div>
+
+  <section class="dk-sec" id="dkNext" aria-live="polite" style="margin-top:0"></section>
+
+  <section class="dk-sec" aria-labelledby="dkIdxH">
+    <h2 id="dkIdxH">Market today</h2>
+    <p class="dk-why">The main Indian indices. Green means up from yesterday's close, red means down. Prices come from NSE and Yahoo Finance feeds and refresh every 15 seconds while the market is open.</p>
+    <div class="dk-grid dk-g5" id="dkIdx"></div>
+  </section>
+
+  <section class="dk-sec" aria-labelledby="dkKpiH">
+    <h2 id="dkKpiH">Your practice account</h2>
+    <p class="dk-why">Virtual money only. Your account is separate from every other user and starts at ₹1,00,000.</p>
+    <div class="dk-grid dk-g4" id="dkKpi"></div>
+  </section>
+
+  <section class="dk-sec" aria-labelledby="dkRiskH">
+    <h2 id="dkRiskH">Risk limit today</h2>
+    <div class="dk-card" id="dkRisk">
+      <div class="e">Loading…</div>
+    </div>
+  </section>
+
+  <section class="dk-sec" aria-labelledby="dkOpenH">
+    <h2 id="dkOpenH">Open trades</h2>
+    <p class="dk-why">Trades that are running right now. <b>Source</b> tells you who placed it: <span class="tag ai">AI</span> was placed by the auto engine, <span class="tag man">Manual</span> was placed by you. <b>Why</b> is the reason the engine gave.</p>
+    <div class="dk-tblw" id="dkOpen"></div>
+  </section>
+
+  <section class="dk-sec" aria-labelledby="dkRecH">
+    <h2 id="dkRecH">Recent orders</h2>
+    <p class="dk-why">Your last closed trades with how each one ended: <b>Target hit</b> (profit goal reached), <b>Stop-loss</b> (exited to limit the loss), <b>Time exit</b> (holding time ended) or <b>Closed by you</b>. Profit is after estimated charges.</p>
+    <div class="dk-tblw" id="dkRecent"></div>
+  </section>
+
+  <section class="dk-sec" aria-labelledby="dkFeedH">
+    <h2 id="dkFeedH">What the AI did</h2>
+    <p class="dk-why">A plain log of decisions: scans, entries, exits and the reasons trades were skipped. When nothing happens, that is often on purpose, for example the market is closed or a safety limit was reached.</p>
+    <div class="dk-card"><ul class="dk-feed" id="dkFeed"></ul></div>
+  </section>
+
+  <section class="dk-sec" aria-labelledby="dkHowH">
+    <h2 id="dkHowH">How a trade happens</h2>
+    <ol class="dk-steps">
+      <li><b>1. Scan</b><span>Every few minutes the engine reads 15-minute candles for liquid stocks.</span></li>
+      <li><b>2. Check</b><span>A setup must pass trend, volume and risk checks. Most setups are rejected.</span></li>
+      <li><b>3. Enter</b><span>A practice order is placed with a stop-loss and a target. Auto entries cover cash equities only, during market hours.</span></li>
+      <li><b>4. Exit</b><span>The trade ends at target, stop-loss or time. Charges and slippage are estimated and deducted.</span></li>
+    </ol>
+    <p class="dk-stale">Practice results do not predict real results. FinGroww is for learning and is not investment advice.</p>
+  </section>
+</main>
+
+<footer class="site-footer" id="mainFooter">
+  <div class="container">
+    <div class="footer-grid">
+      <div class="footer-brand">
+        <a href="index.html" class="brand" title="FinGroww Home">
+      <img src="/static/img/fingroww-logo-dark.png" alt="FinGroww" class="brand-logo-img brand-logo-dark">
+      <img src="/static/img/fingroww-logo.png" alt="FinGroww" class="brand-logo-img brand-logo-light">
+    </a>
+        <p>
+          India's institutional-grade quantitative AI trading intelligence platform, free risk-isolated paper trading terminal, and multi-agent autonomous algo swarm for NSE stocks and derivatives.
+        </p>
+      </div>
+
+      <div class="footer-col">
+        <h5>Core Terminals</h5>
+        <ul>
+          <li><a href="fingroww_trading_intelligence_NSE.html"><i class="fa-solid fa-chart-line" style="font-size:11px;color:var(--accent-blue);"></i> Live NSE Trading Arena</a></li>
+          <li><a href="ai-auto-paper-trading.html"><i class="fa-solid fa-robot" style="font-size:11px;color:var(--accent-green);"></i> AI Paper Terminal (₹1L Free)</a></li>
+          <li><a href="today-options.html"><i class="fa-solid fa-bolt" style="font-size:11px;color:var(--accent-gold);"></i> Today's Options (15m Radar)</a></li>
+          <!-- <li><a href="backtest.html"><i class="fa-solid fa-clock-rotate-left" style="font-size:11px;color:var(--accent-blue);"></i> 5Y Strategy Backtest</a></li> -->
+          <li><a href="options.html"><i class="fa-solid fa-layer-group" style="font-size:11px;color:var(--accent-purple);"></i> Options Chain &amp; Greeks</a></li>
+          <li><a href="trades.html"><i class="fa-solid fa-crosshairs" style="font-size:11px;"></i> Stock Radar (500+ Scanned)</a></li>
+        </ul>
+      </div>
+
+      <div class="footer-col">
+        <h5>Platform &amp; Support</h5>
+        <ul>
+          <li><a href="ai-agents.html"><i class="fa-solid fa-network-wired" style="font-size:11px;color:var(--accent-purple);"></i> 4-Agent Algo Swarm</a></li>
+          <li><a href="accuracy.html"><i class="fa-solid fa-bullseye" style="font-size:11px;color:var(--accent-green);"></i> Signal Methodology</a></li>
+          <li><a href="pricing.html"><i class="fa-solid fa-gem" style="font-size:11px;"></i> Subscriptions &amp; Plans</a></li>
+          <li><a href="about.html"><i class="fa-solid fa-compass" style="font-size:11px;"></i> About FinGroww</a></li>
+          <li><a href="contact.html"><i class="fa-solid fa-headset" style="font-size:11px;color:var(--accent-blue);"></i> Helpline: +91 79841 16859 (Akshay)</a></li>
+          <li><a href="https://wa.me/917984116859" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp" style="font-size:12px;color:var(--accent-gold, #D5A64A);"></i> WhatsApp Support</a></li>
+          <li><a href="disclaimer.html"><i class="fa-solid fa-file-contract" style="font-size:11px;"></i> Regulatory Compliance</a></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="sebi-disclaimer-box">
+      <strong style="display:block;margin-bottom:4px;"><i class="fa-solid fa-triangle-exclamation" style="color:var(--accent-gold);margin-right:6px;"></i>Statutory SEBI Regulatory Disclosure on Derivatives (F&amp;O):</strong>
+      Securities and derivatives trading in Indian stock markets involves substantial risk of capital loss. As per SEBI's official study on individual traders in Equity Futures &amp; Options (F&amp;O), 9 out of 10 traders incur net financial losses. FinGroww is an educational, analytical, and quantitative decision-support terminal created strictly for research and simulated practice. We do not provide guaranteed returns, PMS, or SEBI-registered personal financial advisory.
+    </div>
+
+    <div class="footer-bottom">
+      <div>© 2026 FinGroww Technologies Pvt Ltd. All rights reserved. Level 8, Cyber City FinTech Towers, Ahmedabad.</div>
+      <div style="display:flex;gap:14px;flex-wrap:wrap;">
+        <a href="disclaimer.html">Terms &amp; Compliance</a>
+        <a href="contact.html">Support Desk</a>
+        <a href="auth.html">Trader Account</a>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script src="theme.js"></script>
+<script src="api.js"></script>
+<script src="js/desk.js?v=3"></script>
+</body>
+</html>

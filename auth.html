@@ -1133,7 +1133,7 @@ async function handleLogin(e) {
       window.location.href = nextUrl;
       return;
     }
-    window.location.replace(isAdmRole ? "admin.html" : "ai-auto-paper-trading.html");
+    window.location.replace(isAdmRole ? "admin.html" : "desk.html");
   } catch (err) {
     setBtnBusy("loginSubmitBtn", false);
     showAlert("authAlertBox", err.message, "error");
@@ -1162,7 +1162,7 @@ async function handleRegister(e) {
       window.location.href = nextUrl;
       return;
     }
-    window.location.replace(isAdmRole ? "admin.html" : "ai-auto-paper-trading.html");
+    window.location.replace(isAdmRole ? "admin.html" : "desk.html?welcome=1");
   } catch (err) {
     setBtnBusy("regSubmitBtn", false);
     showAlert("authAlertBox", err.message, "error");

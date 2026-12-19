@@ -606,6 +606,70 @@ if (typeof LightweightCharts === "undefined") {
     </div>
   </div>
 
+  <!-- Decision Desk: safety state, approval queue, and a searchable audit of every agent decision -->
+  <section id="decisionDesk" style="max-width:1360px; margin:24px auto 0; padding:0 20px;">
+    <style>
+      .dd-card{background:var(--bg-card);border:1px solid var(--border-subtle);border-radius:18px;padding:20px 22px;margin-bottom:16px}
+      .dd-card h2{margin:0 0 4px;font-size:18px;color:var(--text-main)}
+      .dd-sub{margin:0 0 14px;font-size:13px;color:var(--text-muted);max-width:820px}
+      .dd-safe{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between}
+      .dd-pill{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:999px;font-weight:700;font-size:13px;border:1px solid var(--border-card)}
+      .dd-ok{color:#047857}.dd-bad{color:#B91C1C}.dd-warn{color:#8A6417}
+      [data-theme="dark"] .dd-ok{color:#34D399}[data-theme="dark"] .dd-bad{color:#F87171}[data-theme="dark"] .dd-warn{color:#E6BC62}
+      .dd-q{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+      .dd-sig{border:1px solid var(--border-card);border-radius:14px;padding:14px 16px;background:var(--bg-surface)}
+      .dd-sig b{font-size:15px}.dd-sig .m{font-size:12.5px;color:var(--text-muted);margin:6px 0 10px;line-height:1.5}
+      .dd-btn{min-height:40px;padding:0 16px;border-radius:999px;border:0;background:linear-gradient(135deg,#DDB25E,#D5A64A 60%,#C79A3E);color:#17243B;font:800 13px inherit;cursor:pointer}
+      .dd-btn[disabled]{opacity:.5;cursor:wait}
+      .dd-chip{min-height:38px;padding:0 14px;border-radius:999px;border:1px solid var(--border-card);background:var(--bg-card);color:var(--text-main);font:700 12.5px inherit;cursor:pointer}
+      .dd-chip[aria-pressed="true"]{background:#17243B;color:#fff;border-color:transparent}
+      .dd-chip:focus-visible,.dd-btn:focus-visible{outline:2px solid var(--accent-gold);outline-offset:2px}
+      .dd-tools{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin-bottom:12px}
+      .dd-tools input,.dd-tools select{min-height:38px;border-radius:999px;border:1px solid var(--border-card);background:var(--bg-card);color:var(--text-main);padding:0 14px;font:600 13px inherit}
+      .dd-tbl{width:100%;border-collapse:collapse;font-size:13px}
+      .dd-tbl th{text-align:left;font-size:11.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--text-muted);padding:8px 10px;border-bottom:1px solid var(--border-subtle)}
+      .dd-tbl td{padding:9px 10px;border-bottom:1px solid var(--border-subtle);vertical-align:top}
+      .dd-why{display:flex;flex-wrap:wrap;gap:8px}
+      .dd-why span{padding:6px 12px;border-radius:999px;background:rgba(213,166,74,.16);font-size:12.5px;font-weight:600}
+      .dd-pg{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;font-size:12.5px;color:var(--text-muted)}
+      .dd-empty{padding:22px;text-align:center;color:var(--text-muted);font-size:14px}
+    </style>
+
+    <div class="dd-card" aria-live="polite">
+      <div class="dd-safe">
+        <div><h2>Safety status</h2><p class="dd-sub" style="margin:0">Trading can be halted two ways: the global kill switch (manual) and the circuit breaker (automatic after too much loss in a day).</p></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap" id="ddSafe"><span class="dd-pill">Checking&hellip;</span></div>
+      </div>
+    </div>
+
+    <div class="dd-card">
+      <h2>Waiting for your approval</h2>
+      <p class="dd-sub">In Co-pilot mode the agents never place a trade on their own. Each idea the agents approve waits here until you confirm it. In Full Auto mode this list stays empty. These are practice orders with virtual money.</p>
+      <div class="dd-q" id="ddQueue"><div class="dd-empty">Loading&hellip;</div></div>
+    </div>
+
+    <div class="dd-card">
+      <h2>Why ideas were skipped</h2>
+      <p class="dd-sub">Most ideas are rejected on purpose. These are the reasons agents gave most often in the recent log.</p>
+      <div class="dd-why" id="ddWhy"><span>Loading&hellip;</span></div>
+    </div>
+
+    <div class="dd-card">
+      <h2>Decision log</h2>
+      <p class="dd-sub">Every message the agents exchanged, newest first. Filter by agent or outcome, search a symbol, and export what you see.</p>
+      <div class="dd-tools">
+        <input type="search" id="ddSearch" style="min-width:220px" placeholder="Search symbol or text" aria-label="Search the decision log">
+        <select id="ddAgent" aria-label="Filter by agent"><option value="">All agents</option></select>
+        <button type="button" class="dd-chip" data-k="" aria-pressed="true">All</button>
+        <button type="button" class="dd-chip" data-k="ok" aria-pressed="false">Approved / filled</button>
+        <button type="button" class="dd-chip" data-k="no" aria-pressed="false">Rejected / blocked</button>
+        <button type="button" class="dd-chip" id="ddCsv" style="margin-left:auto"><i class="fa-solid fa-download"></i> Export CSV</button>
+      </div>
+      <div style="overflow-x:auto"><table class="dd-tbl"><thead><tr><th>Time</th><th>Agent</th><th>Event</th><th>Detail</th></tr></thead><tbody id="ddLog"></tbody></table></div>
+      <div class="dd-pg"><span id="ddCount"></span><span id="ddPager"></span></div>
+    </div>
+  </section>
+
   <!-- 12-Agent Autonomous Command Center & Consensus Panel -->
   <section id="commandCenter12" style="max-width:1360px; margin:24px auto 40px; padding:0 20px;">
     <div style="background:var(--bg-card); border:1px solid var(--border-subtle); border-radius:14px; padding:22px;">
@@ -1308,6 +1372,121 @@ async function toggleGlobalKillSwitch() {
     await refreshKillSwitchStatus();
   } catch (e) { console.warn('Kill switch toggle error:', e); }
 }
+</script>
+
+
+<script>
+// Decision Desk: safety status, approval queue, skip reasons, searchable decision log (read + approve only)
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const st = { log: [], kind: '', agent: '', q: '', page: 1, size: 15 };
+  const LABELS = { CANDIDATE: 'Idea found', APPROVED: 'Approved', REJECTED: 'Rejected', FILLED: 'Order filled', VETO: 'Risk veto', TRAILED: 'Stop-loss moved', ALERT: 'Alert', PROFIT: 'Profit booked', SCAN: 'Scan', CIRCUIT: 'Circuit breaker' };
+  function nice(t) {
+    const u = String(t || '').toUpperCase();
+    for (const k in LABELS) if (u.includes(k)) return LABELS[k] + ' · ' + u.replace(/_/g, ' ').toLowerCase();
+    return u.replace(/_/g, ' ').toLowerCase().replace(/^./, (c) => c.toUpperCase());
+  }
+  const isOk = (t) => /FILLED|APPROVED|PROFIT|TRAILED/i.test(t);
+  const isNo = (t) => /REJECT|VETO|BLOCK|SKIP|CIRCUIT|HALT/i.test(t);
+  const detail = (e) => { const p = e.payload || {}; return [p.symbol, p.message, p.reason, p.veto_reason].filter(Boolean).join(' · '); };
+
+  function paintSafety(d, risk) {
+    const ks = !!(risk && risk.kill_switch && risk.kill_switch.active);
+    const cb = !!(d && d.agent5_supervisor && d.agent5_supervisor.circuit_breaker_active);
+    const loss = d && d.agent5_supervisor ? Number(d.agent5_supervisor.daily_realized_loss || 0) : 0;
+    const mode = d && d.mode === 'FULL_AUTO' ? 'Full auto' : 'Co-pilot (you approve)';
+    $('ddSafe').innerHTML =
+      `<span class="dd-pill ${ks ? 'dd-bad' : 'dd-ok'}"><i class="fa-solid fa-power-off"></i> Kill switch ${ks ? 'ON: all trading halted' : 'OFF'}</span>` +
+      `<span class="dd-pill ${cb ? 'dd-bad' : 'dd-ok'}"><i class="fa-solid fa-shield-halved"></i> Circuit breaker ${cb ? 'TRIGGERED: new entries paused' : 'clear'}</span>` +
+      `<span class="dd-pill"><i class="fa-solid fa-gauge"></i> Loss today ₹${loss.toFixed(2)}</span>` +
+      `<span class="dd-pill"><i class="fa-solid fa-hand"></i> Mode: ${esc(mode)}</span>`;
+  }
+
+  function paintQueue(d) {
+    const q = (d && d.agent2_brain && d.agent2_brain.pending_approvals) || [];
+    const box = $('ddQueue');
+    if (!q.length) { box.innerHTML = '<div class="dd-empty" style="grid-column:1/-1">Nothing is waiting. New ideas appear here only in Co-pilot mode.</div>'; return; }
+    box.innerHTML = q.map((s) => `<div class="dd-sig"><b>${esc(s.symbol)}</b> <span style="font-size:12px;color:var(--text-muted)">score ${esc(s.confluence_score)}/100</span>
+      <div class="m">Entry ₹${esc(s.entry_price)} · Stop-loss ₹${esc(s.stop_loss)}<br>Target 1 ₹${esc(s.target_1)} · Target 2 ₹${esc(s.target_2)}</div>
+      <button type="button" class="dd-btn" data-sig="${esc(s.signal_id)}">Approve practice order</button></div>`).join('');
+  }
+
+  function paintWhy() {
+    const counts = {};
+    st.log.filter((e) => isNo(e.event_type)).forEach((e) => {
+      const p = e.payload || {}; const r = String(p.reason || p.veto_reason || p.message || e.event_type).slice(0, 70);
+      counts[r] = (counts[r] || 0) + 1;
+    });
+    const top = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 6);
+    $('ddWhy').innerHTML = top.length ? top.map(([r, n]) => `<span>${esc(r)} · ${n}</span>`).join('') : '<span>No skipped ideas in the recent log.</span>';
+  }
+
+  function filtered() {
+    return st.log.filter((e) => {
+      if (st.kind === 'ok' && !isOk(e.event_type)) return false;
+      if (st.kind === 'no' && !isNo(e.event_type)) return false;
+      if (st.agent && e.sender_agent !== st.agent) return false;
+      if (st.q && !(String(e.sender_agent) + ' ' + e.event_type + ' ' + detail(e)).toUpperCase().includes(st.q)) return false;
+      return true;
+    });
+  }
+
+  function paintLog() {
+    const rows = filtered(), pages = Math.max(1, Math.ceil(rows.length / st.size));
+    st.page = Math.min(st.page, pages);
+    const from = (st.page - 1) * st.size;
+    $('ddLog').innerHTML = rows.length ? rows.slice(from, from + st.size).map((e) => `<tr><td style="white-space:nowrap;color:var(--text-muted)">${esc(e.time)}</td><td><b>${esc(e.sender_agent)}</b></td><td class="${isOk(e.event_type) ? 'dd-ok' : (isNo(e.event_type) ? 'dd-bad' : '')}">${esc(nice(e.event_type))}</td><td>${esc(detail(e)) || '—'}</td></tr>`).join('') : '<tr><td colspan="4" class="dd-empty">No events match. Agents write here as they scan; the log is empty when the market is closed.</td></tr>';
+    $('ddCount').textContent = rows.length ? `Showing ${from + 1}-${Math.min(rows.length, from + st.size)} of ${rows.length}` : '';
+    $('ddPager').innerHTML = rows.length > st.size ? `<button type="button" class="dd-chip" id="ddPrev" ${st.page <= 1 ? 'disabled' : ''}>‹ Prev</button> ${st.page} / ${pages} <button type="button" class="dd-chip" id="ddNext" ${st.page >= pages ? 'disabled' : ''}>Next ›</button>` : '';
+    const pv = $('ddPrev'), nx = $('ddNext');
+    if (pv) pv.onclick = () => { st.page--; paintLog(); };
+    if (nx) nx.onclick = () => { st.page++; paintLog(); };
+  }
+
+  function fillAgents() {
+    const sel = $('ddAgent'), cur = sel.value;
+    const names = Array.from(new Set(st.log.map((e) => e.sender_agent).filter(Boolean))).sort();
+    sel.innerHTML = '<option value="">All agents</option>' + names.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+    sel.value = names.includes(cur) ? cur : '';
+  }
+
+  async function refresh() {
+    try {
+      const [a, b, c] = await Promise.all([agentFetch('/api/agents/status'), agentFetch('/api/v2/risk/status'), agentFetch('/api/agents/audit?limit=200')]);
+      const sj = await a.json(), rj = await b.json(), aj = await c.json();
+      if (sj && sj.data) { paintSafety(sj.data, rj); paintQueue(sj.data); }
+      if (aj && aj.trail) { st.log = aj.trail; fillAgents(); paintWhy(); paintLog(); }
+    } catch (e) { $('ddSafe').innerHTML = '<span class="dd-pill dd-warn">Could not load status. Retrying every 10 seconds.</span>'; }
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    $('ddQueue').addEventListener('click', async (e) => {
+      const b = e.target.closest('button[data-sig]'); if (!b) return;
+      b.disabled = true;
+      try {
+        const r = await agentFetch('/api/agents/approve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ signal_id: b.dataset.sig }) });
+        const j = await r.json();
+        if (window.showToast) window.showToast(j.ok ? 'Approved. Sent to the execution agent.' : (j.error || 'Could not approve.'));
+      } catch (err) {} finally { refresh(); }
+    });
+    document.querySelectorAll('.dd-chip[data-k]').forEach((c) => c.addEventListener('click', () => {
+      st.kind = c.dataset.k; st.page = 1;
+      document.querySelectorAll('.dd-chip[data-k]').forEach((x) => x.setAttribute('aria-pressed', String(x === c)));
+      paintLog();
+    }));
+    let t = null;
+    $('ddSearch').addEventListener('input', (e) => { clearTimeout(t); t = setTimeout(() => { st.q = e.target.value.trim().toUpperCase(); st.page = 1; paintLog(); }, 200); });
+    $('ddAgent').addEventListener('change', (e) => { st.agent = e.target.value; st.page = 1; paintLog(); });
+    $('ddCsv').addEventListener('click', () => {
+      const q = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+      const csv = ['time,agent,event,detail'].concat(filtered().map((e) => [e.time, e.sender_agent, e.event_type, detail(e)].map(q).join(','))).join('\n');
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'fingroww-agent-log.csv'; a.click(); URL.revokeObjectURL(a.href);
+    });
+    refresh();
+    setInterval(() => { if (!document.hidden) refresh(); }, 10000);
+  });
+})();
 </script>
 
 </body>

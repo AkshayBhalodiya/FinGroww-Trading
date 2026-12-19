@@ -1,0 +1,69 @@
+/* My Desk: signed-in overview. Every block explains itself. */
+.dk{max-width:1240px;margin:0 auto;padding:28px 24px 72px;color:var(--text-main)}
+.dk-hello{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between;margin-bottom:22px}
+.dk-hello h1{font-size:clamp(26px,3.2vw,38px);letter-spacing:-.03em;margin:0 0 4px;line-height:1.1}
+.dk-hello p{margin:0;color:var(--text-muted);font-size:15px;max-width:640px}
+.dk-sec{margin-top:30px}
+.dk-sec>h2{font-size:20px;letter-spacing:-.02em;margin:0 0 4px}
+.dk-why{margin:0 0 14px;color:var(--text-muted);font-size:14px;max-width:760px}
+.dk-grid{display:grid;gap:14px}
+.dk-g4{grid-template-columns:repeat(4,1fr)}.dk-g5{grid-template-columns:repeat(5,1fr)}.dk-g2{grid-template-columns:1fr 1fr}
+@media(max-width:1000px){.dk-g4{grid-template-columns:repeat(2,1fr)}.dk-g5{grid-template-columns:repeat(3,1fr)}.dk-g2{grid-template-columns:1fr}}
+@media(max-width:560px){.dk-g5{grid-template-columns:repeat(2,1fr)}.dk{padding:20px 14px 90px}}
+.dk-card{background:var(--bg-card);border:1px solid var(--border-subtle);border-radius:22px;padding:18px 20px;box-shadow:var(--shadow-sm)}
+.dk-card .l{font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--text-muted)}
+.dk-card .v{font-size:28px;font-weight:800;letter-spacing:-.02em;margin:6px 0 4px;font-variant-numeric:tabular-nums}
+.dk-card .e{font-size:13px;color:var(--text-muted);line-height:1.45}
+.dk-idx .v{font-size:20px;margin:4px 0 2px}.dk-idx .e{font-size:12.5px}
+.up{color:#047857}.dn{color:#B91C1C}
+[data-theme="dark"] .up{color:#34D399}[data-theme="dark"] .dn{color:#F87171}
+.dk-bar{height:10px;border-radius:999px;background:rgba(23,36,59,.1);overflow:hidden;margin:10px 0 6px}
+[data-theme="dark"] .dk-bar{background:rgba(255,255,255,.12)}
+.dk-bar i{display:block;height:100%;width:0;background:#047857;border-radius:999px;transition:width .5s}
+.dk-bar i.warn{background:#C79A3E}.dk-bar i.bad{background:#B91C1C}
+.dk-tbl{width:100%;border-collapse:collapse;font-size:14px}
+.dk-tblw{overflow-x:auto;border:1px solid var(--border-subtle);border-radius:22px;background:var(--bg-card)}
+.dk-tbl th{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--text-muted);text-align:left;padding:12px 16px;border-bottom:1px solid var(--border-subtle);white-space:nowrap}
+.dk-tbl td{padding:12px 16px;border-bottom:1px solid var(--border-subtle);vertical-align:top}
+.dk-tbl tr:last-child td{border-bottom:0}
+.dk-tbl td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dk-tbl small{display:block;color:var(--text-muted);font-size:12.5px;margin-top:2px}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;border:1px solid var(--border-card);white-space:nowrap}
+.tag.ai{background:rgba(23,36,59,.08)}.tag.man{background:rgba(213,166,74,.2)}
+[data-theme="dark"] .tag.ai{background:rgba(255,255,255,.1)}
+.dk-empty{padding:26px 22px;text-align:center;color:var(--text-muted);font-size:14.5px}
+.dk-empty b{display:block;color:var(--text-main);font-size:16px;margin-bottom:4px}
+.dk-empty a{display:inline-block;margin-top:10px;font-weight:700;color:var(--accent-gold);min-height:44px;line-height:44px}
+.dk-feed{list-style:none;margin:0;padding:0}
+.dk-feed li{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid var(--border-subtle);font-size:14px}
+.dk-feed li:last-child{border:0}
+.dk-feed time{color:var(--text-muted);font-size:12.5px;white-space:nowrap;min-width:72px}
+.dk-feed .k{font-size:11.5px;font-weight:800;letter-spacing:.04em;color:var(--text-muted);display:block}
+.dk-steps{counter-reset:s;display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+@media(max-width:900px){.dk-steps{grid-template-columns:1fr 1fr}}@media(max-width:520px){.dk-steps{grid-template-columns:1fr}}
+.dk-steps li{list-style:none;background:var(--bg-card);border:1px solid var(--border-subtle);border-radius:22px;padding:18px 20px}
+.dk-steps b{display:block;margin-bottom:4px;font-size:15px}.dk-steps span{font-size:13.5px;color:var(--text-muted);line-height:1.5}
+.dk-links{display:flex;flex-wrap:wrap;gap:10px}
+.dk-links a{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--border-card);color:var(--text-main);text-decoration:none;font-weight:600;font-size:14px;background:var(--bg-card)}
+.dk-links a:hover{border-color:var(--accent-gold)}
+.dk-links a i{color:var(--accent-gold)}
+.dk-stale{font-size:12.5px;color:var(--text-muted);margin-top:8px}
+.dk-legend{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:13px;color:var(--text-muted);margin:0 0 12px}
+
+.dk-next{display:grid;grid-template-columns:1.2fr 1fr;gap:14px}
+@media(max-width:900px){.dk-next{grid-template-columns:1fr}}
+.dk-act{background:var(--bg-card);border:1px solid var(--accent-gold);border-radius:22px;padding:20px 22px}
+.dk-act .l{font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--text-muted)}
+.dk-act h2{font-size:22px;margin:6px 0 6px;letter-spacing:-.02em}
+.dk-act p{margin:0 0 14px;color:var(--text-muted);font-size:14.5px}
+.dk-btn{display:inline-flex;align-items:center;min-height:44px;padding:0 22px;border-radius:999px;background:linear-gradient(135deg,#DDB25E,#D5A64A 60%,#C79A3E);color:#17243B!important;font-weight:700;text-decoration:none}
+.dk-btn:hover{filter:brightness(1.05)}
+.dk-check{list-style:none;margin:8px 0 0;padding:0}
+.dk-check li{display:flex;gap:10px;align-items:flex-start;padding:9px 0;font-size:14px;border-bottom:1px solid var(--border-subtle)}
+.dk-check li:last-child{border:0}
+.dk-check i{margin-top:3px;font-size:14px;color:var(--text-muted)}
+.dk-check li.done i{color:#047857}.dk-check li.done span{text-decoration:line-through;color:var(--text-muted)}
+[data-theme="dark"] .dk-check li.done i{color:#34D399}
+.dk-check a{color:inherit;text-decoration:none;font-weight:600}.dk-check a:hover{text-decoration:underline}
+.dk-engine{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--text-muted);margin-top:4px}
+.dk-engine b{color:var(--text-main)}

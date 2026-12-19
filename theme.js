@@ -12,10 +12,43 @@
         link = document.createElement('link');
         link.id = 'fgModernCss';
         link.rel = 'stylesheet';
-        link.href = '/css/modern.css?v=16';
+        link.href = '/css/modern.css?v=17';
         document.head.appendChild(link);
       }
       document.addEventListener('DOMContentLoaded', () => document.head.appendChild(link));
+    } catch (_) {}
+  })();
+
+
+  // App shell (signed-in only): status strip, "About this page" help, and a My Desk link.
+  (function loadAppShell() {
+    try {
+      const tok = localStorage.getItem('fg_access_token');
+      const usr = localStorage.getItem('fg_auth_user');
+      if (!tok || !usr) return;
+      const lk = document.createElement('link');
+      lk.rel = 'stylesheet';
+      lk.href = '/css/app-shell.css?v=1';
+      document.head.appendChild(lk);
+      const sc = document.createElement('script');
+      sc.src = '/js/app-shell.js?v=3';
+      sc.defer = true;
+      document.head.appendChild(sc);
+      document.addEventListener('DOMContentLoaded', () => {
+        const ul = document.querySelector('header.site-header .nav-links');
+        if (ul && !ul.querySelector('a[href="desk.html"]')) {
+          const li = document.createElement('li');
+          li.innerHTML = '<a href="desk.html"' + (/\/desk(\.html)?$/i.test(location.pathname) ? ' class="active"' : '') + ' title="Your balance, open trades and AI activity"><i class="fa-solid fa-table-columns" style="font-size:11px;"></i> My Desk</a>';
+          ul.insertBefore(li, ul.children[1] || null);
+        }
+        const dr = document.querySelector('#mobileDrawer .mobile-nav-list');
+        if (dr && !dr.querySelector('a[href="desk.html"]')) {
+          const a = document.createElement('a');
+          a.href = 'desk.html';
+          a.innerHTML = '<i class="fa-solid fa-table-columns"></i> My Desk';
+          dr.insertBefore(a, dr.children[1] || null);
+        }
+      });
     } catch (_) {}
   })();
 

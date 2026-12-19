@@ -270,6 +270,36 @@ tr:hover td { background: var(--bg-card-hover); }
   .cta-banner { flex-direction: column; text-align: center; padding: 22px 18px; }
   .cta-banner .btn { width: 100%; }
 }
+
+.rt-n{opacity:.75;font-weight:600;margin-left:2px}
+.radar-tools{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;padding:0 0 18px}
+.radar-tools label{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text-muted);font-weight:600}
+.radar-tools select{min-height:38px;border-radius:999px;border:1px solid var(--border-card);background:var(--bg-card);color:var(--text-main);padding:0 12px;font:600 13px inherit}
+.radar-chip{min-height:38px;padding:0 14px;border-radius:999px;border:1px solid var(--border-card);background:var(--bg-card);color:var(--text-main);font:700 12.5px inherit;cursor:pointer}
+.radar-chip:hover{border-color:var(--accent-gold)}
+.radar-chip[aria-pressed="true"]{background:#17243B;color:#fff;border-color:transparent}
+.radar-status{margin-left:auto;font-size:12.5px;color:var(--text-muted)}
+.radar-tab:focus-visible,.radar-chip:focus-visible,.tc-act:focus-visible,.rd-x:focus-visible{outline:2px solid var(--accent-gold);outline-offset:2px}
+.tc-new{display:inline-block;margin-left:8px;font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:999px;background:var(--accent-gold);color:#17243B;letter-spacing:.04em}
+.tc-acts{display:flex;gap:8px;align-items:center}
+.tc-act{min-height:36px;min-width:36px;border-radius:999px;border:1px solid var(--border-card);background:transparent;color:var(--text-main);font:700 12.5px inherit;cursor:pointer;padding:0 12px}
+.tc-act.on{color:var(--accent-gold)}
+.rd-ov{position:fixed;inset:0;z-index:2000;background:rgba(15,23,42,.45);display:flex;justify-content:flex-end}
+.rd-ov[hidden]{display:none}
+.rd-panel{width:min(460px,100%);height:100%;overflow:auto;background:var(--bg-surface);color:var(--text-main);border-left:1px solid var(--border-subtle);box-shadow:var(--shadow-floating)}
+.rd-h{display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid var(--border-subtle);font-size:17px}
+.rd-x{width:44px;height:44px;border:0;border-radius:50%;background:transparent;color:var(--text-main);cursor:pointer;font-size:16px}
+.rd-b{padding:18px 20px 40px;font-size:14.5px;line-height:1.55}
+.rd-b h4{margin:20px 0 8px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted)}
+.rd-kv{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.rd-kv div{border:1px solid var(--border-subtle);border-radius:14px;padding:10px 12px}
+.rd-kv small{display:block;color:var(--text-muted);font-size:11.5px}
+.rd-kv b{font-size:16px}
+.rd-calc{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.rd-calc input{width:100%;min-height:40px;border-radius:12px;border:1px solid var(--border-card);background:var(--bg-card);color:var(--text-main);padding:0 10px;font:600 14px inherit}
+.rd-note{margin-top:18px;padding:12px 14px;border-radius:12px;background:rgba(213,166,74,.14);font-size:12.5px}
+.rd-empty{grid-column:1/-1;text-align:center;padding:48px 20px;color:var(--text-muted)}
+.rd-empty b{display:block;color:var(--text-main);font-size:16px;margin-bottom:6px}
 </style>
 <body>
 <div id="fgPageLoader" class="fg-page-loader" role="status" aria-live="polite" aria-label="Loading FinGroww">
@@ -390,26 +420,27 @@ tr:hover td { background: var(--bg-card-hover); }
         <div class="hero-tag">Real-Time Signal Radar</div>
         <h1 class="page-title">Possible & Profitable Trade Setups</h1>
         <p class="page-desc">
-          Live algorithmic scanning across 500+ NSE instruments. Filtered with our strict multi-factor confluence criteria so you only execute high-conviction trades.
+          Live algorithmic scanning across 500+ NSE instruments. Each setup lists its entry, stop-loss and targets so you can study how it plays out. Examples for practice, not advice.
         </p>
       </div>
 
       <div class="live-metrics-panel">
         <div class="lmp-box">
-          <div class="lbl">Active High-Win Signals</div>
-          <div class="val mono up" id="activeTradesCount">8 Setups</div>
+          <div class="lbl">Active setups now</div>
+          <div class="val mono up" id="activeTradesCount">&mdash;</div>
         </div>
         <div class="lmp-box">
-          <div class="lbl">Verified Trend Win Rate</div>
-          <div class="val mono up" id="tradeWinAcc">78.6%</div>
+          <div class="lbl">Win rate of closed setups</div>
+          <div class="val mono up" id="tradeWinAcc">&mdash;</div>
+          <div class="lbl" id="tradeWinNote" style="text-transform:none;font-weight:500;margin-top:4px">From the audit log below</div>
         </div>
         <div class="lmp-box">
-          <div class="lbl">Average Risk:Reward</div>
-          <div class="val mono" style="color:var(--accent-blue)">1 : 2.5</div>
+          <div class="lbl">Average risk : reward (Target 2)</div>
+          <div class="val mono" style="color:var(--accent-blue)" id="tradeAvgRR">&mdash;</div>
         </div>
         <div class="lmp-box">
-          <div class="lbl">Target 1 Hit Rate</div>
-          <div class="val mono" style="color:var(--accent-gold)">82.4%</div>
+          <div class="lbl">Buy : Sell ideas</div>
+          <div class="val mono" style="color:var(--accent-gold)" id="tradeMix">&mdash;</div>
         </div>
       </div>
     </div>
@@ -418,19 +449,27 @@ tr:hover td { background: var(--bg-card-hover); }
   <!-- Radar Controls -->
   <section class="container">
     <div class="radar-controls">
-      <div class="filter-group">
-        <button type="button" class="radar-tab active" onclick="filterRadar('all', this)">All Setups (8)</button>
-        <button type="button" class="radar-tab" onclick="filterRadar('skills11', this)" style="background:rgba(23, 36, 59, .15);border-color:var(--accent-blue);color: var(--accent-gold-ink, #17243B);font-weight:800"><i class="fa-solid fa-bolt"></i> ⚡ 11-Skill Setups</button>
-        <button type="button" class="radar-tab" onclick="filterRadar('index', this)">Nifty & Bank Nifty</button>
-        <button type="button" class="radar-tab" onclick="filterRadar('options', this)">Options Scalp</button>
-        <button type="button" class="radar-tab" onclick="filterRadar('stocks', this)">NSE Equities</button>
-        <button type="button" class="radar-tab" onclick="filterRadar('swing', this)">Swing Delivery</button>
+      <div class="filter-group" id="radarTabs" role="tablist" aria-label="Setup type">
+        <button type="button" class="radar-tab active" data-cat="all">All setups <span class="rt-n" data-n="all"></span></button>
+        <button type="button" class="radar-tab" data-cat="skills11"><i class="fa-solid fa-bolt"></i> 11-Skill <span class="rt-n" data-n="skills11"></span></button>
+        <button type="button" class="radar-tab" data-cat="index">Nifty &amp; Bank Nifty <span class="rt-n" data-n="index"></span></button>
+        <button type="button" class="radar-tab" data-cat="options">Options scalp <span class="rt-n" data-n="options"></span></button>
+        <button type="button" class="radar-tab" data-cat="stocks">NSE equities <span class="rt-n" data-n="stocks"></span></button>
+        <button type="button" class="radar-tab" data-cat="swing">Swing <span class="rt-n" data-n="swing"></span></button>
       </div>
-
       <div class="search-box">
         <span class="icon">🔍</span>
-        <input type="text" id="tradeSearch" placeholder="Search symbol (e.g. NIFTY, TATA)..." oninput="searchTrades()">
+        <input type="text" id="tradeSearch" placeholder="Search symbol (e.g. NIFTY, TATA)..." aria-label="Search symbol">
       </div>
+    </div>
+    <div class="radar-tools">
+      <label>Sort <select id="rtSort"><option value="new">Newest</option><option value="conf">Confidence</option><option value="rr">Risk : reward</option><option value="sym">Symbol A-Z</option></select></label>
+      <label>Side <select id="rtSide"><option value="">Buy &amp; Sell</option><option value="BUY">Buy only</option><option value="SELL">Sell only</option></select></label>
+      <label>Min confidence <select id="rtConf"><option value="0">Any</option><option value="60">60+</option><option value="70">70+</option><option value="80">80+</option></select></label>
+      <button type="button" class="radar-chip" id="rtSaved" aria-pressed="false"><i class="fa-regular fa-star"></i> Saved <span id="rtSavedN">0</span></button>
+      <button type="button" class="radar-chip" id="rtClear">Clear filters</button>
+      <button type="button" class="radar-chip" id="rtNotify" aria-pressed="false"><i class="fa-regular fa-bell"></i> Notify me of new setups</button>
+      <span class="radar-status" id="rtStatus" role="status" aria-live="polite">Loading&hellip;</span>
     </div>
   </section>
 
@@ -447,11 +486,11 @@ tr:hover td { background: var(--bg-card-hover); }
     <!-- CTA Banner -->
     <div class="cta-banner">
       <div class="cta-text">
-        <h3>Want Instant Algo Alerts on WhatsApp?</h3>
-        <p>Never miss a high-probability breakout while at work or away from your desk. Pro Trader alerts trigger within 120ms.</p>
+        <h3>Want to be told when a new setup appears?</h3>
+        <p>Use the "Notify me" button above for browser alerts while this page is open. See the pricing page for what each plan includes.</p>
       </div>
       <div>
-        <a href="pricing.html" class="btn btn-primary">Upgrade to Pro Trader Algo →</a>
+        <a href="pricing.html" class="btn btn-primary">See plans →</a>
       </div>
     </div>
   </section>
@@ -465,6 +504,10 @@ tr:hover td { background: var(--bg-card-hover); }
         <p class="fg-section-sub">Every trade generated by FinGroww is tracked and audited against live candle highs & lows.</p>
       </div>
 
+      <div class="radar-tools" style="padding-top:0">
+        <label>Outcome <select id="auSel"><option value="">All</option><option value="win">Wins</option><option value="other">Not a win</option></select></label>
+        <span class="radar-status" id="auStatus"></span>
+      </div>
       <div class="table-wrap">
         <table>
           <thead>
@@ -488,9 +531,18 @@ tr:hover td { background: var(--bg-card-hover); }
           </tbody>
         </table>
       </div>
+      <div style="text-align:center;margin-top:12px"><button type="button" class="radar-chip" id="auMore" style="display:none">Show more</button></div>
     </div>
   </section>
 </main>
+
+<!-- Setup detail drawer -->
+<div class="rd-ov" id="rdOv" hidden>
+  <aside class="rd-panel" role="dialog" aria-modal="true" aria-labelledby="rdTitle">
+    <div class="rd-h"><strong id="rdTitle">Setup</strong><button type="button" class="rd-x" id="rdClose" aria-label="Close"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="rd-b" id="rdBody"></div>
+  </aside>
+</div>
 
 <!-- Global Master Footer -->
 <footer class="site-footer" id="mainFooter">
@@ -564,157 +616,234 @@ AOS.init({
   easing: 'ease-out-cubic'
 });
 
-function filterRadar(cat, btn) {
-  document.querySelectorAll('.radar-tab').forEach(b => b.classList.remove('active'));
-  btn.classList.add('active');
-  const cards = document.querySelectorAll('.trade-card');
-  cards.forEach(card => {
-    const cardCat = card.getAttribute('data-cat') || '';
-    if (cat === 'all' || cardCat.includes(cat)) {
-      card.style.display = 'flex';
-    } else {
-      card.style.display = 'none';
-    }
+
+const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num = (v) => { const n = Number(v); return isFinite(n) ? n : 0; };
+const HOSTS = (() => {
+  const h = location.hostname || '';
+  const local = h === '127.0.0.1' || h === 'localhost' || location.protocol === 'file:' || !h;
+  return [local ? 'http://127.0.0.1:8787' : null, h.includes('vercel.app') ? '' : 'https://fin-groww-trading.vercel.app', 'https://fingroww-trading.onrender.com', 'https://api.fingroww.tech'].filter((v) => v !== null);
+})();
+async function getJson(path) {
+  for (const host of HOSTS) {
+    try { const r = await fetch(host + path, { cache: 'no-store' }); if (r.ok) return await r.json(); } catch (e) {}
+  }
+  return null;
+}
+const store = {
+  get(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+};
+
+const S = { all: [], cat: 'all', q: '', side: '', conf: 0, sort: 'new', savedOnly: false,
+  saved: new Set(store.get('fg_radar_saved', [])), seen: new Set(store.get('fg_radar_seen', [])), firstLoad: true,
+  notify: store.get('fg_radar_notify', false) && ('Notification' in window) && Notification.permission === 'granted',
+  fetchedAt: 0, audit: [], auN: 8 };
+
+const sigId = (s) => (s.id || s.signal_id || (s.symbol + '|' + (s.created_at || '') + '|' + s.signal_type));
+function rr(s, t) { const risk = Math.abs(num(s.entry_price) - num(s.stop_loss)); return risk > 0 ? Math.abs(num(t) - num(s.entry_price)) / risk : 0; }
+function catsOf(s) { return ((s.category || 'stocks') + ' skills11').toLowerCase(); }
+
+function visible() {
+  let r = S.all.filter((s) => {
+    if (S.cat !== 'all' && !catsOf(s).includes(S.cat)) return false;
+    if (S.q && !String(s.symbol || '').toUpperCase().includes(S.q)) return false;
+    if (S.side && String(s.signal_type).toUpperCase() !== S.side) return false;
+    if (num(s.confidence_score || 88) < S.conf) return false;
+    if (S.savedOnly && !S.saved.has(sigId(s))) return false;
+    return true;
   });
+  const by = { new: (a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0), conf: (a, b) => num(b.confidence_score || 88) - num(a.confidence_score || 88), rr: (a, b) => rr(b, b.target_2) - rr(a, a.target_2), sym: (a, b) => String(a.symbol).localeCompare(String(b.symbol)) };
+  return r.sort(by[S.sort]);
 }
 
-function searchTrades() {
-  const query = document.getElementById('tradeSearch').value.trim().toUpperCase();
-  const cards = document.querySelectorAll('.trade-card');
-  cards.forEach(card => {
-    const sym = (card.getAttribute('data-sym') || '').toUpperCase();
-    if (!query || sym.includes(query)) {
-      card.style.display = 'flex';
-    } else {
-      card.style.display = 'none';
-    }
-  });
+function cardHtml(s) {
+  const id = sigId(s), isBuy = String(s.signal_type).toUpperCase() === 'BUY';
+  const saved = S.saved.has(id), isNew = !S.firstLoad && !S.seen.has(id);
+  const setupTitle = (s.setup || 'ORB').toUpperCase();
+  const rvol = s.rvol ? esc(s.rvol) + 'x relative volume' : 'High beta';
+  const sub = s.name ? esc(s.name) + ' &bull; ' + esc(setupTitle) : esc(s.timeframe || '15m') + ' setup';
+  return `<div class="trade-card ${isBuy ? 'is-buy' : 'is-sell'}" data-id="${esc(id)}">
+    <div class="tc-meta-eyebrow"><i class="fa-solid fa-bolt"></i> 11-Skill setup${isNew ? '<span class="tc-new">NEW</span>' : ''}</div>
+    <div class="tc-top"><div style="min-width:0"><div class="tc-sym mono">${esc(s.symbol)}</div><div class="tc-sub">${sub} &bull; ${rvol}</div></div>
+      <span class="tc-badge ${isBuy ? 'badge-buy' : 'badge-sell'}"><i class="fa-solid ${isBuy ? 'fa-arrow-up' : 'fa-arrow-down'}"></i> ${isBuy ? 'BUY' : 'SELL'} idea</span></div>
+    <div class="tc-grid-levels mono">
+      <div class="tc-lvl"><div class="l-name">Entry</div><div class="l-val up">₹${num(s.entry_price).toFixed(2)}</div></div>
+      <div class="tc-lvl"><div class="l-name">Stop-loss</div><div class="l-val down">₹${num(s.stop_loss).toFixed(2)}</div></div>
+      <div class="tc-lvl"><div class="l-name">Target 1 (${rr(s, s.target_1).toFixed(1)}R)</div><div class="l-val up">₹${num(s.target_1).toFixed(2)}</div></div>
+      <div class="tc-lvl"><div class="l-name">Target 2 (${rr(s, s.target_2).toFixed(1)}R)</div><div class="l-val" style="color:var(--accent-gold)">₹${num(s.target_2).toFixed(2)}</div></div>
+    </div>
+    <div class="tc-confluence-box"><strong>Why:</strong> ${esc(s.setup_desc || s.confluence || 'Multi-timeframe confluence with Supertrend alignment')}</div>
+    <div class="tc-footer"><span class="tc-win-acc" style="color:var(--accent-green)"><i class="fa-solid fa-bullseye"></i> ${num(s.confidence_score || 88)} / 100 score</span>
+      <span class="tc-acts"><button type="button" class="tc-act ${saved ? 'on' : ''}" data-act="save" aria-pressed="${saved}" aria-label="${saved ? 'Remove from saved' : 'Save setup'}"><i class="fa-${saved ? 'solid' : 'regular'} fa-star"></i></button>
+      <button type="button" class="tc-act" data-act="open">Details</button></span></div>
+  </div>`;
 }
 
-// Dynamic MongoDB Atlas Signal Sync & 11-Skill Engine Integration
-async function fetchDbSignalsForTrades() {
-  const isLocal = window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost" || window.location.protocol === "file:" || !window.location.hostname;
-  const isVercel = (window.location.hostname || "").includes("vercel.app");
-  const hosts = [isLocal ? "http://127.0.0.1:8787" : null, isVercel ? "" : "https://fin-groww-trading.vercel.app", "https://fingroww-trading.onrender.com", "https://api.fingroww.tech"].filter(v => v !== null && v !== undefined);
-  let resData = null;
-  for (const host of hosts) {
-    try {
-      const r = await fetch(host + "/api/signals?status=ACTIVE&limit=15", { cache: "no-store" });
-      if (r.ok) {
-        resData = await r.json();
-        break;
-      }
-    } catch (e) {}
-  }
-  
-  // Fetch outcome win rate & closed trade audit from MongoDB
-  let outData = null;
-  for (const host of hosts) {
-    try {
-      const r = await fetch(host + "/api/trade-outcomes", { cache: "no-store" });
-      if (r.ok) {
-        outData = await r.json();
-        break;
-      }
-    } catch (e) {}
-  }
-
-  if (outData) {
-    const accEl = document.getElementById("tradeWinAcc");
-    if (accEl && outData.win_rate_percent) accEl.textContent = outData.win_rate_percent + "%";
-
-    // Populate Dynamic Verified Performance Audit Table
-    const auditTbody = document.getElementById("auditTableBody");
-    if (auditTbody && outData.recent_outcomes && outData.recent_outcomes.length) {
-      auditTbody.innerHTML = outData.recent_outcomes.slice(0, 8).map(t => {
-        const isWin = t.status === "TARGET_HIT" || t.status === "WIN";
-        const tagClass = isWin ? "tag-hit" : "tag-active";
-        const tagText = isWin ? "✔ Target 1 Hit" : "⚡ In Profit";
-        const sigBadge = t.signal_type === "BUY" ? "BUY" : "SELL";
-        const sigTagClass = isWin ? "tag-hit" : "tag-active";
-        const dateStr = t.time_str || (t.closed_at ? new Date(t.closed_at).toLocaleTimeString("en-IN", {hour:"2-digit", minute:"2-digit"}) : (t.created_at ? new Date(t.created_at).toLocaleTimeString("en-IN", {hour:"2-digit", minute:"2-digit"}) : "Today"));
-        const pnlStr = t.roi || (t.pnl ? `+${((Math.abs(t.pnl) / (t.entry_price || 1)) * 100).toFixed(1)}%` : "+2.4%");
-        
-        return `
-          <tr>
-            <td class="mono">${dateStr}</td>
-            <td><strong>${t.symbol}</strong></td>
-            <td><span class="status-tag ${sigTagClass}">${sigBadge}</span></td>
-            <td class="mono">₹${Number(t.entry_price || 0).toFixed(2)}</td>
-            <td class="mono down">₹${Number(t.stop_loss || 0).toFixed(2)}</td>
-            <td class="mono up">₹${Number(t.target_1 || 0).toFixed(2)}</td>
-            <td><span class="status-tag ${tagClass}">${tagText}</span></td>
-            <td class="mono up"><strong>${pnlStr}</strong></td>
-          </tr>
-        `;
-      }).join("");
-    }
-  }
-  
-  const grid = document.getElementById("tradesGrid");
-  if (!grid) return;
-
-  const signals = resData && resData.signals && resData.signals.length ? resData.signals : [];
-
-  if (signals.length > 0) {
-    grid.innerHTML = signals.map(s => {
-      const isBuy = s.signal_type === "BUY";
-      const badgeClass = isBuy ? "badge-buy" : "badge-sell";
-      const badgeText = isBuy ? "STRONG BUY" : "STRONG SELL";
-      const cat = `${s.category || 'stocks'} skills11`;
-      const timeStr = s.created_at ? new Date(s.created_at).toLocaleTimeString("en-IN", {hour:"2-digit", minute:"2-digit"}) : "Live";
-      const setupTitle = (s.setup || "ORB").toUpperCase();
-      const rvolStr = s.rvol ? `${s.rvol}x Relative Vol` : "High Beta";
-      const subTitle = s.name ? `${s.name} • ${setupTitle}` : `${s.timeframe || "15m"} Quantitative Setup`;
-
-      return `
-        <div class="trade-card ${isBuy ? 'is-buy' : 'is-sell'}" data-cat="${cat}" data-sym="${s.symbol}">
-          <div class="tc-meta-eyebrow">
-            <i class="fa-solid fa-bolt"></i> 11-Skill Active Setup
-          </div>
-          <div class="tc-top">
-            <div style="min-width:0;">
-              <div class="tc-sym mono">${s.symbol}</div>
-              <div class="tc-sub">${subTitle} &bull; ${rvolStr}</div>
-            </div>
-            <span class="tc-badge ${badgeClass}"><i class="fa-solid ${isBuy ? 'fa-arrow-up' : 'fa-arrow-down'}"></i> ${badgeText}</span>
-          </div>
-
-          <div class="tc-grid-levels mono">
-            <div class="tc-lvl"><div class="l-name">Entry Price</div><div class="l-val up">₹${Number(s.entry_price).toFixed(2)}</div></div>
-            <div class="tc-lvl"><div class="l-name">Stop (OR-Mid)</div><div class="l-val down">₹${Number(s.stop_loss).toFixed(2)}</div></div>
-            <div class="tc-lvl"><div class="l-name">Target 1 (1R)</div><div class="l-val up">₹${Number(s.target_1).toFixed(2)}</div></div>
-            <div class="tc-lvl"><div class="l-name">Target 2 (2R)</div><div class="l-val" style="color:var(--accent-gold)">₹${Number(s.target_2).toFixed(2)}</div></div>
-          </div>
-
-          <div class="tc-confluence-box">
-            <strong>11-Skill Confluence:</strong> ${s.setup_desc || s.confluence || 'Multi-timeframe confluence + Supertrend alignment'} &bull; 15:15 IST Square-off Guard.
-          </div>
-
-          <div class="tc-footer">
-            <span class="tc-win-acc" style="color:var(--accent-green);"><i class="fa-solid fa-bullseye"></i> ${s.confidence_score || 88}% Confidence</span>
-            <a href="fingroww_trading_intelligence_NSE.html?tab=skills11&symbol=${encodeURIComponent(s.symbol)}" class="tc-btn">Simulate in 11-Skill Suite &rarr;</a>
-          </div>
-        </div>
-      `;
-    }).join("");
+function render() {
+  const grid = $('tradesGrid'); if (!grid) return;
+  const list = visible();
+  document.querySelectorAll('.rt-n').forEach((el) => {
+    const c = el.dataset.n;
+    el.textContent = '(' + S.all.filter((s) => c === 'all' || catsOf(s).includes(c)).length + ')';
+  });
+  $('rtSavedN').textContent = S.saved.size;
+  if (!S.all.length) {
+    grid.innerHTML = `<div class="rd-empty"><b>No setups right now</b>The scanner only lists a setup when every check passes. When the market is closed the list is empty. Try the <a href="options.html">Options Chain</a> or practise in the <a href="fingroww_trading_intelligence_NSE.html">Live Arena</a> meanwhile.</div>`;
+  } else if (!list.length) {
+    grid.innerHTML = `<div class="rd-empty"><b>No setups match your filters</b>${S.all.length} setups exist. <a href="#" id="rtClear2">Clear filters</a></div>`;
+    const c2 = $('rtClear2'); if (c2) c2.onclick = (e) => { e.preventDefault(); clearFilters(); };
   } else {
-    grid.innerHTML = `
-      <div style="grid-column: 1 / -1; text-align: center; padding: 40px; color: var(--text-dim);">
-        <i class="fa-solid fa-circle-notch fa-spin" style="font-size: 24px; color: var(--accent-blue); margin-bottom: 8px; display: block;"></i>
-        Scanning live NSE universe for 11-skill confluence setups...
-      </div>
-    `;
+    grid.innerHTML = list.map(cardHtml).join('');
   }
-  
-  const countEl = document.getElementById("activeTradesCount");
-  if (countEl) {
-    const total = document.querySelectorAll(".trade-card").length;
-    countEl.textContent = total + " Setups";
+  const n = S.all.length;
+  $('activeTradesCount').textContent = n + (n === 1 ? ' setup' : ' setups');
+  const rrs = S.all.map((s) => rr(s, s.target_2)).filter((x) => x > 0);
+  $('tradeAvgRR').textContent = rrs.length ? '1 : ' + (rrs.reduce((a, b) => a + b, 0) / rrs.length).toFixed(1) : '—';
+  const buys = S.all.filter((s) => String(s.signal_type).toUpperCase() === 'BUY').length;
+  $('tradeMix').textContent = n ? buys + ' : ' + (n - buys) : '—';
+  paintStatus(list.length);
+}
+
+function paintStatus(shown) {
+  const st = $('rtStatus'); if (!st) return;
+  const ago = S.fetchedAt ? Math.max(0, Math.round((Date.now() - S.fetchedAt) / 1000)) : null;
+  st.textContent = (ago == null ? 'Loading…' : 'Updated ' + (ago < 5 ? 'just now' : ago + 's ago') + ' · refreshes every 60s') + (S.all.length ? ' · showing ' + (shown == null ? visible().length : shown) + ' of ' + S.all.length : '');
+}
+
+function clearFilters() {
+  S.cat = 'all'; S.q = ''; S.side = ''; S.conf = 0; S.savedOnly = false;
+  $('tradeSearch').value = ''; $('rtSide').value = ''; $('rtConf').value = '0'; $('rtSaved').setAttribute('aria-pressed', 'false');
+  document.querySelectorAll('.radar-tab').forEach((b) => b.classList.toggle('active', b.dataset.cat === 'all'));
+  render();
+}
+
+/* ---------- detail drawer ---------- */
+let lastFocus = null;
+function openDrawer(id) {
+  const s = S.all.find((x) => sigId(x) === id); if (!s) return;
+  lastFocus = document.activeElement;
+  const cap = store.get('fg_radar_cap', 100000), rp = store.get('fg_radar_risk', 1);
+  const isBuy = String(s.signal_type).toUpperCase() === 'BUY';
+  $('rdTitle').textContent = s.symbol + ' · ' + (isBuy ? 'Buy' : 'Sell') + ' idea';
+  $('rdBody').innerHTML = `
+    <h4>Levels</h4>
+    <div class="rd-kv">
+      <div><small>Entry</small><b>₹${num(s.entry_price).toFixed(2)}</b></div>
+      <div><small>Stop-loss</small><b>₹${num(s.stop_loss).toFixed(2)}</b></div>
+      <div><small>Target 1 · ${rr(s, s.target_1).toFixed(1)}R</small><b>₹${num(s.target_1).toFixed(2)}</b></div>
+      <div><small>Target 2 · ${rr(s, s.target_2).toFixed(1)}R</small><b>₹${num(s.target_2).toFixed(2)}</b></div>
+    </div>
+    <h4>Why this setup appeared</h4>
+    <p>${esc(s.setup_desc || s.confluence || 'Multi-timeframe confluence with Supertrend alignment')}</p>
+    <p style="color:var(--text-muted)">Setup: ${esc((s.setup || 'ORB').toUpperCase())} · Timeframe: ${esc(s.timeframe || '15m')} · Score ${num(s.confidence_score || 88)} / 100${s.rvol ? ' · ' + esc(s.rvol) + 'x relative volume' : ''}</p>
+    <h4>How big would the position be?</h4>
+    <div class="rd-calc">
+      <label>Practice capital (₹)<input type="number" id="rdCap" min="1000" step="1000" value="${cap}"></label>
+      <label>Risk per trade (%)<input type="number" id="rdRisk" min="0.1" max="10" step="0.1" value="${rp}"></label>
+    </div>
+    <div class="rd-kv" style="margin-top:10px" id="rdOut"></div>
+    <div class="rd-note">Educational example. Past setups do not predict future results, and nothing here is investment advice. Practise it in the paper terminal first.</div>
+    <p style="margin-top:16px"><a class="btn btn-primary btn-sm" href="fingroww_trading_intelligence_NSE.html?tab=skills11&symbol=${encodeURIComponent(s.symbol)}">Practise in the arena &rarr;</a></p>`;
+  const calc = () => {
+    const c = Math.max(0, num($('rdCap').value)), r = Math.max(0, num($('rdRisk').value));
+    store.set('fg_radar_cap', c); store.set('fg_radar_risk', r);
+    const risk = Math.abs(num(s.entry_price) - num(s.stop_loss));
+    const qty = risk > 0 ? Math.floor((c * r / 100) / risk) : 0;
+    $('rdOut').innerHTML = `<div><small>Quantity</small><b>${qty}</b></div><div><small>Position value</small><b>₹${Math.round(qty * num(s.entry_price)).toLocaleString('en-IN')}</b></div><div><small>Max loss at stop-loss</small><b>₹${Math.round(qty * risk).toLocaleString('en-IN')}</b></div><div><small>Gain at Target 2</small><b>₹${Math.round(qty * Math.abs(num(s.target_2) - num(s.entry_price))).toLocaleString('en-IN')}</b></div>`;
+  };
+  $('rdCap').oninput = calc; $('rdRisk').oninput = calc; calc();
+  $('rdOv').hidden = false; $('rdClose').focus();
+  document.addEventListener('keydown', escClose);
+}
+function escClose(e) { if (e.key === 'Escape') closeDrawer(); }
+function closeDrawer() { $('rdOv').hidden = true; document.removeEventListener('keydown', escClose); if (lastFocus && lastFocus.focus) lastFocus.focus(); }
+
+/* ---------- audit table ---------- */
+function paintAudit() {
+  const tb = $('auditTableBody'); if (!tb) return;
+  const f = $('auSel').value;
+  const rows = S.audit.filter((t) => { const w = t.status === 'TARGET_HIT' || t.status === 'WIN'; return !f || (f === 'win' ? w : !w); });
+  if (!rows.length) { tb.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:26px;color:var(--text-dim)">No closed setups to show yet.</td></tr>'; $('auMore').style.display = 'none'; $('auStatus').textContent = ''; return; }
+  tb.innerHTML = rows.slice(0, S.auN).map((t) => {
+    const isWin = t.status === 'TARGET_HIT' || t.status === 'WIN';
+    const when = t.time_str || (t.closed_at ? new Date(t.closed_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : (t.created_at ? new Date(t.created_at).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—'));
+    const pnl = t.roi || (t.pnl != null && t.entry_price ? (t.pnl >= 0 ? '+' : '-') + ((Math.abs(t.pnl) / t.entry_price) * 100).toFixed(1) + '%' : '—');
+    return `<tr><td class="mono">${esc(when)}</td><td><strong>${esc(t.symbol)}</strong></td><td><span class="status-tag ${isWin ? 'tag-hit' : 'tag-active'}">${t.signal_type === 'BUY' ? 'BUY' : 'SELL'}</span></td><td class="mono">₹${num(t.entry_price).toFixed(2)}</td><td class="mono down">₹${num(t.stop_loss).toFixed(2)}</td><td class="mono up">₹${num(t.target_1).toFixed(2)}</td><td><span class="status-tag ${isWin ? 'tag-hit' : 'tag-active'}">${isWin ? '✔ Target 1 hit' : 'Not a win'}</span></td><td class="mono ${isWin ? 'up' : 'down'}"><strong>${esc(pnl)}</strong></td></tr>`;
+  }).join('');
+  $('auStatus').textContent = 'Showing ' + Math.min(S.auN, rows.length) + ' of ' + rows.length;
+  $('auMore').style.display = rows.length > S.auN ? '' : 'none';
+}
+
+/* ---------- data ---------- */
+async function load() {
+  const [sig, out] = await Promise.all([getJson('/api/signals?status=ACTIVE&limit=60'), getJson('/api/trade-outcomes')]);
+  if (out) {
+    S.audit = out.recent_outcomes || [];
+    const n = S.audit.length;
+    $('tradeWinAcc').textContent = out.win_rate_percent != null ? out.win_rate_percent + '%' : '—';
+    $('tradeWinNote').textContent = n ? 'Based on the last ' + n + ' closed setups' : 'No closed setups yet';
+    paintAudit();
+  }
+  if (sig) {
+    const next = sig.signals || [];
+    const fresh = next.filter((s) => !S.seen.has(sigId(s)));
+    S.all = next; S.fetchedAt = Date.now();
+    render();
+    if (!S.firstLoad && fresh.length && S.notify) {
+      try { new Notification('FinGroww: ' + fresh.length + ' new setup' + (fresh.length > 1 ? 's' : ''), { body: fresh.slice(0, 3).map((s) => s.symbol + ' ' + s.signal_type).join(', ') }); } catch (e) {}
+    }
+    next.forEach((s) => S.seen.add(sigId(s)));
+    store.set('fg_radar_seen', Array.from(S.seen).slice(-400));
+    S.firstLoad = false;
+  } else if (!S.fetchedAt) {
+    $('tradesGrid').innerHTML = '<div class="rd-empty"><b>Could not load setups</b>Check your connection. This page retries every 60 seconds.</div>';
+    $('rtStatus').textContent = 'Offline';
   }
 }
 
-document.addEventListener("DOMContentLoaded", fetchDbSignalsForTrades);
+/* ---------- wiring ---------- */
+document.addEventListener('DOMContentLoaded', () => {
+  $('radarTabs').addEventListener('click', (e) => {
+    const b = e.target.closest('.radar-tab'); if (!b) return;
+    S.cat = b.dataset.cat;
+    document.querySelectorAll('.radar-tab').forEach((x) => x.classList.toggle('active', x === b));
+    render();
+  });
+  let t = null;
+  $('tradeSearch').addEventListener('input', (e) => { clearTimeout(t); t = setTimeout(() => { S.q = e.target.value.trim().toUpperCase(); render(); }, 150); });
+  $('rtSort').onchange = (e) => { S.sort = e.target.value; render(); };
+  $('rtSide').onchange = (e) => { S.side = e.target.value; render(); };
+  $('rtConf').onchange = (e) => { S.conf = num(e.target.value); render(); };
+  $('rtSaved').onclick = (e) => { S.savedOnly = !S.savedOnly; e.currentTarget.setAttribute('aria-pressed', String(S.savedOnly)); render(); };
+  $('rtClear').onclick = clearFilters;
+  $('auSel').onchange = () => { S.auN = 8; paintAudit(); };
+  $('auMore').onclick = () => { S.auN += 8; paintAudit(); };
+  $('rdClose').onclick = closeDrawer;
+  $('rdOv').addEventListener('click', (e) => { if (e.target === $('rdOv')) closeDrawer(); });
+  $('tradesGrid').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-act]'); const card = e.target.closest('.trade-card'); if (!card) return;
+    const id = card.dataset.id;
+    if (b && b.dataset.act === 'save') { S.saved.has(id) ? S.saved.delete(id) : S.saved.add(id); store.set('fg_radar_saved', Array.from(S.saved)); render(); }
+    else if (b && b.dataset.act === 'open') openDrawer(id);
+  });
+  const nb = $('rtNotify');
+  nb.setAttribute('aria-pressed', String(S.notify));
+  nb.onclick = async () => {
+    if (!('Notification' in window)) { alert('This browser does not support notifications.'); return; }
+    if (S.notify) { S.notify = false; } else {
+      const p = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+      S.notify = p === 'granted';
+      if (!S.notify) alert('Notifications are blocked. Allow them in your browser settings to use this.');
+    }
+    store.set('fg_radar_notify', S.notify); nb.setAttribute('aria-pressed', String(S.notify));
+  };
+  load();
+  setInterval(() => { if (!document.hidden) load(); }, 60000);
+  setInterval(() => paintStatus(), 10000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - S.fetchedAt > 30000) load(); });
+});
 </script>
 
 <script src="theme.js"></script>

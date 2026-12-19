@@ -115,7 +115,7 @@
     let signedIn = false;
     try { signedIn = !!localStorage.getItem("fg_access_token"); } catch (_) {}
     if (!signedIn) return;
-    document.querySelectorAll("[data-cta-label]").forEach((el) => { el.textContent = "Continue to AI Paper Trading"; });
+    document.querySelectorAll("[data-cta-label]").forEach((el) => { el.textContent = "Go to My Desk"; if (el.tagName === "A") el.setAttribute("href", "desk.html"); });
   }
 
 

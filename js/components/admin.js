@@ -6,6 +6,7 @@
 const AdminController = (() => {
   let currentActor = null;
   let currentPage = 1;
+  let usersPageSize = Number(localStorage.getItem("fg_adm_ps_users")) || 20;
   let totalPages = 1;
   let cachedUsers = [];
   let cachedFlags = [];
@@ -39,6 +40,156 @@ const AdminController = (() => {
     const el = document.getElementById(id);
     if (el) el.classList.remove("open");
   }
+
+  // Which roles may open which tab (mirrors the server-side RBAC in routes/admin_v2_routes.py).
+  const TAB_ROLES = {
+    overview: ["super_admin", "admin", "analyst", "support", "content_manager"],
+    users: ["super_admin", "admin", "support"],
+    sessions: ["super_admin", "admin", "support"],
+    signals: ["super_admin", "admin", "analyst"],
+    plans: ["super_admin", "admin"],
+    broadcasts: ["super_admin", "admin"],
+    tickets: ["super_admin", "admin", "support"],
+    audit: ["super_admin", "admin", "analyst"],
+  };
+  const STATS_ROLES = ["super_admin", "admin", "analyst"];
+  const FLAG_ROLES = ["super_admin", "admin"];
+  const ROLE_INFO = {
+    super_admin: { label: "Super Admin", can: "Everything: users and roles, plans, flags, broadcasts, signals, tickets, audit, and purging data.", first: "overview" },
+    admin: { label: "Admin", can: "Users, sessions, signals, plans, broadcasts, tickets and audit. Creating plans, assigning roles and purging audit logs need a Super Admin.", first: "overview" },
+    analyst: { label: "Analyst", can: "Platform analytics, signals and the audit trail. Read-only for users and billing.", first: "overview" },
+    support: { label: "Support", can: "Users (read), live sessions and the support desk. Billing, signals and flags are hidden for this role.", first: "tickets" },
+    content_manager: { label: "Content Manager", can: "Academy and content only. This console has no tools for your role yet; use the Academy editor or ask a Super Admin.", first: "overview" },
+  };
+  let refreshTimer = null;
+  let lastRefreshAt = null;
+
+  function can(tab) { return (TAB_ROLES[tab] || []).includes(actorRole()); }
+  function canStats() { return STATS_ROLES.includes(actorRole()); }
+
+  function applyRoleUI() {
+    document.querySelectorAll(".dash-nav-btn[data-tab]").forEach((b) => {
+      b.style.display = can(b.dataset.tab) ? "" : "none";
+    });
+    const hideBtn = (sel, ok) => document.querySelectorAll(sel).forEach((b) => { b.style.display = ok ? "" : "none"; });
+    hideBtn('#tab-overview button[onclick*="openSignalModal"]', can("signals"));
+    hideBtn('#tab-overview button[onclick*="switchTab(\'broadcasts\')"]', can("broadcasts"));
+    hideBtn('#tab-overview button[onclick*="openCreateModal"]', ["super_admin", "admin"].includes(actorRole()));
+    const kpi = document.querySelector("#tab-overview .dash-kpi-grid");
+    if (kpi) kpi.style.display = canStats() ? "" : "none";
+    const flags = document.getElementById("admFlagsList");
+    if (flags && flags.closest(".dash-panel")) flags.closest(".dash-panel").style.display = FLAG_ROLES.includes(actorRole()) ? "" : "none";
+    const info = ROLE_INFO[actorRole()] || { label: actorRole(), can: "", first: "overview" };
+    const grp = document.querySelector("#adminWorkspace .dash-nav-group-title");
+    if (grp) grp.textContent = info.label + " console";
+    const card = document.getElementById("admRoleCard");
+    if (card) {
+      card.innerHTML = `<div><strong>${esc(info.label)}</strong> <span class="dk-sub">signed in as ${esc(currentActor?.full_name || "")}</span>` +
+        `<div class="dk-sub" style="margin-top:4px;">${esc(info.can)}</div></div>` +
+        `<div class="dk-sub" id="admPulse" style="text-align:right;"></div>`;
+      card.style.display = "flex";
+    }
+    return info.first;
+  }
+
+  function renderPulse() {
+    const el = document.getElementById("admPulse");
+    if (!el) return;
+    const t = lastRefreshAt ? lastRefreshAt.toLocaleTimeString("en-IN") : "...";
+    el.innerHTML = `Updated ${esc(t)} &middot; auto-refresh every 30s ` +
+      `<button type="button" class="btn btn-sm btn-outline" onclick="AdminController.refreshNow()" style="margin-left:6px;"><i class="fa-solid fa-rotate"></i> Refresh</button>`;
+  }
+
+  async function refreshNow() {
+    const jobs = [];
+    if (canStats()) jobs.push(loadStats());
+    if (can("sessions")) jobs.push(loadSessions());
+    if (can("tickets")) jobs.push(loadTickets());
+    if (can("signals")) jobs.push(loadSignals());
+    await Promise.allSettled(jobs);
+    lastRefreshAt = new Date();
+    renderPulse();
+  }
+
+  function startAutoRefresh() {
+    if (refreshTimer) clearInterval(refreshTimer);
+    refreshTimer = setInterval(() => { if (!document.hidden) refreshNow(); }, 30000);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshNow(); });
+  }
+
+  // -------------------------------------------------------------------------
+  // Client-side pagination for every list/table that is not paged by the server.
+  // A MutationObserver re-pages a container whenever its renderer rewrites it.
+  // -------------------------------------------------------------------------
+  const PAGED = {
+    admSessionsTableBody: 10, admEngineDiagBody: 10, admSignalsBody: 10, admPaymentsBody: 10,
+    admAuditBody: 15, admBroadcastsList: 6, admTicketsList: 6, admFlagsList: 8, admPlansGrid: 6,
+  };
+  const pagerState = {};
+  let pagerBusy = false;
+
+  function pagerHost(el) {
+    if (el.tagName === "TBODY") { const t = el.closest("table"); return (t && t.parentElement) || el.parentElement; }
+    return el;
+  }
+
+  function applyPager(id) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const st = pagerState[id] || (pagerState[id] = { page: 1, size: Number(localStorage.getItem("fg_adm_ps_" + id)) || PAGED[id] });
+    const items = Array.from(el.children);
+    const total = items.length;
+    const pages = Math.max(1, Math.ceil(total / st.size));
+    st.page = Math.min(Math.max(1, st.page), pages);
+    const from = (st.page - 1) * st.size;
+    items.forEach((it, i) => { it.style.display = (i >= from && i < from + st.size) ? "" : "none"; });
+    let bar = document.getElementById("pg_" + id);
+    const host = pagerHost(el);
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.id = "pg_" + id;
+      bar.className = "adm-pagination";
+      host.insertAdjacentElement("afterend", bar);
+    }
+    if (total <= Math.min(...[5, st.size])) { bar.style.display = "none"; items.forEach((it) => { it.style.display = ""; }); return; }
+    bar.style.display = "";
+    const opts = [5, 10, 15, 25, 50].filter((n, i, a) => a.indexOf(n) === i).map((n) => `<option value="${n}"${n === st.size ? " selected" : ""}>${n}</option>`).join("");
+    bar.innerHTML = `<span>Showing ${from + 1}-${Math.min(total, from + st.size)} of ${total}</span>` +
+      `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">` +
+      `<label style="font-size:12px;">Per page <select data-pg="size" aria-label="Rows per page">${opts}</select></label>` +
+      `<button type="button" class="btn btn-sm btn-outline" data-pg="first" ${st.page <= 1 ? "disabled" : ""} aria-label="First page">&laquo;</button>` +
+      `<button type="button" class="btn btn-sm btn-outline" data-pg="prev" ${st.page <= 1 ? "disabled" : ""}>&lsaquo; Prev</button>` +
+      `<span class="mono" style="font-weight:700;">${st.page} / ${pages}</span>` +
+      `<button type="button" class="btn btn-sm btn-outline" data-pg="next" ${st.page >= pages ? "disabled" : ""}>Next &rsaquo;</button>` +
+      `<button type="button" class="btn btn-sm btn-outline" data-pg="last" ${st.page >= pages ? "disabled" : ""} aria-label="Last page">&raquo;</button></div>`;
+    bar.onclick = (e) => {
+      const b = e.target.closest("button[data-pg]");
+      if (!b || b.disabled) return;
+      const a = b.dataset.pg;
+      if (a === "first") st.page = 1; else if (a === "prev") st.page--; else if (a === "next") st.page++; else st.page = pages;
+      applyPager(id);
+    };
+    const sel = bar.querySelector('select[data-pg="size"]');
+    if (sel) sel.onchange = () => { st.size = Number(sel.value); st.page = 1; try { localStorage.setItem("fg_adm_ps_" + id, st.size); } catch (_) {} applyPager(id); };
+  }
+
+  function initPagers() {
+    Object.keys(PAGED).forEach((id) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      new MutationObserver(() => {
+        if (pagerBusy) return;
+        pagerBusy = true;
+        try { applyPager(id); } finally { setTimeout(() => { pagerBusy = false; }, 0); }
+      }).observe(el, { childList: true });
+      applyPager(id);
+    });
+  }
+
+  let userSearchTimer = null;
+  function searchUsers() { clearTimeout(userSearchTimer); userSearchTimer = setTimeout(() => loadUsers(1), 300); }
+  function setUsersPageSize(n) { usersPageSize = Number(n) || 20; try { localStorage.setItem("fg_adm_ps_users", usersPageSize); } catch (_) {} loadUsers(1); }
+  function gotoUsersPage(where) { loadUsers(where === "last" ? totalPages : 1); }
 
   async function init() {
     if (!FinGrowwAuth.getAccessToken()) {
@@ -74,20 +225,24 @@ const AdminController = (() => {
       const newPlanBtn = document.getElementById("admBtnNewPlan");
       if (newPlanBtn) newPlanBtn.style.display = isSuper ? "inline-flex" : "none";
 
-      await Promise.all([
-        loadStats(),
-        loadFeatureFlags(),
-        loadRbacMatrix(),
-        loadUsers(1),
-        loadSessions(),
-        loadEngineDiagnostics(),
-        loadSignals(),
-        loadPlans(),
-        loadPayments(),
-        loadBroadcasts(),
-        loadTickets(),
-        loadAuditLogs(),
-      ]);
+      const firstTab = applyRoleUI();
+      const loads = [loadRbacMatrix()];
+      if (canStats()) loads.push(loadStats());
+      if (FLAG_ROLES.includes(role)) loads.push(loadFeatureFlags());
+      if (can("users")) loads.push(loadUsers(1));
+      if (can("sessions")) { loads.push(loadSessions()); }
+      if (STATS_ROLES.includes(role)) loads.push(loadEngineDiagnostics());
+      if (can("signals")) loads.push(loadSignals());
+      if (can("plans")) { loads.push(loadPlans()); loads.push(loadPayments()); }
+      if (can("broadcasts")) loads.push(loadBroadcasts());
+      if (can("tickets")) loads.push(loadTickets());
+      if (can("audit")) loads.push(loadAuditLogs());
+      await Promise.allSettled(loads);
+      lastRefreshAt = new Date();
+      renderPulse();
+      startAutoRefresh();
+      initPagers();
+      if (firstTab && firstTab !== "overview") switchTab(firstTab);
     } catch (err) {
       showAccessDenied(err.message || "Authentication verification failed.");
     }
@@ -101,6 +256,7 @@ const AdminController = (() => {
   }
 
   function switchTab(tabId, btnEl) {
+    if (!can(tabId)) { toast("Your role cannot open this section.", "error"); return; }
     document.querySelectorAll(".dash-tab-panel").forEach(p => p.classList.remove("active"));
     const target = document.getElementById("tab-" + tabId);
     if (target) target.classList.add("active");
@@ -265,7 +421,7 @@ const AdminController = (() => {
   // -------------------------------------------------------------------------
   async function loadUsers(page = 1) {
     currentPage = Math.max(1, page);
-    const pageSize = 20;
+    const pageSize = usersPageSize;
     const search = encodeURIComponent(document.getElementById("admUserSearch")?.value || "");
     const role = encodeURIComponent(document.getElementById("admRoleFilter")?.value || "");
     const status = encodeURIComponent(document.getElementById("admStatusFilter")?.value || "");
@@ -284,7 +440,10 @@ const AdminController = (() => {
       const indEl = document.getElementById("admUsersPageInd");
       const prevBtn = document.getElementById("admUsersPrevBtn");
       const nextBtn = document.getElementById("admUsersNextBtn");
-      if (infoEl) infoEl.textContent = `Showing ${cachedUsers.length} of ${total} user(s)`;
+      const szEl = document.getElementById("admUsersSize");
+      if (szEl && Number(szEl.value) !== usersPageSize) szEl.value = String(usersPageSize);
+      const fromN = total ? (currentPage - 1) * pageSize + 1 : 0;
+      if (infoEl) infoEl.textContent = `Showing ${fromN}-${fromN + cachedUsers.length - (total ? 1 : 0)} of ${total} user(s)`;
       if (indEl) indEl.textContent = `${currentPage} / ${totalPages}`;
       if (prevBtn) prevBtn.disabled = currentPage <= 1;
       if (nextBtn) nextBtn.disabled = currentPage >= totalPages;
@@ -1196,6 +1355,10 @@ const AdminController = (() => {
     loadAuditLogs,
     exportAuditCsv,
     purgeAuditLogs,
+    refreshNow,
+    searchUsers,
+    setUsersPageSize,
+    gotoUsersPage,
   };
 })();
 

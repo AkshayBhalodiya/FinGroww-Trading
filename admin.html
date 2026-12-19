@@ -168,6 +168,11 @@
     border-radius: var(--radius-sm, 8px);
     font-size: 12px;
   }
+  .paper-table thead th { position: sticky; top: 0; z-index: 1; background: var(--bg-surface); }
+  .paper-table tbody tr:hover { background: rgba(23,36,59,.04); }
+  [data-theme="dark"] .paper-table tbody tr:hover { background: rgba(255,255,255,.05); }
+  .adm-pagination .btn, .adm-pagination select { min-height: 36px; }
+  .adm-pagination .btn[disabled] { opacity: .45; cursor: not-allowed; }
   .adm-plans-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
@@ -310,6 +315,8 @@
         </div>
       </div>
 
+      <div class="dash-panel" id="admRoleCard" style="display:none;margin-bottom:18px;padding:16px 20px;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;"></div>
+
       <div class="dash-kpi-grid">
         <div class="dash-kpi-card">
           <div class="dk-lbl"><span>Total Registered Users</span><i class="fa-solid fa-users" style="color:var(--accent-blue);"></i></div>
@@ -363,7 +370,7 @@
 
       <div class="dash-panel">
         <div class="dash-inline-form">
-          <input type="text" id="admUserSearch" placeholder="Search name, email, username, trading profile, or USR ID..." style="flex:1;min-width:220px;" oninput="AdminController.loadUsers(1)">
+          <input type="text" id="admUserSearch" placeholder="Search name, email, username, trading profile, or USR ID..." style="flex:1;min-width:220px;" oninput="AdminController.searchUsers()">
           <select id="admRoleFilter" onchange="AdminController.loadUsers(1)">
             <option value="">All Roles</option>
             <option value="super_admin">Super Admin</option>
@@ -400,9 +407,12 @@
         <div class="adm-pagination" id="admUsersPagination">
           <span id="admUsersPageInfo">Showing 0 users</span>
           <div style="display:flex;gap:8px;align-items:center;">
-            <button type="button" class="btn btn-sm btn-outline" id="admUsersPrevBtn" onclick="AdminController.changeUsersPage(-1)">&laquo; Prev</button>
+            <label style="font-size:12px;">Per page <select id="admUsersSize" aria-label="Users per page" onchange="AdminController.setUsersPageSize(this.value)"><option>10</option><option selected>20</option><option>50</option><option>100</option></select></label>
+            <button type="button" class="btn btn-sm btn-outline" onclick="AdminController.gotoUsersPage('first')" aria-label="First page">&laquo;</button>
+            <button type="button" class="btn btn-sm btn-outline" id="admUsersPrevBtn" onclick="AdminController.changeUsersPage(-1)">&lsaquo; Prev</button>
             <span id="admUsersPageInd" class="mono" style="font-weight:700;">1 / 1</span>
-            <button type="button" class="btn btn-sm btn-outline" id="admUsersNextBtn" onclick="AdminController.changeUsersPage(1)">Next &raquo;</button>
+            <button type="button" class="btn btn-sm btn-outline" id="admUsersNextBtn" onclick="AdminController.changeUsersPage(1)">Next &rsaquo;</button>
+            <button type="button" class="btn btn-sm btn-outline" onclick="AdminController.gotoUsersPage('last')" aria-label="Last page">&raquo;</button>
           </div>
         </div>
       </div>
@@ -881,6 +891,6 @@
 <script src="theme.js"></script>
 <script src="js/components/api-client.js"></script>
 <script src="js/components/auth-client.js"></script>
-<script src="js/components/admin.js"></script>
+<script src="js/components/admin.js?v=4"></script>
 </body>
 </html>
