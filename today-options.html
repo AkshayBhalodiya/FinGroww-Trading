@@ -1264,7 +1264,7 @@
     </div>
 
     <!-- Options Setups Grid -->
-    <div id="illusNote" role="note" style="margin:0 0 14px;padding:12px 16px;border-radius:14px;background:rgba(213,166,74,.16);border:1px solid rgba(213,166,74,.4);font-size:13px;line-height:1.5;color:var(--text-main)"><strong>How these cards are built.</strong> Setup state, indicator checks and the <em>past hit rate</em> are computed from the underlying's real 15-minute candles. The hit rate replays the same rule over the last month (target reached before the stop) and is shown only when there are at least 5 past trades; it is history, not a forecast. Premium trigger, stop-loss and targets use fixed ratios on the option price (+5/6%, -18/20%, Fibonacci extensions), and "est. P&amp;L" assumes the option moves about half as much as the underlying. Practice only, not advice.</div>
+    <div id="illusNote" role="note" style="margin:0 0 14px;padding:12px 16px;border-radius:14px;background:rgba(213,166,74,.16);border:1px solid rgba(213,166,74,.4);font-size:13px;line-height:1.5;color:var(--text-main)"><strong>How these cards are built.</strong> Setup state, indicator checks and the <em>past hit rate</em> are computed from the underlying's real 15-minute candles. The hit rate replays the same rule over the last month (target reached before the stop) and is shown only when there are at least 5 past trades; it is history, not a forecast. Premium trigger, stop-loss and targets re-price the option (Black-Scholes, with implied volatility solved from its live chain price) at the underlying's own entry, swing-stop and swing-target levels; if the live chain is unavailable they fall back to fixed percentage ratios and the card says so. Open-interest PCR comes from the real chain. Time decay is not modelled, and "est. P&amp;L" assumes the option moves about half as much as the underlying. Practice only, not advice.</div>
         <div class="options-grid" id="optionsGrid">
       <!-- Dynamic Option Cards Rendered Here -->
     </div>
@@ -1512,7 +1512,7 @@
 
 <script src="theme.js"></script>
 <script src="api.js"></script>
-<script src="js/options-analytics.js?v=1"></script>
+<script src="js/options-analytics.js?v=2"></script>
 <!-- Global Master Footer -->
 <footer class="site-footer" id="mainFooter">
   <div class="container">
@@ -1701,7 +1701,7 @@ async function fetchOptionChainForSymbol(spec) {
       if (res.ok) {
         const oc = await res.json();
         activeOptionsBackendHost = host;
-        if (oc && oc.source === "NSE Official Live" && Array.isArray(oc.chain) && oc.chain.length) {
+        if (oc && /Live/.test(oc.source || "") && Array.isArray(oc.chain) && oc.chain.length) {
           return oc;
         }
         return null;
@@ -1709,6 +1709,12 @@ async function fetchOptionChainForSymbol(spec) {
     } catch (e) {}
   }
   return null;
+}
+
+function parseExpiryMs(v) {
+  if (!v) return null;
+  const d = new Date(String(v).replace(/^Weekly \(|^Monthly \(|\)$/g, '') + ' 15:30:00 GMT+0530');
+  return isNaN(d) ? null : d.getTime();
 }
 
 function findOptionChainLtp(ocData, strike, leg) {
@@ -1849,6 +1855,8 @@ async function fetchRealLiveData(silent) {
       const analyses = { CE: OptionsAnalytics.analyze(candles, 'long'), PE: OptionsAnalytics.analyze(candles, 'short') };
 
       const atmStrike = Math.round(spotPrice / spec.strikeStep) * spec.strikeStep;
+      const expiryMs = parseExpiryMs(liveOc && (liveOc.selectedExpiry || liveOc.selectedExpiryLabel));
+      const ocStats = (liveOc && typeof OptionsAnalytics !== 'undefined') ? OptionsAnalytics.chainStats(liveOc.chain, spotPrice) : null;
       for (const type of ['CE', 'PE']) {
         const an = analyses[type];
         if (!an.ok) continue;
@@ -1858,12 +1866,22 @@ async function fetchRealLiveData(silent) {
         const intrinsic = isCE ? Math.max(0, spotPrice - strike) : Math.max(0, strike - spotPrice);
         const extrinsic = isCE ? (spec.kind === 'index' ? 95.0 : Math.max(3.5, spotPrice * 0.015)) : (spec.kind === 'index' ? 90.0 : Math.max(3.0, spotPrice * 0.014));
         const ltp = liveLtp !== null ? liveLtp : parseFloat((intrinsic + extrinsic).toFixed(2));
-        const trig = parseFloat((ltp * (isCE ? 1.05 : 1.06)).toFixed(2));
-        const sl = parseFloat((ltp * (isCE ? 0.82 : 0.80)).toFixed(2));
+        let trig = parseFloat((ltp * (isCE ? 1.05 : 1.06)).toFixed(2));
+        let sl = parseFloat((ltp * (isCE ? 0.82 : 0.80)).toFixed(2));
+        let t1 = 0, t2 = 0, t3 = 0, levelsReal = false, ivUsed = null;
+        if (liveLtp !== null && expiryMs) {
+          const T = OptionsAnalytics.yearsTo(expiryMs, Date.now());
+          const iv = OptionsAnalytics.impliedVol(liveLtp, spotPrice, strike, T, isCE);
+          const lv = iv ? OptionsAnalytics.premiumLevels(an, isCE ? 'long' : 'short', { spot: spotPrice, strike, ltp: liveLtp, iv, T }) : null;
+          if (lv) { trig = +lv.trigger.toFixed(2); sl = +lv.stop.toFixed(2); t1 = +lv.t1.toFixed(2); t2 = +lv.t2.toFixed(2); t3 = +lv.t3.toFixed(2); levelsReal = true; ivUsed = iv; }
+        }
         const risk = trig - sl;
-        const t1 = parseFloat((trig + risk * 1.618).toFixed(2));
-        const t2 = parseFloat((trig + risk * 2.618).toFixed(2));
-        const t3 = parseFloat((trig + risk * 3.618).toFixed(2));
+        if (!levelsReal) { t1 = parseFloat((trig + risk * 1.618).toFixed(2)); t2 = parseFloat((trig + risk * 2.618).toFixed(2)); t3 = parseFloat((trig + risk * 3.618).toFixed(2)); }
+        const oiRow = ocStats ? (() => {
+          const w = isCE ? ocStats.callWall : ocStats.putWall, bull = ocStats.pcr >= 1;
+          const ok = isCE ? bull : !bull;
+          return { name: 'Open interest / PCR', val: `PCR ${ocStats.pcr.toFixed(2)} | ${isCE ? 'Call' : 'Put'} wall ${w.strike.toLocaleString()}`, status: ok ? 'PASS' : 'FAIL', detail: `Put/Call OI ratio ${ocStats.pcr.toFixed(2)} (${bull ? 'put-heavy, supportive' : 'call-heavy, resistive'}). Largest ${isCE ? 'call' : 'put'} OI sits at ${w.strike.toLocaleString()}.` };
+        })() : null;
         const rp = an.replay, bt = an.backtest;
         const passed = an.checks.filter(c => c.status === 'PASS');
         const fibRow = { name: 'Fibonacci Golden Zone (underlying)', val: `${rp.leg.zoneLo.toFixed(2)} - ${rp.leg.zoneHi.toFixed(2)}`, status: rp.entryAt ? 'PASS' : 'FAIL', detail: rp.entryAt ? `Pulled back into the 0.5-0.618 zone and closed back out at ${rp.entryAt}` : 'Waiting for a pullback into the zone with a confirming close' };
@@ -1887,15 +1905,17 @@ async function fetchRealLiveData(silent) {
           target2: t2,
           target3: t3,
           rrRatio: `1:${((t1 - trig) / risk).toFixed(1)}`,
+          levelsReal: levelsReal,
+          levelsIv: ivUsed,
           confluenceScore: an.score.pct,
-          checksPassed: an.score.passed,
-          checksTotal: an.score.total,
+          checksPassed: an.score.passed + (oiRow && oiRow.status === 'PASS' ? 1 : 0),
+          checksTotal: an.score.total + (oiRow ? 1 : 0),
           winRate: bt.rate,
           winSample: bt.n,
           avgR: bt.avgR,
-          fibGoldenZone: { low: sl, gz50: parseFloat((ltp * 0.98).toFixed(2)), gz618: trig, high: t1 },
+          fibGoldenZone: levelsReal ? { low: sl, gz50: parseFloat((trig * 0.99).toFixed(2)), gz618: trig, high: t1 } : { low: sl, gz50: parseFloat((ltp * 0.98).toFixed(2)), gz618: trig, high: t1 },
           rulesMet: passed.map(c => `${c.name}: ${c.val}`),
-          indicatorsMatrix: [fibRow].concat(an.checks),
+          indicatorsMatrix: [fibRow].concat(an.checks, oiRow ? [oiRow] : []),
           setupFormedTime: rp.formed,
           entryTriggerTime: rp.entryAt || 'Pending pullback into zone',
           targetHitTime: rp.state === 'COMPLETED' ? `Swing target reached @ ${rp.exitAt}` : rp.state === 'CANCELLED' ? `Stop level broken @ ${rp.exitAt}` : (rp.entryAt ? 'Target active' : 'Scanning golden zone'),

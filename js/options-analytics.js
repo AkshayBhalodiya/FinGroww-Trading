@@ -194,6 +194,54 @@
     return { ok: true, replay: rp, checks: list, score: score(list), backtest: bt, lastClose: last.c, underlyingMovePts: move, underlyingMovePct: rp.entry ? move / rp.entry * 100 : 0, bars: c.length };
   }
 
-  var api = { analyze: analyze, backtest: backtest, checks: checks, rsi: rsi, ema: ema, supertrendDir: supertrendDir, findLeg: findLeg, replay: replay, MIN_SAMPLE: MIN_SAMPLE };
+
+  // ---- Option pricing from the real chain ----
+  var RATE = 0.065;
+  function ncdf(x) { var t = 1 / (1 + 0.2316419 * Math.abs(x)); var d = 0.3989423 * Math.exp(-x * x / 2); var p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); return x > 0 ? 1 - p : p; }
+  function bs(S, K, T, iv, isCall) {
+    if (T <= 0 || iv <= 0) return Math.max(0, isCall ? S - K : K - S);
+    var sq = iv * Math.sqrt(T), d1 = (Math.log(S / K) + (RATE + iv * iv / 2) * T) / sq, d2 = d1 - sq, df = Math.exp(-RATE * T);
+    return isCall ? S * ncdf(d1) - K * df * ncdf(d2) : K * df * ncdf(-d2) - S * ncdf(-d1);
+  }
+  function impliedVol(price, S, K, T, isCall) {
+    if (!(price > 0) || !(S > 0) || !(T > 0)) return null;
+    var lo = 0.01, hi = 3, intr = Math.max(0, isCall ? S - K * Math.exp(-RATE * T) : K * Math.exp(-RATE * T) - S);
+    if (price <= intr + 0.01 || bs(S, K, T, hi, isCall) < price) return null;
+    for (var i = 0; i < 60; i++) { var m = (lo + hi) / 2; if (bs(S, K, T, m, isCall) < price) lo = m; else hi = m; }
+    return (lo + hi) / 2;
+  }
+  // Open interest summary: PCR and the strikes holding the most call / put OI
+  function chainStats(chain, spot) {
+    if (!Array.isArray(chain) || !chain.length) return null;
+    var ce = 0, pe = 0, maxC = null, maxP = null;
+    chain.forEach(function (r) {
+      var co = Number((r.CE || {}).oi || 0), po = Number((r.PE || {}).oi || 0);
+      ce += co; pe += po;
+      if (!maxC || co > maxC.oi) maxC = { strike: Number(r.strikePrice), oi: co };
+      if (!maxP || po > maxP.oi) maxP = { strike: Number(r.strikePrice), oi: po };
+    });
+    if (!ce || !pe) return null;
+    return { pcr: pe / ce, callWall: maxC, putWall: maxP };
+  }
+  // Premium levels = option price re-priced at the real underlying levels.
+  // an: analyze() result, dir 'long'|'short', ctx {spot, strike, ltp, iv, T}
+  function premiumLevels(an, dir, ctx) {
+    if (!an || !an.ok || !ctx || !(ctx.iv > 0) || !(ctx.T > 0)) return null;
+    var lg = an.replay.leg, isCall = dir === 'long', sgn = isCall ? 1 : -1, rg = Math.abs(lg.target - lg.stop) ;
+    var entryU = an.replay.entry != null ? an.replay.entry : (isCall ? lg.zoneHi : lg.zoneLo);
+    var rng = lg.range || Math.abs(lg.target - entryU);
+    var px = function (u) { return bs(u, ctx.strike, ctx.T, ctx.iv, isCall); };
+    var o = { trigger: px(entryU), stop: px(lg.stop), t1: px(lg.target), t2: px(lg.target + sgn * 0.618 * rng), t3: px(lg.target + sgn * 1.0 * rng),
+      uEntry: entryU, uStop: lg.stop, uT1: lg.target, uT2: lg.target + sgn * 0.618 * rng, uT3: lg.target + sgn * 1.0 * rng };
+    // scale to the real traded price so levels line up with what the chain quotes
+    var model = px(ctx.spot), k = (ctx.ltp > 0 && model > 0) ? ctx.ltp / model : 1;
+    ['trigger', 'stop', 't1', 't2', 't3'].forEach(function (n) { o[n] = o[n] * k; });
+    if (!(o.stop > 0 && o.stop < o.trigger && o.trigger < o.t1 && o.t1 < o.t2 && o.t2 < o.t3)) return null;
+    o.iv = ctx.iv; o.risk = o.trigger - o.stop; o.rr = (o.t1 - o.trigger) / o.risk;
+    return o;
+  }
+  function yearsTo(expiryMs, nowMs) { return Math.max(0.5 / 365, (expiryMs - nowMs) / (365 * 864e5)); }
+
+  var api = { bs: bs, impliedVol: impliedVol, chainStats: chainStats, premiumLevels: premiumLevels, yearsTo: yearsTo, analyze: analyze, backtest: backtest, checks: checks, rsi: rsi, ema: ema, supertrendDir: supertrendDir, findLeg: findLeg, replay: replay, MIN_SAMPLE: MIN_SAMPLE };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.OptionsAnalytics = api;
 })(typeof window !== 'undefined' ? window : globalThis);

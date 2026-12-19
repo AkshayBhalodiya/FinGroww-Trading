@@ -28,3 +28,15 @@ if(bt.rate!==null) assert(bt.rate>=0&&bt.rate<=100);
 const tiny=A.backtest(c,'long'); assert(tiny.rate===null,'tiny sample must not report a rate'); 
 assert(A.analyze(c.slice(0,10),'long').ok===false);
 console.log('ALL OK');
+// option pricing: put-call parity, IV round-trip, chain stats, level ordering
+{const S=100,K=100,T=0.1,r=0.065;const cp=A.bs(S,K,T,0.2,true),pp=A.bs(S,K,T,0.2,false);
+assert(Math.abs((cp-pp)-(S-K*Math.exp(-r*T)))<0.05,'parity');
+const iv=A.impliedVol(cp,S,K,T,true);assert(Math.abs(iv-0.2)<0.002,'iv '+iv);
+const st=A.chainStats([{strikePrice:90,CE:{oi:10},PE:{oi:50}},{strikePrice:110,CE:{oi:40},PE:{oi:10}}],100);
+assert(Math.abs(st.pcr-1.2)<1e-9&&st.callWall.strike===110&&st.putWall.strike===90,'chainStats');
+const an=A.analyze(c.slice(0,53),'long');
+assert(an.ok,'analyze');
+const lv=A.premiumLevels(an,'long',{spot:105,strike:105,ltp:3,iv:0.2,T:0.02});
+console.log('levels',JSON.stringify(lv));
+assert(lv&&lv.stop<lv.trigger&&lv.trigger<lv.t1&&lv.t1<lv.t2&&lv.t2<lv.t3,'ordering');}
+console.log('PRICING OK');
