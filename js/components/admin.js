@@ -19,7 +19,13 @@ const AdminController = (() => {
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  // Safe value for an inline onclick="Fn(...)" argument: a JSON string literal, HTML-escaped for the attribute.
+  function ja(v) {
+    return esc(JSON.stringify(String(v ?? "")));
   }
 
   function isSuperAdmin() {
@@ -340,11 +346,11 @@ const AdminController = (() => {
             <div style="font-size:11px;color:var(--text-dim);">${esc(f.description || '')}</div>
           </div>
           <div style="display:flex;gap:6px;align-items:center;">
-            <button type="button" class="btn btn-sm ${f.enabled ? 'btn-launch' : 'btn-outline'}" style="padding:4px 12px;font-size:11px;" onclick="AdminController.toggleFlag('${esc(f.key)}', ${!f.enabled})">
+            <button type="button" class="btn btn-sm ${f.enabled ? 'btn-launch' : 'btn-outline'}" style="padding:4px 12px;font-size:11px;" onclick="AdminController.toggleFlag(${ja(f.key)}, ${!f.enabled})">
               ${f.enabled ? 'ENABLED' : 'DISABLED'}
             </button>
-            <button type="button" class="btn btn-sm btn-outline" style="padding:4px 8px;font-size:11px;" onclick="AdminController.openFlagModal('${esc(f.key)}')" title="Edit Flag"><i class="fa-solid fa-pen"></i></button>
-            ${isSuper ? `<button type="button" class="btn btn-sm btn-outline" style="padding:4px 8px;font-size:11px;color:var(--accent-red);" onclick="AdminController.deleteFlag('${esc(f.key)}')" title="Delete Flag"><i class="fa-solid fa-trash"></i></button>` : ''}
+            <button type="button" class="btn btn-sm btn-outline" style="padding:4px 8px;font-size:11px;" onclick="AdminController.openFlagModal(${ja(f.key)})" title="Edit Flag"><i class="fa-solid fa-pen"></i></button>
+            ${isSuper ? `<button type="button" class="btn btn-sm btn-outline" style="padding:4px 8px;font-size:11px;color:var(--accent-red);" onclick="AdminController.deleteFlag(${ja(f.key)})" title="Delete Flag"><i class="fa-solid fa-trash"></i></button>` : ''}
           </div>
         </div>
       `).join("");
@@ -495,10 +501,10 @@ const AdminController = (() => {
             </td>
             <td class="td-center">
               <div class="adm-action-row">
-                <button type="button" class="btn btn-sm btn-outline" style="padding:4px 9px;font-size:11px;" onclick="AdminController.inspectUser('${esc(u.user_id)}')" title="Inspect details"><i class="fa-solid fa-eye"></i></button>
-                ${canEdit ? `<button type="button" class="btn btn-sm btn-outline" style="padding:4px 9px;font-size:11px;color:var(--accent-blue);" onclick="AdminController.openEditModal('${esc(u.user_id)}')" title="Edit user"><i class="fa-solid fa-pen"></i> Edit</button>` : ''}
-                ${canSuspend ? `<button type="button" class="btn btn-sm btn-outline" style="padding:4px 9px;font-size:11px;color:${isSusp ? 'var(--accent-green)' : 'var(--accent-gold)'};" onclick="AdminController.setStatus('${esc(u.user_id)}', '${isSusp ? 'active' : 'suspended'}')">${isSusp ? 'Activate' : 'Suspend'}</button>` : ''}
-                ${canDelete ? `<button type="button" class="btn btn-sm btn-outline" style="padding:4px 9px;font-size:11px;color:var(--accent-red);" onclick="AdminController.deleteUser('${esc(u.user_id)}', '${esc(u.email)}')" title="Delete user"><i class="fa-solid fa-trash"></i></button>` : ''}
+                <button type="button" class="btn btn-sm btn-outline" style="padding:4px 9px;font-size:11px;" onclick="AdminController.inspectUser(${ja(u.user_id)})" title="Inspect details"><i class="fa-solid fa-eye"></i></button>
+                ${canEdit ? `<button type="button" class="btn btn-sm btn-outline" style="padding:4px 9px;font-size:11px;color:var(--accent-blue);" onclick="AdminController.openEditModal(${ja(u.user_id)})" title="Edit user"><i class="fa-solid fa-pen"></i> Edit</button>` : ''}
+                ${canSuspend ? `<button type="button" class="btn btn-sm btn-outline" style="padding:4px 9px;font-size:11px;color:${isSusp ? 'var(--accent-green)' : 'var(--accent-gold)'};" onclick="AdminController.setStatus(${ja(u.user_id)}, '${isSusp ? 'active' : 'suspended'}')">${isSusp ? 'Activate' : 'Suspend'}</button>` : ''}
+                ${canDelete ? `<button type="button" class="btn btn-sm btn-outline" style="padding:4px 9px;font-size:11px;color:var(--accent-red);" onclick="AdminController.deleteUser(${ja(u.user_id)}, ${ja(u.email)})" title="Delete user"><i class="fa-solid fa-trash"></i></button>` : ''}
               </div>
             </td>
           </tr>
@@ -671,7 +677,7 @@ const AdminController = (() => {
           <div><strong>Plan:</strong> ${esc(u.subscription_plan)}</div>
           <div><strong>Trading Profile:</strong> <strong style="color:var(--accent-blue);">${esc(u.trading_profile_name)}</strong></div>
           <div><strong>Active Sessions:</strong> ${res.active_sessions ?? 0}
-            ${(res.active_sessions ?? 0) > 0 ? `<button type="button" class="btn btn-sm btn-outline" style="padding:2px 8px;font-size:10.5px;margin-left:6px;color:var(--accent-red);" onclick="AdminController.revokeAllUserSessions('${esc(u.user_id)}')">Revoke All</button>` : ''}
+            ${(res.active_sessions ?? 0) > 0 ? `<button type="button" class="btn btn-sm btn-outline" style="padding:2px 8px;font-size:10.5px;margin-left:6px;color:var(--accent-red);" onclick="AdminController.revokeAllUserSessions(${ja(u.user_id)})">Revoke All</button>` : ''}
           </div>
         </div>
         <h4 style="color:var(--text-main);font-size:13px;margin:10px 0 6px;">Paper Trading Accounts (${pas.length})</h4>
@@ -679,7 +685,7 @@ const AdminController = (() => {
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:8px;margin-bottom:6px;flex-wrap:wrap;">
             <span><strong>${esc(pa.name)}</strong> (${esc(pa.account_id)})</span>
             <span class="mono" style="color:var(--accent-green);">Avail: ₹${Number(pa.available_balance || 0).toLocaleString("en-IN")} / Cap: ₹${Number(pa.virtual_capital || 0).toLocaleString("en-IN")}</span>
-            <button type="button" class="btn btn-sm btn-outline" style="padding:3px 9px;font-size:10.5px;" onclick="AdminController.promptPaperReset('${esc(pa.account_id)}', ${Number(pa.virtual_capital || 100000)}, '${esc(u.user_id)}')">Adjust / Reset</button>
+            <button type="button" class="btn btn-sm btn-outline" style="padding:3px 9px;font-size:10.5px;" onclick="AdminController.promptPaperReset(${ja(pa.account_id)}, ${Number(pa.virtual_capital || 100000)}, ${ja(u.user_id)})">Adjust / Reset</button>
           </div>
         `).join("") || '<div style="color:var(--text-dim);">None provisioned yet.</div>'}
         <h4 style="color:var(--text-main);font-size:13px;margin:12px 0 6px;">Recent Login Events</h4>
@@ -765,7 +771,7 @@ const AdminController = (() => {
             <td class="td-center" style="font-size:11px;color:var(--text-dim);">${s.last_used_at ? new Date(s.last_used_at).toLocaleString() : '-'}</td>
             <td class="td-center">
               <div class="adm-action-row">
-                <button type="button" class="btn btn-sm btn-outline" style="padding:4px 10px;font-size:11px;color:var(--accent-red);" onclick="AdminController.revokeSession('${esc(s.session_id)}')">Force Logout</button>
+                <button type="button" class="btn btn-sm btn-outline" style="padding:4px 10px;font-size:11px;color:var(--accent-red);" onclick="AdminController.revokeSession(${ja(s.session_id)})">Force Logout</button>
               </div>
             </td>
           </tr>
@@ -831,8 +837,8 @@ const AdminController = (() => {
             <td class="td-center"><span class="adm-badge ${stCls}">${esc(s.status)}</span></td>
             <td class="td-center">
               <div class="adm-action-row">
-                <button type="button" class="btn btn-sm btn-outline" style="padding:4px 9px;font-size:11px;" onclick="AdminController.openSignalModal('${esc(s.signal_id)}')"><i class="fa-solid fa-pen"></i> Edit</button>
-                ${canDel ? `<button type="button" class="btn btn-sm btn-outline" style="padding:4px 9px;font-size:11px;color:var(--accent-red);" onclick="AdminController.deleteSignal('${esc(s.signal_id)}')"><i class="fa-solid fa-trash"></i></button>` : ''}
+                <button type="button" class="btn btn-sm btn-outline" style="padding:4px 9px;font-size:11px;" onclick="AdminController.openSignalModal(${ja(s.signal_id)})"><i class="fa-solid fa-pen"></i> Edit</button>
+                ${canDel ? `<button type="button" class="btn btn-sm btn-outline" style="padding:4px 9px;font-size:11px;color:var(--accent-red);" onclick="AdminController.deleteSignal(${ja(s.signal_id)})"><i class="fa-solid fa-trash"></i></button>` : ''}
               </div>
             </td>
           </tr>
@@ -929,8 +935,8 @@ const AdminController = (() => {
             </ul>
           </div>
           <div style="display:flex;gap:8px;justify-content:flex-end;">
-            <button type="button" class="btn btn-sm btn-outline" style="padding:4px 10px;font-size:11px;" onclick="AdminController.openPlanModal('${esc(p.plan_code)}')"><i class="fa-solid fa-pen"></i> Edit</button>
-            ${superUser && p.plan_code !== 'free' ? `<button type="button" class="btn btn-sm btn-outline" style="padding:4px 10px;font-size:11px;color:var(--accent-red);" onclick="AdminController.deletePlan('${esc(p.plan_code)}')"><i class="fa-solid fa-trash"></i></button>` : ''}
+            <button type="button" class="btn btn-sm btn-outline" style="padding:4px 10px;font-size:11px;" onclick="AdminController.openPlanModal(${ja(p.plan_code)})"><i class="fa-solid fa-pen"></i> Edit</button>
+            ${superUser && p.plan_code !== 'free' ? `<button type="button" class="btn btn-sm btn-outline" style="padding:4px 10px;font-size:11px;color:var(--accent-red);" onclick="AdminController.deletePlan(${ja(p.plan_code)})"><i class="fa-solid fa-trash"></i></button>` : ''}
           </div>
         </div>
       `).join("") || `<div style="color:var(--text-dim);">No plans configured.</div>`;
@@ -1036,7 +1042,7 @@ const AdminController = (() => {
             </div>
             <div style="font-size:12px;color:var(--text-muted);">${esc(b.message)}</div>
           </div>
-          <button type="button" class="btn btn-sm btn-outline" style="padding:4px 9px;font-size:11px;color:var(--accent-red);" onclick="AdminController.deleteBroadcast('${esc(b.broadcast_id)}')"><i class="fa-solid fa-trash"></i> Delete</button>
+          <button type="button" class="btn btn-sm btn-outline" style="padding:4px 9px;font-size:11px;color:var(--accent-red);" onclick="AdminController.deleteBroadcast(${ja(b.broadcast_id)})"><i class="fa-solid fa-trash"></i> Delete</button>
         </div>
       `).join("") || `<div style="color:var(--text-dim);font-size:12px;">No announcements sent yet.</div>`;
     } catch (_) {}
@@ -1112,7 +1118,7 @@ const AdminController = (() => {
                   <option value="medium" ${t.priority==='medium'?'selected':''}>medium</option>
                   <option value="urgent" ${t.priority==='urgent'?'selected':''}>urgent</option>
                 </select>
-                ${canDel ? `<button type="button" class="btn btn-sm btn-outline" style="padding:3px 8px;font-size:11px;color:var(--accent-red);" onclick="AdminController.deleteTicket('${esc(t.ticket_id)}')" title="Delete Ticket"><i class="fa-solid fa-trash"></i></button>` : ''}
+                ${canDel ? `<button type="button" class="btn btn-sm btn-outline" style="padding:3px 8px;font-size:11px;color:var(--accent-red);" onclick="AdminController.deleteTicket(${ja(t.ticket_id)})" title="Delete Ticket"><i class="fa-solid fa-trash"></i></button>` : ''}
               </div>
             </div>
             <div style="font-size:12px;color:var(--text-muted);margin-bottom:10px;">
@@ -1120,7 +1126,7 @@ const AdminController = (() => {
             </div>
             <div style="display:flex;gap:8px;">
               <input type="text" id="reply_${esc(t.ticket_id)}" placeholder="Type admin reply..." style="flex:1;padding:6px 10px;background:var(--bg-surface);border:1px solid var(--border-card);color:var(--text-main);border-radius:6px;font-size:12px;">
-              <button type="button" class="btn btn-sm btn-launch" onclick="AdminController.replyTicket('${esc(t.ticket_id)}', 'resolved')">Reply &amp; Resolve</button>
+              <button type="button" class="btn btn-sm btn-launch" onclick="AdminController.replyTicket(${ja(t.ticket_id)}, 'resolved')">Reply &amp; Resolve</button>
             </div>
           </div>
         `;

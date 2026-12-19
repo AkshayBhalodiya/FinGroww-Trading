@@ -7,7 +7,7 @@
 - [Live NSE Trading Arena](https://fingroww.tech/fingroww_trading_intelligence_NSE.html): live charts, indicators and a confluence score for NSE stocks and indices
 - [Options Chain and Greeks](https://fingroww.tech/options.html): open interest, PCR, implied volatility and Greeks for Nifty, Bank Nifty and stock options
 - [Today's Options Radar](https://fingroww.tech/today-options.html): 15-minute option setups using the Fibonacci golden zone, VWAP and PCR
-- [Stock Radar Scanner](https://fingroww.tech/trades.html): scanner across 500+ NSE instruments
+- [Stock Radar Scanner](https://fingroww.tech/trades.html): scanner across the NSE watchlist
 - [AI Auto Paper Trading](https://fingroww.tech/ai-auto-paper-trading.html): paper trading with ₹1,00,000 virtual money, stop-loss, targets and a daily drawdown lock
 - [AI Agent Command Center](https://fingroww.tech/ai-agents.html): specialised agents for scanning, scoring, execution and risk
 - [Signal Methodology](https://fingroww.tech/accuracy.html): how signals are scored and tested, with stated limits
