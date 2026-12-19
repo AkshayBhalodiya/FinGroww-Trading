@@ -650,7 +650,7 @@ function cardHtml(s) {
   const id = sigId(s), isBuy = String(s.signal_type).toUpperCase() === 'BUY';
   const saved = S.saved.has(id), isNew = !S.firstLoad && !S.seen.has(id);
   const setupTitle = (s.setup || 'ORB').toUpperCase();
-  const rvol = s.rvol ? esc(s.rvol) + 'x relative volume' : 'High beta';
+  const rvol = s.rvol ? esc(s.rvol) + 'x relative volume' : 'Volume n/a';
   const sub = s.name ? esc(s.name) + ' &bull; ' + esc(setupTitle) : esc(s.timeframe || '15m') + ' setup';
   return `<div class="trade-card ${isBuy ? 'is-buy' : 'is-sell'}" data-id="${esc(id)}">
     <div class="tc-meta-eyebrow"><i class="fa-solid fa-bolt"></i> 11-Skill setup${isNew ? '<span class="tc-new">NEW</span>' : ''}</div>

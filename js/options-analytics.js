@@ -241,8 +241,16 @@
     o.iv = ctx.iv; o.risk = o.trigger - o.stop; o.rr = (o.t1 - o.trigger) / o.risk;
     return o;
   }
+  function greeks(S, K, T, iv, isCall) {
+    if (!(S > 0) || !(K > 0) || !(T > 0) || !(iv > 0)) return null;
+    var sq = iv * Math.sqrt(T), d1 = (Math.log(S / K) + (RATE + iv * iv / 2) * T) / sq, d2 = d1 - sq;
+    var pdf = 0.3989423 * Math.exp(-d1 * d1 / 2), df = Math.exp(-RATE * T);
+    var delta = isCall ? ncdf(d1) : ncdf(d1) - 1;
+    var theta = (-(S * pdf * iv) / (2 * Math.sqrt(T)) + (isCall ? -RATE * K * df * ncdf(d2) : RATE * K * df * ncdf(-d2))) / 365;
+    return { delta: delta, theta: theta, vega: S * pdf * Math.sqrt(T) / 100 };
+  }
   function yearsTo(expiryMs, nowMs) { return Math.max(0.5 / 365, (expiryMs - nowMs) / (365 * 864e5)); }
 
-  var api = { bs: bs, impliedVol: impliedVol, chainStats: chainStats, premiumLevels: premiumLevels, yearsTo: yearsTo, analyze: analyze, backtest: backtest, checks: checks, rsi: rsi, ema: ema, supertrendDir: supertrendDir, findLeg: findLeg, replay: replay, MIN_SAMPLE: MIN_SAMPLE };
+  var api = { greeks: greeks, bs: bs, impliedVol: impliedVol, chainStats: chainStats, premiumLevels: premiumLevels, yearsTo: yearsTo, analyze: analyze, backtest: backtest, checks: checks, rsi: rsi, ema: ema, supertrendDir: supertrendDir, findLeg: findLeg, replay: replay, MIN_SAMPLE: MIN_SAMPLE };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.OptionsAnalytics = api;
 })(typeof window !== 'undefined' ? window : globalThis);

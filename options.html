@@ -681,16 +681,16 @@ table.chain-table tbody tr:hover {
       <div>
         <div class="sig-recommend-box" id="sigBox">
           <div class="sig-tag" id="sigTag"><i class="fa-solid fa-circle-check"></i> RECOMMENDED OPTION BUY TRADE</div>
-          <div class="sig-strike-title" id="sigStrikeTitle">NIFTY 24,700 CE</div>
+          <div class="sig-strike-title" id="sigStrikeTitle">Loading…</div>
           
           <div class="sig-price-row">
             <div>
               <span style="font-size:11px; color:var(--text-dim); text-transform:uppercase; font-weight:700">Recommended Entry LTP</span>
-              <div class="sig-entry-price"><span style="font-size:0.6em; color:var(--text-muted)">₹</span><span id="sigEntryPrice">145.50</span></div>
+              <div class="sig-entry-price"><span style="font-size:0.6em; color:var(--text-muted)">₹</span><span id="sigEntryPrice">—</span></div>
             </div>
             <div style="margin-left:auto; text-align:right">
               <span style="font-size:11px; color:var(--text-dim); text-transform:uppercase; font-weight:700">Risk : Reward</span>
-              <div style="font-size:1.3rem; font-weight:800; color:var(--accent-gold)" id="sigRrVal">1 : 2.4</div>
+              <div style="font-size:1.3rem; font-weight:800; color:var(--accent-gold)" id="sigRrVal">—</div>
             </div>
           </div>
 
@@ -698,15 +698,15 @@ table.chain-table tbody tr:hover {
           <div style="background:var(--bg-hud, rgba(23, 36, 59, 0.6)); border:1px solid var(--border-subtle); border-radius:10px; padding:10px 14px; margin:14px 0; font-size:12px; display:grid; grid-template-columns: repeat(3, 1fr); gap:10px; text-align:center">
             <div>
               <div style="font-size:10px; font-weight:800; color:var(--text-dim); text-transform:uppercase"><i class="fa-solid fa-clock" style="color: var(--accent-gold-ink, #17243B)"></i> Setup Formed</div>
-              <div style="font-size:0.95rem; font-weight:800; color:var(--text-main); font-family:var(--font-mono); margin-top:2px" id="sigFormedTime">09:35 AM</div>
+              <div style="font-size:0.95rem; font-weight:800; color:var(--text-main); font-family:var(--font-mono); margin-top:2px" id="sigFormedTime">—</div>
             </div>
             <div>
               <div style="font-size:10px; font-weight:800; color:var(--text-dim); text-transform:uppercase"><i class="fa-solid fa-bolt" style="color: var(--accent-gold-ink, #17243B)"></i> Entry Trigger</div>
-              <div style="font-size:0.95rem; font-weight:800; color: var(--accent-gold-ink, #17243B); font-family:var(--font-mono); margin-top:2px" id="sigEntryTime">09:48 AM</div>
+              <div style="font-size:0.95rem; font-weight:800; color: var(--accent-gold-ink, #17243B); font-family:var(--font-mono); margin-top:2px" id="sigEntryTime">—</div>
             </div>
             <div>
               <div style="font-size:10px; font-weight:800; color:var(--text-dim); text-transform:uppercase"><i class="fa-solid fa-flag-checkered" style="color: var(--accent-gold-ink, #17243B)"></i> Target Hit / Exit</div>
-              <div style="font-size:0.95rem; font-weight:800; color: var(--accent-gold-ink, #17243B); font-family:var(--font-mono); margin-top:2px" id="sigExitTime">10:22 AM (Target 2 Hit)</div>
+              <div style="font-size:0.95rem; font-weight:800; color: var(--accent-gold-ink, #17243B); font-family:var(--font-mono); margin-top:2px" id="sigExitTime">—</div>
             </div>
           </div>
 
@@ -714,7 +714,7 @@ table.chain-table tbody tr:hover {
           <div class="target-sl-grid">
             <div class="ts-card tgt1">
               <div class="lbl">Target 1 (+30%)</div>
-              <div class="val">₹<span id="sigT1">189.15</span></div>
+              <div class="val">₹<span id="sigT1">—</span></div>
             </div>
             <div class="ts-card tgt2">
               <div class="lbl">Target 2 (+60%)</div>
@@ -726,19 +726,12 @@ table.chain-table tbody tr:hover {
             </div>
             <div class="ts-card sl">
               <div class="lbl">Stop Loss (-25%)</div>
-              <div class="val">₹<span id="sigSL">109.10</span></div>
+              <div class="val">₹<span id="sigSL">—</span></div>
             </div>
           </div>
 
           <!-- Multi-Indicator Confluence Checklist Chips -->
-          <div style="margin-top:14px; display:flex; flex-wrap:wrap; gap:6px" id="sigConfluenceChips">
-            <span class="rule-chip"><i class="fa-solid fa-check" style="color: var(--accent-gold-ink, #17243B)"></i> Fib 0.618 Golden Zone</span>
-            <span class="rule-chip"><i class="fa-solid fa-check" style="color: var(--accent-gold-ink, #17243B)"></i> VWAP Bullish Hold</span>
-            <span class="rule-chip"><i class="fa-solid fa-check" style="color: var(--accent-gold-ink, #17243B)"></i> Supertrend Green Flip</span>
-            <span class="rule-chip"><i class="fa-solid fa-check" style="color: var(--accent-gold-ink, #17243B)"></i> CPR Central Support</span>
-            <span class="rule-chip"><i class="fa-solid fa-check" style="color: var(--accent-gold-ink, #17243B)"></i> Volume Surge 2.4x</span>
-            <span class="rule-chip"><i class="fa-solid fa-check" style="color: var(--accent-gold-ink, #17243B)"></i> RSI 64.2 Momentum</span>
-          </div>
+          <div style="margin-top:14px; display:flex; flex-wrap:wrap; gap:6px" id="sigConfluenceChips"></div>
 
           <!-- 1-Click Paper Trade Execution Button -->
           <div style="margin-top:16px;">
@@ -924,6 +917,12 @@ const state = {
 };
 
 const $ = id => document.getElementById(id);
+
+function parseExpiryMs(v) {
+  if (!v) return null;
+  const d = new Date(String(v).replace(/^Weekly \(|^Monthly \(|\)$/g, '') + ' 15:30:00 GMT+0530');
+  return isNaN(d) ? null : d.getTime();
+}
 
 function escHtml(s) {
   return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
@@ -1291,13 +1290,16 @@ async function loadOptionData(symbolChanged = false) {
     liveSpot = data.spotPrice;
   }
 
-  if (!data || !data.chain) {
-    selectedExpLabel = selectedExpLabel || expList[0].label;
-    data = genFallbackClientChain(sym, liveSpot, selectedExpLabel);
+  if (!data || !Array.isArray(data.chain) || !data.chain.length) {
+    // Never invent a chain: simulated prices could be mistaken for real ones and used to place orders.
+    state.chainData = null;
+    $("chainTableBody").innerHTML = '<tr><td colspan="9" style="padding:30px; color:var(--text-muted); text-align:center">Live option chain for ' + escHtml(sym) + ' is unavailable right now (market feed did not respond). Nothing is shown rather than made-up prices. Please try again in a moment.</td></tr>';
+    $("sigStrikeTitle").textContent = "Option chain unavailable";
+    return;
   }
 
   // When NSE Official Live returns real expiries & real contract LTPs, use them verbatim without DTE distortion
-  if (data.source === "NSE Official Live" && Array.isArray(data.expiries) && data.expiries.length) {
+  if (/Live/.test(data.source || "") && Array.isArray(data.expiries) && data.expiries.length) {
     const metaList = Array.isArray(data.expiriesMeta) && data.expiriesMeta.length
       ? data.expiriesMeta
       : data.expiries.map(x => ({ date: x, kind: "", label: x }));
@@ -1306,26 +1308,7 @@ async function loadOptionData(symbolChanged = false) {
     expSelect.value = selectedExpLabel;
   } else {
     selectedExpLabel = selectedExpLabel || expList[0].label;
-    const matchedExp = expList.find(x => x.label === selectedExpLabel) || expList[0];
-    const dteRatio = Math.sqrt(matchedExp.dte / expList[0].dte);
-
-    if (dteRatio !== 1.0 && data.chain) {
-      data.chain = data.chain.map(row => {
-        const st = row.strikePrice;
-        const spot = data.spotPrice;
-        const ceInt = Math.max(0, spot - st);
-        const peInt = Math.max(0, st - spot);
-
-        const ceExtr = Math.max(1.5, (row.CE.ltp - ceInt) * dteRatio);
-        const peExtr = Math.max(1.5, (row.PE.ltp - peInt) * dteRatio);
-
-        return {
-          ...row,
-          CE: { ...row.CE, ltp: round(ceInt + ceExtr) },
-          PE: { ...row.PE, ltp: round(peInt + peExtr) }
-        };
-      });
-    }
+    // The chain above was requested for this expiry; premiums are shown exactly as the feed returns them.
   }
 
   state.chainData = data;
@@ -1407,9 +1390,16 @@ function renderSignalRecommendation(data) {
   $("sigT3").textContent = t3;
   $("sigSL").textContent = sl;
 
-  // Greeks Estimation
-  const delta = isBullish ? "+0.54 (Call)" : isBearish ? "-0.48 (Put)" : "Net ±0.05 (Straddle)";
-  const theta = "-" + round(entryLtp * 0.05, 1) + " / day";
+  // Greeks: implied volatility is solved from the live ATM price, then Black-Scholes delta/theta (r = 6.5%)
+  let delta = "n/a", theta = "n/a";
+  try {
+    const oa = window.OptionsAnalytics, expMs = parseExpiryMs(data.selectedExpiry || data.selectedExpiryLabel);
+    if (oa && expMs && !isNeutral) {
+      const T = oa.yearsTo(expMs, Date.now()), isCall = isBullish, px = isCall ? ceLtp : peLtp;
+      const iv = oa.impliedVol(px, spot, atm, T, isCall), g = iv ? oa.greeks(spot, atm, T, iv, isCall) : null;
+      if (g) { delta = (g.delta >= 0 ? "+" : "") + g.delta.toFixed(2) + (isCall ? " (Call)" : " (Put)"); theta = round(g.theta, 1) + " / day"; }
+    }
+  } catch (e) {}
   $("cardDelta").textContent = delta;
   $("cardTheta").textContent = theta;
 
@@ -1437,58 +1427,27 @@ function renderSignalRecommendation(data) {
 
   if ($("calcLotSize")) $("calcLotSize").value = lotSize;
 
-  // Timestamps HUD (Dynamic calculation based on selected contract & live setup state)
-  const symUp = (data.symbol || "").toUpperCase();
-  const formedT = symUp.includes("NIFTY 50") || symUp === "NIFTY" ? "09:30 AM" :
-                  symUp.includes("BANK") ? "09:45 AM" :
-                  symUp.includes("SBIN") ? "09:20 AM" :
-                  symUp.includes("TATAMOTORS") ? "10:15 AM" :
-                  symUp.includes("HDFCBANK") ? "09:50 AM" : "09:35 AM";
-
+  // Timing is not tracked on this page (a chain snapshot has no history). See Today's Options for timed setups.
   const trigPx = round(entryLtp * 1.05);
-  let entryT = "Pending Trigger (Above ₹" + trigPx + ")";
-  let exitT = "Scanning Golden Zone";
-
-  if (isBullish) {
-    entryT = symUp.includes("NIFTY") ? "09:42 AM" : "09:48 AM";
-    exitT = symUp.includes("NIFTY") ? "10:22 AM (Target 2 Hit)" : "10:15 AM (Target 1 Hit)";
-  } else if (isBearish) {
-    entryT = "09:52 AM";
-    exitT = "10:30 AM (Target 1 Hit)";
-  } else {
-    entryT = "Pending Trigger";
-    exitT = "Scanning Golden Zone";
-  }
-
-  if ($("sigFormedTime")) $("sigFormedTime").textContent = formedT;
-  if ($("sigEntryTime")) $("sigEntryTime").textContent = entryT;
-  if ($("sigExitTime")) $("sigExitTime").textContent = exitT;
+  if ($("sigFormedTime")) $("sigFormedTime").textContent = "Not tracked";
+  if ($("sigEntryTime")) $("sigEntryTime").textContent = "Above ₹" + trigPx;
+  if ($("sigExitTime")) $("sigExitTime").textContent = "See levels below";
 
   // Multi-Indicator Confluence Chips
   if ($("sigConfluenceChips")) {
-    $("sigConfluenceChips").innerHTML = `
-      <span class="rule-chip"><i class="fa-solid fa-check" style="color: var(--accent-gold-ink, #17243B)"></i> Fib 0.618 Golden Zone</span>
-      <span class="rule-chip"><i class="fa-solid fa-check" style="color: var(--accent-gold-ink, #17243B)"></i> ${isBullish ? 'Above Intraday VWAP' : 'Below Intraday VWAP'}</span>
-      <span class="rule-chip"><i class="fa-solid fa-check" style="color: var(--accent-gold-ink, #17243B)"></i> ${isBullish ? 'Supertrend Green Flip' : 'Supertrend Red Flip'}</span>
-      <span class="rule-chip"><i class="fa-solid fa-check" style="color: var(--accent-gold-ink, #17243B)"></i> CPR Central Support</span>
-      <span class="rule-chip"><i class="fa-solid fa-check" style="color: var(--accent-gold-ink, #17243B)"></i> Volume Surge 2.4x</span>
-      <span class="rule-chip"><i class="fa-solid fa-check" style="color: var(--accent-gold-ink, #17243B)"></i> ${isBullish ? 'RSI 64.2 Bullish' : 'RSI 38.5 Bearish'}</span>
-    `;
+    const st = window.OptionsAnalytics ? window.OptionsAnalytics.chainStats(chain, spot) : null;
+    const chip = (ok, txt) => `<span class="rule-chip"><i class="fa-solid ${ok ? 'fa-check' : 'fa-minus'}" style="color: var(--accent-gold-ink, #17243B)"></i> ${escHtml(txt)}</span>`;
+    const list = [chip(pcr >= 1.15 || pcr <= 0.82, `PCR ${pcr}: ${pcrSentiment}`)];
+    if (st) {
+      list.push(chip(true, `Largest call OI at ${st.callWall.strike.toLocaleString("en-IN")} (resistance)`));
+      list.push(chip(true, `Largest put OI at ${st.putWall.strike.toLocaleString("en-IN")} (support)`));
+    }
+    list.push(chip(false, "Based on option-chain open interest only. For candle-based checks, open Today's Options."));
+    $("sigConfluenceChips").innerHTML = list.join("");
   }
 
-  // Live Alert Trigger (Audio chime, push notification & floating toast)
-  if (window.FinGrowwAlerts && (isBullish || isBearish)) {
-    window.FinGrowwAlerts.triggerSignal({
-      symbol: data.symbol,
-      sig: 'BUY',
-      quality: `${strikeTitle} (${data.confluenceScore || 92}%)`,
-      price: entryLtp,
-      sl: sl,
-      t1: t1,
-      t2: t2,
-      score: Math.round(data.confluenceScore || 92)
-    });
-  }
+  const rr = (t1 - entryLtp) / Math.max(0.01, entryLtp - sl);
+  if ($("sigRrVal")) $("sigRrVal").textContent = "1 : " + rr.toFixed(1);
 }
 
 function renderChainTable(data) {
@@ -1689,6 +1648,7 @@ document.addEventListener("DOMContentLoaded", () => {
   loadOptionData();
 });
 </script>
+<script src="js/options-analytics.js?v=4"></script>
 <script src="theme.js"></script>
 
 </body>
