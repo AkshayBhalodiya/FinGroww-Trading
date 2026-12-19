@@ -227,6 +227,23 @@ def v2_admin_purge_audit_logs(user):
     return jsonify(admin_service.purge_audit_logs(user, _client_ip()))
 
 
+@admin_v2_bp.get("/api/v2/admin/email/status")
+@require_any_role("super_admin")
+def v2_admin_email_status(user):
+    from backend.services import email_service
+    return jsonify({"ok": True, "status": email_service.last_status()})
+
+
+@admin_v2_bp.post("/api/v2/admin/email/test")
+@require_any_role("super_admin")
+def v2_admin_email_test(user):
+    """Sends a test mail to the signed-in super admin's own address and reports the exact result."""
+    from backend.services import email_service
+    to = (user.get("email") or "").strip()
+    ok = email_service.send_email(to, "FinGroww email test", "If you can read this, outgoing email works.", background=False)
+    return jsonify({"ok": ok, "sent_to": to, "status": email_service.last_status()}), (200 if ok else 502)
+
+
 @admin_v2_bp.get("/api/v2/admin/feature-flags")
 @require_any_role("super_admin", "admin")
 def v2_admin_get_flags(user):

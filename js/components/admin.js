@@ -103,7 +103,8 @@ const AdminController = (() => {
     if (!el) return;
     const t = lastRefreshAt ? lastRefreshAt.toLocaleTimeString("en-IN") : "...";
     el.innerHTML = `Updated ${esc(t)} &middot; auto-refresh every 30s ` +
-      `<button type="button" class="btn btn-sm btn-outline" onclick="AdminController.refreshNow()" style="margin-left:6px;"><i class="fa-solid fa-rotate"></i> Refresh</button>`;
+      `<button type="button" class="btn btn-sm btn-outline" onclick="AdminController.refreshNow()" style="margin-left:6px;"><i class="fa-solid fa-rotate"></i> Refresh</button>` +
+      (isSuperAdmin() ? `<button type="button" class="btn btn-sm btn-outline" onclick="AdminController.testEmail()" style="margin-left:6px;"><i class="fa-solid fa-envelope"></i> Test email</button>` : "");
   }
 
   async function refreshNow() {
@@ -1316,7 +1317,24 @@ const AdminController = (() => {
     }
   }
 
+  async function testEmail() {
+    toast("Sending a test email to your own address...");
+    try {
+      const res = await FinGrowwAuth.request("/api/v2/admin/email/test", { method: "POST", body: "{}" });
+      toast("Test email sent to " + (res.sent_to || "your address") + " via " + ((res.status || {}).provider_in_use || "?") + ". Check inbox and spam.", "success");
+    } catch (err) {
+      let detail = String(err.message || err);
+      try {
+        const st = await FinGrowwAuth.request("/api/v2/admin/email/status");
+        const x = st.status || {};
+        detail = (x.error || detail) + " [provider: " + (x.provider_in_use || "none") + (x.smtp_host ? ", smtp " + x.smtp_host + ":" + x.smtp_port : "") + ", sender: " + x.sender + "]";
+      } catch (_) {}
+      window.alert("Email test FAILED:\n" + detail);
+    }
+  }
+
   return {
+    testEmail,
     init,
     switchTab,
     signOut,

@@ -19,6 +19,10 @@ atexit.register(shutil.rmtree, _TEST_DATA_DIR, ignore_errors=True)
 for _name in ("MONGODB_URI", "MONGO_URL", "mongo_url", "MONGO_URI"):
     os.environ[_name] = ""
 
+# Tests must never send real email (and must behave like a machine with no mail configured).
+for _name in ("SMTP_HOST", "SMTP_USER", "SMTP_PASS", "EMAIL_API_PROVIDER", "EMAIL_API_KEY"):
+    os.environ[_name] = ""
+
 os.environ["FINGROWW_PAPER_DATASTORE_PATH"] = os.path.join(_TEST_DATA_DIR, "paper_datastore.json")
 os.environ["FINGROWW_PAPER_DB_PATH"] = os.path.join(_TEST_DATA_DIR, "paper_trading.db")
 os.environ["FINGROWW_V2_STORE_PATH"] = os.path.join(_TEST_DATA_DIR, "fingroww_v2_store.json")
