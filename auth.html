@@ -776,7 +776,7 @@
           <label for="loginEmail">Email Address</label>
           <div class="fg-input-wrap">
             <i class="fa-solid fa-envelope fg-input-icon"></i>
-            <input type="email" class="fg-input" id="loginEmail" required placeholder="trader@fingroww.tech" autocomplete="email">
+            <input type="email" class="fg-input" id="loginEmail" required placeholder="you@example.com" autocomplete="email">
           </div>
         </div>
         <div class="fg-field">
@@ -804,7 +804,7 @@
           <label for="regName">Full Name</label>
           <div class="fg-input-wrap">
             <i class="fa-solid fa-user fg-input-icon"></i>
-            <input type="text" class="fg-input" id="regName" required placeholder="Akshay Patel" autocomplete="name">
+            <input type="text" class="fg-input" id="regName" required placeholder="Your full name" autocomplete="name">
           </div>
         </div>
         <div class="fg-field">
@@ -894,7 +894,7 @@
           <label for="resetNewPw">New Password (8+ chars, letters &amp; numbers)</label>
           <div class="fg-input-wrap has-toggle">
             <i class="fa-solid fa-lock fg-input-icon"></i>
-            <input type="password" class="fg-input" id="resetNewPw" placeholder="New secure password">
+            <input type="password" class="fg-input" id="resetNewPw" minlength="8" autocomplete="new-password" placeholder="New password (at least 8 characters)">
             <button type="button" class="fg-pw-toggle" onclick="togglePwVisibility('resetNewPw', this)" aria-label="Show or hide password">
               <i class="fa-regular fa-eye"></i>
             </button>
@@ -1107,7 +1107,7 @@ function switchAuthMode(mode, btn) {
 function getSafeNextUrl() {
   try {
     const raw = new URLSearchParams(window.location.search).get("next");
-    if (raw && (raw.startsWith("/") || /^[a-zA-Z0-9_\-\.]+(\?.*)?(#.*)?$/.test(raw)) && !raw.startsWith("//")) {
+    if (raw && !raw.includes("\\") && !/[\u0000-\u001f]/.test(raw) && (raw.startsWith("/") || /^[a-zA-Z0-9_\-\.]+(\?.*)?(#.*)?$/.test(raw)) && !raw.startsWith("//")) {
       return raw;
     }
   } catch (_) {}
@@ -1218,6 +1218,9 @@ async function handleForgotPassword(e) {
 }
 
 async function handleResetPassword() {
+  const newPw = document.getElementById("resetNewPw").value;
+  if (!document.getElementById("resetTokenInput").value.trim()) return showAlert("authAlertBox", "Enter the reset token from your email first.", "error");
+  if (newPw.length < 8) return showAlert("authAlertBox", "Use at least 8 characters for the new password.", "error");
   try {
     const res = await FinGrowwAuth.request("/api/v2/auth/reset-password", {
       method: "POST",

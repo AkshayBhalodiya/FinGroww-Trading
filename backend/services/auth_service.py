@@ -14,7 +14,15 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import requests
 
+from backend import config as _config
 from backend.config import settings
+
+
+def _expose_dev_secrets() -> bool:
+    """Verification codes and reset tokens may be returned in the API response only on a local dev machine.
+
+    In production a missing SMTP setting must never turn the response into an account-takeover hole."""
+    return (not settings.SMTP_HOST) and (not _config._IS_PRODUCTION)
 from backend.database import db_manager
 from backend.security import (
     auth_rate_limiter,
@@ -341,7 +349,7 @@ def register_user(
         "user": _sanitize_user(user_doc),
     }
     # In local/dev environment expose verification OTP for easy testing when SMTP isn't configured
-    if not settings.SMTP_HOST:
+    if _expose_dev_secrets():
         resp["verification_otp_dev"] = verify_otp
     return resp
 
@@ -397,7 +405,7 @@ def resend_verification(email: str) -> Dict[str, Any]:
         },
     )
     out: Dict[str, Any] = {"ok": True, "message": "Verification code regenerated"}
-    if not settings.SMTP_HOST:
+    if _expose_dev_secrets():
         out["verification_otp_dev"] = verify_otp
     return out
 
@@ -692,7 +700,7 @@ def forgot_password(email: str, ip_address: str = "unknown") -> Dict[str, Any]:
     record_audit_log(user_doc["user_id"], user_doc.get("role", "trader"), "FORGOT_PASSWORD_REQUEST", f"users/{user_doc['user_id']}", ip_address)
 
     resp: Dict[str, Any] = {"ok": True, "message": "If an account exists for this email, a reset link has been generated."}
-    if not settings.SMTP_HOST:
+    if _expose_dev_secrets():
         resp["reset_token_dev"] = reset_token
     return resp
 

@@ -245,7 +245,7 @@ textarea.form-control { resize: vertical; min-height: 110px; }
     <div class="tag-badge">Trader Support Desk</div>
     <h1 class="hero-title">We Are Here to Help You Succeed</h1>
     <p class="hero-sub">
-      Have a question regarding our quantitative algorithm model, subscription plans, broker integration, or terminal setup? Connect directly with our market analyst desk.
+      Have a question regarding our quantitative algorithm model, subscription plans, broker integration, or terminal setup? Message the FinGroww team directly.
     </p>
   </section>
 
@@ -257,7 +257,7 @@ textarea.form-control { resize: vertical; min-height: 110px; }
         <div class="cm-icon" style="background:rgba(23, 36, 59, 0.12);border-color:rgba(23, 36, 59, 0.35);color:#17243B;"><i class="fa-brands fa-whatsapp"></i></div>
         <div class="cm-text">
           <h4>WhatsApp Trading Hotline</h4>
-          <p>Instant chat with our senior quantitative analysts during full Indian market hours.</p>
+          <p>Chat with the FinGroww team on WhatsApp during desk hours.</p>
           <p><a href="https://wa.me/917984116859?text=Hi%20FinGroww%2C%20I%20have%20a%20question%20about%20the%20platform." target="_blank">+91 79841 16859 (Akshay) (Chat on WhatsApp) →</a></p>
         </div>
       </div>
@@ -283,7 +283,7 @@ textarea.form-control { resize: vertical; min-height: 110px; }
         <div class="cm-icon">⏱️</div>
         <div class="cm-text">
           <h4>Market Desk Timings</h4>
-          <p>Monday – Saturday: 8:00 AM – 8:30 PM IST<br>Real-time trading signal desk active during full NSE sessions.</p>
+          <p>Monday – Saturday: 8:00 AM – 8:30 PM IST<br>Replies are sent during these hours.</p>
         </div>
       </div>
     </div>
@@ -291,24 +291,24 @@ textarea.form-control { resize: vertical; min-height: 110px; }
     <!-- Form -->
     <div class="form-box">
       <h3>Request a Callback or Consultation</h3>
-      <p>Submit your inquiry below. Our quantitative analyst will reach out within 15 minutes.</p>
+      <p>Fill in the form and we open WhatsApp with your message ready to send. We reply as soon as we can during desk hours.</p>
 
       <form id="contactForm" onsubmit="handleFormSubmit(event)">
         <div class="form-grid-2">
           <div class="form-group">
             <label>FULL NAME *</label>
-            <input type="text" id="name" class="form-control" placeholder="e.g. Akshay Patel" required>
+            <input type="text" id="name" class="form-control" placeholder="Your full name" required>
           </div>
           <div class="form-group">
             <label>WHATSAPP NUMBER *</label>
-            <input type="tel" id="phone" class="form-control" placeholder="+91 79841 16859 (Akshay)" required>
+            <input type="tel" id="phone" class="form-control" placeholder="10-digit mobile number" required pattern="[+0-9 ()-]{10,16}" inputmode="tel" autocomplete="tel">
           </div>
         </div>
 
         <div class="form-grid-2">
           <div class="form-group">
             <label>EMAIL ADDRESS *</label>
-            <input type="email" id="email" class="form-control" placeholder="akshay@gmail.com" required>
+            <input type="email" id="email" class="form-control" placeholder="you@example.com" autocomplete="email" required>
           </div>
           <div class="form-group">
             <label>TRADING SEGMENT</label>
@@ -463,13 +463,12 @@ function handleFormSubmit(e) {
   const seg = document.getElementById('segment').value;
   const msg = document.getElementById('message').value;
 
-  showToast(`Inquiry received, ${name}! Redirecting to WhatsApp desk...`);
-
-  setTimeout(() => {
-    const text = encodeURIComponent(`Hello FinGroww! My name is ${name} (${phone}). Segment: ${seg}. Message: ${msg || 'I want more information on FinGroww.'}`);
-    window.open(`https://wa.me/917984116859?text=${text}`, '_blank');
-    e.target.reset();
-  }, 1000);
+  const email = document.getElementById('email').value;
+  const text = encodeURIComponent(`Hello FinGroww! My name is ${name} (${phone}, ${email}). Segment: ${seg}. Message: ${msg || 'I want more information on FinGroww.'}`);
+  // Open synchronously inside the click so pop-up blockers allow it
+  const w = window.open(`https://wa.me/917984116859?text=${text}`, '_blank', 'noopener');
+  showToast(w ? 'Opening WhatsApp. Press Send there to deliver your message.' : 'Your browser blocked the WhatsApp tab. Use the WhatsApp link above to message us.');
+  if (w) e.target.reset();
 }
 </script>
 
