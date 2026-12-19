@@ -1088,7 +1088,7 @@
         <div style="font-size:1.15rem; font-weight: 800; color: var(--accent-gold-ink, #17243B); font-family:var(--font-mono); line-height:1.2; margin-top:6px" id="liveSyncStatus">
           REAL MARKET CONNECTED
         </div>
-        <div id="simBadge" role="status" style="display:none;margin-top:8px;padding:6px 10px;border-radius:10px;background:rgba(213,166,74,.2);font-size:11.5px;font-weight:700;color:var(--text-main)">Between feed syncs, prices on the cards move in small simulated steps. Tap "Sync Live Market Quotes" for real values.</div>
+        <div id="simBadge" role="status" style="display:none;margin-top:8px;padding:6px 10px;border-radius:10px;background:rgba(213,166,74,.2);font-size:11.5px;font-weight:700;color:var(--text-main)">Demo ticks are ON: premiums are moving randomly and are NOT real prices. Turn them off to see feed values.</div>
         <div style="font-size:11px; color:var(--text-muted); margin-top:6px" id="liveSyncTime">
           Last Sync: Live Quote Connected
         </div>
@@ -1243,8 +1243,8 @@
           </select>
 
           <select id="sortBy" class="filter-select" onchange="renderSetups()">
-            <option value="pnl">Sort By: Max Profit Potential</option>
-            <option value="confluence">Sort By: Setup score (illustrative)</option>
+            <option value="pnl">Sort By: Est. P&L</option>
+            <option value="confluence">Sort By: Checks passed</option>
           </select>
           <button type="button" class="btn btn-outline btn-sm" onclick="clearRadarFilters()" style="min-height:40px">Clear filters</button>
 
@@ -1252,8 +1252,8 @@
             <i class="fa-solid fa-sync"></i> <span>Sync Real Market Spot</span>
           </button>
 
-          <button type="button" class="btn-icon-toggle active" id="btnLiveSim" onclick="toggleLiveSim()">
-            <i class="fa-solid fa-satellite-dish"></i> <span>Live Engine: ON</span>
+          <button type="button" class="btn-icon-toggle" id="btnLiveSim" onclick="toggleLiveSim()" title="Moves premiums in small random steps for demo purposes. Off by default.">
+            <i class="fa-solid fa-flask"></i> <span>Demo price ticks: OFF</span>
           </button>
 
           <button type="button" class="btn-icon-toggle" id="btnAudioToggle" onclick="toggleAudioAlerts()">
@@ -1264,7 +1264,7 @@
     </div>
 
     <!-- Options Setups Grid -->
-    <div id="illusNote" role="note" style="margin:0 0 14px;padding:12px 16px;border-radius:14px;background:rgba(213,166,74,.16);border:1px solid rgba(213,166,74,.4);font-size:13px;line-height:1.5;color:var(--text-main)"><strong>How to read these cards.</strong> Strikes, premiums and the stop-loss / target levels come from live prices and fixed Fibonacci ratios. The indicator readings, scores, R:R and "completed" outcomes shown are <strong>illustrative examples, not measured results</strong>. Never treat them as a win rate or a promise of profit.</div>
+    <div id="illusNote" role="note" style="margin:0 0 14px;padding:12px 16px;border-radius:14px;background:rgba(213,166,74,.16);border:1px solid rgba(213,166,74,.4);font-size:13px;line-height:1.5;color:var(--text-main)"><strong>How these cards are built.</strong> Setup state, indicator checks and the <em>past hit rate</em> are computed from the underlying's real 15-minute candles. The hit rate replays the same rule over the last month (target reached before the stop) and is shown only when there are at least 5 past trades; it is history, not a forecast. Premium trigger, stop-loss and targets use fixed ratios on the option price (+5/6%, -18/20%, Fibonacci extensions), and "est. P&amp;L" assumes the option moves about half as much as the underlying. Practice only, not advice.</div>
         <div class="options-grid" id="optionsGrid">
       <!-- Dynamic Option Cards Rendered Here -->
     </div>
@@ -1512,6 +1512,7 @@
 
 <script src="theme.js"></script>
 <script src="api.js"></script>
+<script src="js/options-analytics.js?v=1"></script>
 <!-- Global Master Footer -->
 <footer class="site-footer" id="mainFooter">
   <div class="container">
@@ -1652,7 +1653,7 @@ const CONTRACT_SPECS = [
 let OPTION_SETUPS = [];
 let selectedTradeIds = JSON.parse(localStorage.getItem('fingroww_selected_options') || '[]');
 let activeStateFilter = 'ALL';
-let isLiveSimActive = true;
+let isLiveSimActive = false;
 let isAudioAlertOn = true;
 let simTimer = null;
 let visibleCards = 12;
@@ -1671,10 +1672,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   restoreRadarFilters();
   await fetchRealLiveData();
 
-  // Start live tick loop only if market is open or simulation enabled
   if (isLiveSimActive) {
     startLiveSim();
   }
+  setInterval(() => { if (!document.hidden && !isLiveSimActive && checkMarketOpenStatus()) fetchRealLiveData(true); }, 120000);
 });
 
 async function fetchWithTimeout(url, options = {}, timeoutMs = 2500) {
@@ -1779,11 +1780,31 @@ async function fetchSpotPriceForSymbol(spec) {
     }
   } catch(e){}
 
-  return { price: spec.defaultSpot, pChange: 0.85, prevClose: spec.defaultSpot };
+  return { price: spec.defaultSpot, pChange: 0, prevClose: spec.defaultSpot, fallback: true };
+}
+
+// 15-minute candles of the underlying (real), cached for 4 minutes
+const _candleCache = {};
+async function fetchCandles(spec) {
+  const hit = _candleCache[spec.nseSym];
+  if (hit && Date.now() - hit.at < 240000) return hit.rows;
+  for (const host of BACKEND_HOSTS) {
+    try {
+      const res = await fetchWithTimeout(`${host}/api/chart?symbol=${encodeURIComponent(spec.nseSym)}&interval=15m`, {}, 6000);
+      if (res.ok) {
+        const j = await res.json();
+        const rows = (j && j.data || []).filter(r => r && r.c > 0 && r.t);
+        if (rows.length >= 30) { _candleCache[spec.nseSym] = { at: Date.now(), rows }; return rows; }
+      }
+    } catch (e) {}
+  }
+  return null;
 }
 
 // Main Real Market Sync Function
-async function fetchRealLiveData() {
+function setTickText(id, v) { const el = document.getElementById(id); if (el) el.textContent = v; }
+
+async function fetchRealLiveData(silent) {
   const syncStatusEl = document.getElementById('liveSyncStatus');
   const syncTimeEl = document.getElementById('liveSyncTime');
   const marketPillEl = document.getElementById('marketStatusPill');
@@ -1803,6 +1824,7 @@ async function fetchRealLiveData() {
 
   try {
     let liveSetups = [];
+    const skippedSpecs = [];
 
     for (const spec of CONTRACT_SPECS) {
       const [q, liveOc] = await Promise.all([
@@ -1815,195 +1837,101 @@ async function fetchRealLiveData() {
         : ((liveOc && liveOc.selectedExpiry) ? liveOc.selectedExpiry : formatDynamicFallbackExpiry(spec));
       
       // Update global header ticker
-      if (spec.symbol === "RELIANCE") document.getElementById('tickRel').textContent = `₹${spotPrice.toFixed(2)}`;
-      if (spec.symbol === "NIFTY 50") document.getElementById('tickNifty').textContent = spotPrice.toLocaleString();
-      if (spec.symbol === "BANK NIFTY") document.getElementById('tickBank').textContent = spotPrice.toLocaleString();
-      if (spec.symbol === "HDFCBANK") document.getElementById('tickHdfc').textContent = `₹${spotPrice.toFixed(2)}`;
-      if (spec.symbol === "SBIN") document.getElementById('tickSbin').textContent = `₹${spotPrice.toFixed(2)}`;
+      if (spec.symbol === "RELIANCE") setTickText('tickRel', `₹${spotPrice.toFixed(2)}`);
+      if (spec.symbol === "NIFTY 50") setTickText('tickNifty', spotPrice.toLocaleString());
+      if (spec.symbol === "BANK NIFTY") setTickText('tickBank', spotPrice.toLocaleString());
+      if (spec.symbol === "HDFCBANK") setTickText('tickHdfc', `₹${spotPrice.toFixed(2)}`);
+      if (spec.symbol === "SBIN") setTickText('tickSbin', `₹${spotPrice.toFixed(2)}`);
 
-      // Calculate exact ATM Strike Price
-      let atmStrike = Math.round(spotPrice / spec.strikeStep) * spec.strikeStep;
+      if (q.fallback && !(liveOc && liveOc.spotPrice > 0)) { skippedSpecs.push(spec.symbol); continue; }
+      const candles = await fetchCandles(spec);
+      if (!candles || typeof OptionsAnalytics === 'undefined') { skippedSpecs.push(spec.symbol); continue; }
+      const analyses = { CE: OptionsAnalytics.analyze(candles, 'long'), PE: OptionsAnalytics.analyze(candles, 'short') };
 
-      // CE Call Option Premium: prefer exact live NSE option chain LTP
-      const ceStrike = atmStrike;
-      const liveCeLtp = findOptionChainLtp(liveOc, ceStrike, "CE");
-      const ceIntrins = Math.max(0, spotPrice - ceStrike);
-      const ceExtrins = spec.kind === 'index' ? 95.0 : Math.max(3.5, spotPrice * 0.015);
-      const ceLtp = liveCeLtp !== null ? liveCeLtp : parseFloat((ceIntrins + ceExtrins).toFixed(2));
-      const ceTrig = parseFloat((ceLtp * 1.05).toFixed(2));
-      const ceSl = parseFloat((ceLtp * 0.82).toFixed(2));
-      const ceT1 = parseFloat((ceTrig + (ceTrig - ceSl) * 1.618).toFixed(2));
-      const ceT2 = parseFloat((ceTrig + (ceTrig - ceSl) * 2.618).toFixed(2));
-      const ceT3 = parseFloat((ceTrig + (ceTrig - ceSl) * 3.618).toFixed(2));
-
-      // Compute Fibonacci Golden Zone levels
-      const fibGz50 = parseFloat((ceLtp * 0.98).toFixed(2));
-      const fibGz618 = parseFloat((ceTrig).toFixed(2));
-
-      // Determine state and realistic timestamps dynamically
-      let ceState = "WAIT";
-      let ceFormed = "09:35 AM";
-      let ceEntry = "Pending Trigger";
-      let ceExit = "Pending Entry";
-
-      if (spec.symbol === "RELIANCE" || spec.symbol === "HDFCBANK") {
-        ceState = "WAIT";
-        ceEntry = "Pending Trigger (Above ₹" + ceTrig + ")";
-        ceExit = "Scanning Golden Zone";
-      } else if (spec.symbol === "NIFTY 50") {
-        ceState = "BUY";
-        ceFormed = "09:30 AM";
-        ceEntry = "09:42 AM";
-        ceExit = "Target 1 Active (Running)";
-      } else if (spec.symbol === "BANK NIFTY") {
-        ceState = "IN_PROCESS";
-        ceFormed = "09:45 AM";
-        ceEntry = "10:02 AM";
-        ceExit = "Trailing SL Active (+34.2%)";
-      } else if (spec.symbol === "SBIN") {
-        ceState = "COMPLETED";
-        ceFormed = "09:20 AM";
-        ceEntry = "09:38 AM";
-        ceExit = "Target 2 Hit @ 10:15 AM (+48.5%)";
+      const atmStrike = Math.round(spotPrice / spec.strikeStep) * spec.strikeStep;
+      for (const type of ['CE', 'PE']) {
+        const an = analyses[type];
+        if (!an.ok) continue;
+        const isCE = type === 'CE';
+        const strike = isCE ? atmStrike : atmStrike - spec.strikeStep;
+        const liveLtp = findOptionChainLtp(liveOc, strike, type);
+        const intrinsic = isCE ? Math.max(0, spotPrice - strike) : Math.max(0, strike - spotPrice);
+        const extrinsic = isCE ? (spec.kind === 'index' ? 95.0 : Math.max(3.5, spotPrice * 0.015)) : (spec.kind === 'index' ? 90.0 : Math.max(3.0, spotPrice * 0.014));
+        const ltp = liveLtp !== null ? liveLtp : parseFloat((intrinsic + extrinsic).toFixed(2));
+        const trig = parseFloat((ltp * (isCE ? 1.05 : 1.06)).toFixed(2));
+        const sl = parseFloat((ltp * (isCE ? 0.82 : 0.80)).toFixed(2));
+        const risk = trig - sl;
+        const t1 = parseFloat((trig + risk * 1.618).toFixed(2));
+        const t2 = parseFloat((trig + risk * 2.618).toFixed(2));
+        const t3 = parseFloat((trig + risk * 3.618).toFixed(2));
+        const rp = an.replay, bt = an.backtest;
+        const passed = an.checks.filter(c => c.status === 'PASS');
+        const fibRow = { name: 'Fibonacci Golden Zone (underlying)', val: `${rp.leg.zoneLo.toFixed(2)} - ${rp.leg.zoneHi.toFixed(2)}`, status: rp.entryAt ? 'PASS' : 'FAIL', detail: rp.entryAt ? `Pulled back into the 0.5-0.618 zone and closed back out at ${rp.entryAt}` : 'Waiting for a pullback into the zone with a confirming close' };
+        const movePts = rp.entryAt ? an.underlyingMovePts : 0;
+        const estPnl = parseFloat((0.5 * movePts * spec.lot).toFixed(2));
+        liveSetups.push({
+          id: `${spec.nseSym.toLowerCase()}-${strike}-${type.toLowerCase()}`,
+          symbol: `${spec.symbol} ${strike.toLocaleString()} ${type}`,
+          underlying: spec.symbol,
+          expiry: liveExpiry,
+          optionType: type,
+          kind: spec.kind,
+          lotSize: spec.lot,
+          spotPrice: spotPrice,
+          premiumIsEstimate: liveLtp === null,
+          currentPremium: ltp,
+          initialPremium: ltp,
+          triggerPrice: trig,
+          stopLoss: sl,
+          target1: t1,
+          target2: t2,
+          target3: t3,
+          rrRatio: `1:${((t1 - trig) / risk).toFixed(1)}`,
+          confluenceScore: an.score.pct,
+          checksPassed: an.score.passed,
+          checksTotal: an.score.total,
+          winRate: bt.rate,
+          winSample: bt.n,
+          avgR: bt.avgR,
+          fibGoldenZone: { low: sl, gz50: parseFloat((ltp * 0.98).toFixed(2)), gz618: trig, high: t1 },
+          rulesMet: passed.map(c => `${c.name}: ${c.val}`),
+          indicatorsMatrix: [fibRow].concat(an.checks),
+          setupFormedTime: rp.formed,
+          entryTriggerTime: rp.entryAt || 'Pending pullback into zone',
+          targetHitTime: rp.state === 'COMPLETED' ? `Swing target reached @ ${rp.exitAt}` : rp.state === 'CANCELLED' ? `Stop level broken @ ${rp.exitAt}` : (rp.entryAt ? 'Target active' : 'Scanning golden zone'),
+          state: rp.state,
+          completedTarget: rp.state === 'COMPLETED' ? 'Underlying reached its swing target' : null,
+          cancelReason: rp.reason,
+          pnlPercent: rp.entryAt ? parseFloat(an.underlyingMovePct.toFixed(2)) : 0,
+          pnlPerLot: estPnl,
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        });
       }
-
-      liveSetups.push({
-        id: `${spec.nseSym.toLowerCase()}-${ceStrike}-ce`,
-        symbol: `${spec.symbol} ${ceStrike.toLocaleString()} CE`,
-        underlying: spec.symbol,
-        expiry: liveExpiry,
-        optionType: "CE",
-        kind: spec.kind,
-        lotSize: spec.lot,
-        spotPrice: spotPrice,
-        currentPremium: ceLtp,
-        initialPremium: ceState === 'WAIT' ? ceLtp : parseFloat((ceLtp * 0.88).toFixed(2)),
-        triggerPrice: ceTrig,
-        stopLoss: ceSl,
-        target1: ceT1,
-        target2: ceT2,
-        target3: ceT3,
-        rrRatio: "1:3.2",
-        confluenceScore: parseFloat((94.5).toFixed(1)),
-        winRate: parseFloat((92.8).toFixed(1)),
-        fibGoldenZone: { low: ceSl, gz50: fibGz50, gz618: fibGz618, high: ceT1 },
-        rulesMet: [
-          "Fib 0.618 Golden Zone",
-          "VWAP Bullish Hold",
-          "Supertrend Green Flip",
-          "CPR Central Support",
-          "Volume Surge 2.4x",
-          "RSI 64.2 Momentum"
-        ],
-        indicatorsMatrix: [
-          { name: "Fibonacci Retracement", val: "0.618 Ratio Hold", status: "PASS", detail: `Holding 0.618 Golden Ratio @ ₹${fibGz618}` },
-          { name: "VWAP Intraday Alignment", val: "Price > VWAP", status: "PASS", detail: "Spot Trading Above VWAP Line" },
-          { name: "Supertrend (7, 3)", val: "Bullish Green", status: "PASS", detail: "Supertrend Buy Trend Signal Active" },
-          { name: "Central Pivot Range (CPR)", val: "Above TC Pivot", status: "PASS", detail: "Trading Above Top Central Pivot" },
-          { name: "Volume Expansion", val: "2.4x Volume Surge", status: "PASS", detail: "Institutional Volume > 20-period MA" },
-          { name: "RSI Momentum (14)", val: "RSI 64.2", status: "PASS", detail: "RSI Above 55 Bullish Threshold" },
-          { name: "Open Interest & PCR", val: "PCR 1.28", status: "PASS", detail: "Call Unwinding + Heavy Put Writing" }
-        ],
-        setupFormedTime: ceFormed,
-        entryTriggerTime: ceEntry,
-        targetHitTime: ceExit,
-        state: ceState,
-        completedTarget: ceState === 'COMPLETED' ? "Target 2 Hit (+48.5%)" : null,
-        cancelReason: null,
-        pnlPercent: ceState === 'WAIT' ? 0 : parseFloat((((ceLtp - ceLtp*0.88)/(ceLtp*0.88))*100).toFixed(2)),
-        pnlPerLot: ceState === 'WAIT' ? 0 : parseFloat(((ceLtp - ceLtp*0.88) * spec.lot).toFixed(2)),
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-      });
-
-      // PE Put Option Setup: prefer exact live NSE option chain LTP
-      const peStrike = atmStrike - spec.strikeStep;
-      const livePeLtp = findOptionChainLtp(liveOc, peStrike, "PE");
-      const peIntrins = Math.max(0, peStrike - spotPrice);
-      const peExtrins = spec.kind === 'index' ? 90.0 : Math.max(3.0, spotPrice * 0.014);
-      const peLtp = livePeLtp !== null ? livePeLtp : parseFloat((peIntrins + peExtrins).toFixed(2));
-      const peTrig = parseFloat((peLtp * 1.06).toFixed(2));
-      const peSl = parseFloat((peLtp * 0.80).toFixed(2));
-      const peT1 = parseFloat((peTrig + (peTrig - peSl) * 1.618).toFixed(2));
-      const peT2 = parseFloat((peTrig + (peTrig - peSl) * 2.618).toFixed(2));
-
-      let peState = spec.symbol === "TATAMOTORS" ? "CANCELLED" : "WAIT";
-      let peFormed = "10:15 AM";
-      let peEntry = peState === 'CANCELLED' ? "10:28 AM" : "Pending Trigger";
-      let peExit = peState === 'CANCELLED' ? "SL Broken @ 10:45 AM (-20.0%)" : "Scanning Golden Zone";
-
-      liveSetups.push({
-        id: `${spec.nseSym.toLowerCase()}-${peStrike}-pe`,
-        symbol: `${spec.symbol} ${peStrike.toLocaleString()} PE`,
-        underlying: spec.symbol,
-        expiry: liveExpiry,
-        optionType: "PE",
-        kind: spec.kind,
-        lotSize: spec.lot,
-        spotPrice: spotPrice,
-        currentPremium: peLtp,
-        initialPremium: peLtp,
-        triggerPrice: peTrig,
-        stopLoss: peSl,
-        target1: peT1,
-        target2: peT2,
-        target3: parseFloat((peTrig + (peTrig - peSl) * 3.618).toFixed(2)),
-        rrRatio: "1:2.9",
-        confluenceScore: parseFloat((88.5).toFixed(1)),
-        winRate: parseFloat((89.0).toFixed(1)),
-        fibGoldenZone: { low: peSl, gz50: parseFloat((peLtp * 0.97).toFixed(2)), gz618: peTrig, high: peT1 },
-        rulesMet: [
-          "Fib 0.50 Reversal Zone",
-          "Below Intraday VWAP",
-          "Supertrend Red Flip",
-          "CPR Resistance Rejection",
-          "RSI 38.5 Bearish"
-        ],
-        indicatorsMatrix: [
-          { name: "Fibonacci Retracement", val: "0.500 Level Rejection", status: "PASS", detail: "Rejection at 0.50 Fib Ratio" },
-          { name: "VWAP Intraday Alignment", val: "Price < VWAP", status: "PASS", detail: "Spot Trading Below VWAP Line" },
-          { name: "Supertrend (7, 3)", val: "Bearish Red", status: "PASS", detail: "Supertrend Sell Trend Signal" },
-          { name: "Central Pivot Range (CPR)", val: "Below BC Pivot", status: "PASS", detail: "Trading Below Bottom Central Pivot" },
-          { name: "Volume Expansion", val: "1.9x Volume Surge", status: "PASS", detail: "Put Buying Volume Surge" },
-          { name: "RSI Momentum (14)", val: "RSI 38.5", status: "PASS", detail: "RSI Below 45 Bearish Threshold" },
-          { name: "Open Interest & PCR", val: "PCR 0.72", status: "FAIL", detail: "Put Unwinding Pressure" }
-        ],
-        setupFormedTime: peFormed,
-        entryTriggerTime: peEntry,
-        targetHitTime: peExit,
-        state: peState,
-        completedTarget: null,
-        cancelReason: peState === 'CANCELLED' ? `Out of Golden Zone (SL Broken @ ₹${peSl})` : null,
-        pnlPercent: peState === 'CANCELLED' ? -20.0 : 0,
-        pnlPerLot: peState === 'CANCELLED' ? -parseFloat((peLtp * 0.20 * spec.lot).toFixed(2)) : 0,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-      });
     }
 
     OPTION_SETUPS = liveSetups;
 
-    // Sync active options setups with MongoDB backend
+    // Record fresh triggers once per day (real, computed values only)
     try {
-      const activeOptions = liveSetups.filter(s => s.state === 'BUY' || s.state === 'IN_PROCESS');
-      for (const ao of activeOptions.slice(0, 2)) {
+      const todayKey = new Date().toISOString().slice(0, 10);
+      const sent = JSON.parse(localStorage.getItem('fg_opt_posted') || '{}');
+      const fresh = liveSetups.filter(x => (x.state === 'BUY' || x.state === 'IN_PROCESS') && sent[x.id] !== todayKey && x.confluenceScore != null);
+      for (const ao of fresh.slice(0, 2)) {
+        sent[ao.id] = todayKey;
         fetch(BACKEND_HOSTS[0] + "/api/signals", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            symbol: ao.symbol,
-            category: "index options",
-            signal_type: "BUY",
-            entry_price: ao.currentPremium,
-            stop_loss: ao.stopLoss,
-            target_1: ao.target1,
-            target_2: ao.target2,
-            confidence_score: ao.confluenceScore,
-            setup: "fib_golden_zone",
-            setup_desc: "0.618 Fibonacci Golden Zone Reversal with VWAP hold",
+            symbol: ao.symbol, category: "index options", signal_type: "BUY",
+            entry_price: ao.currentPremium, stop_loss: ao.stopLoss, target_1: ao.target1, target_2: ao.target2,
+            confidence_score: ao.confluenceScore, setup: "fib_golden_zone",
+            setup_desc: `Fibonacci golden-zone pullback on ${ao.underlying}; ${ao.checksPassed} of ${ao.checksTotal} indicator checks pass`,
             timeframe: "15m"
           })
-        }).catch(()=>{});
+        }).catch(() => {});
       }
-    } catch(e){}
+      localStorage.setItem('fg_opt_posted', JSON.stringify(sent));
+    } catch (e) {}
 
     const closedBanner = document.getElementById('marketClosedAlertBanner');
     if (closedBanner) {
@@ -2011,8 +1939,9 @@ async function fetchRealLiveData() {
     }
 
     if (syncTimeEl) syncTimeEl.textContent = `Last Sync: ${new Date().toLocaleTimeString()}`;
-    showToast(`✅ Synced Real Market Quotes (${marketOpen ? 'Live Market' : 'Last Closing Price'})!`);
-  } catch (err) {}
+    if (!silent) showToast(liveSetups.length ? `✅ Synced market data (${marketOpen ? 'live market' : 'last close'}). ${liveSetups.length} setups from real candles.` : 'Synced. No contract has a valid setup right now.');
+    window._skippedSpecs = skippedSpecs;
+  } catch (err) { window._err = String((err && err.stack) || err); console.error('Options radar sync failed:', err); }
 
   renderSetups();
   updateMetricsDeck();
@@ -2083,12 +2012,12 @@ function startLiveSim() {
             window.FinGrowwAlerts.triggerSignal({
               symbol: setup.underlying || setup.symbol,
               sig: 'BUY',
-              quality: `${setup.confluenceScore || 88}% Golden Zone`,
+              quality: `${setup.checksPassed} of ${setup.checksTotal} checks`,
               price: setup.currentPremium,
               sl: setup.stopLoss,
               t1: setup.target1,
               t2: setup.target2,
-              score: Math.round(setup.confluenceScore || 88)
+              score: Math.round(setup.confluenceScore || 0)
             });
           }
         }
@@ -2123,15 +2052,15 @@ function toggleLiveSim() {
   const btn = document.getElementById('btnLiveSim');
   if (isLiveSimActive) {
     btn.classList.add('active');
-    btn.innerHTML = `<i class="fa-solid fa-satellite-dish"></i> <span>Live Engine: ON</span>`;
+    btn.innerHTML = `<i class="fa-solid fa-flask"></i> <span>Demo price ticks: ON</span>`;
     startLiveSim();
-    showToast('Real-time Options Engine Started');
+    showToast('Demo ticks ON: premiums now move randomly. Not real prices.');
     renderSetups();
   } else {
     btn.classList.remove('active');
-    btn.innerHTML = `<i class="fa-solid fa-pause"></i> <span>Live Engine: PAUSED</span>`;
+    btn.innerHTML = `<i class="fa-solid fa-flask"></i> <span>Demo price ticks: OFF</span>`;
     clearInterval(simTimer);
-    showToast('Engine Paused');
+    showToast('Demo ticks OFF');
     renderSetups();
   }
 }
@@ -2201,8 +2130,8 @@ function renderSetups() {
   // Sorting
   filtered.sort((a, b) => {
     if (sortBy === 'accuracy') return b.winRate - a.winRate;
-    if (sortBy === 'pnl') return b.pnlPerLot - a.pnlPerLot;
-    if (sortBy === 'confluence') return b.confluenceScore - a.confluenceScore;
+    if (sortBy === 'pnl') return (b.pnlPerLot || 0) - (a.pnlPerLot || 0);
+    if (sortBy === 'confluence') return (b.confluenceScore || 0) - (a.confluenceScore || 0);
     return 0;
   });
 
@@ -2211,7 +2140,7 @@ function renderSetups() {
       <div style="grid-column: 1/-1; text-align: center; padding: 60px 20px; background: var(--bg-card); border: 1px dashed var(--border-card); border-radius: 16px;">
         <i class="fa-solid fa-filter-circle-xmark" style="font-size: 36px; color: var(--text-dim); margin-bottom: 12px;"></i>
         <h3 style="font-size: 1.2rem; font-weight: 800; margin-bottom: 6px;">No Option Setups Found</h3>
-        <p style="color: var(--text-muted); font-size: 13px;">Try relaxing your search or state filters to view available Golden Zone setups.</p>
+        <p style="color: var(--text-muted); font-size: 13px;">Either your filters are too narrow, or no contract has a valid Fibonacci golden-zone setup in the latest candles. The radar only lists setups it can compute from real data.</p>
       </div>
     `;
     return;
@@ -2236,13 +2165,13 @@ function renderSetups() {
     } else if (setup.state === 'IN_PROCESS') {
       const pnlColor = setup.pnlPercent >= 0 ? '#D5A64A' : '#64748B';
       stateBadgeHtml = `<span class="state-indicator-badge in_process"><i class="fa-solid fa-chart-line"></i> IN-PROCESS</span>`;
-      stateBannerHtml = `<div class="card-state-banner in_process"><span>🔄 TRADE LIVE RUNNING</span> <span style="color:${pnlColor}">P&L: ${setup.pnlPercent >= 0 ? '+' : ''}${setup.pnlPercent}% (+₹${setup.pnlPerLot.toLocaleString()}/lot)</span></div>`;
+      stateBannerHtml = `<div class="card-state-banner in_process"><span>🔄 TRADE LIVE RUNNING</span> <span style="color:${pnlColor}">Underlying ${setup.pnlPercent >= 0 ? '+' : ''}${setup.pnlPercent}% since entry (est. ${setup.pnlPerLot >= 0 ? '+' : ''}₹${setup.pnlPerLot.toLocaleString()}/lot)</span></div>`;
     } else if (setup.state === 'COMPLETED') {
       stateBadgeHtml = `<span class="state-indicator-badge completed"><i class="fa-solid fa-circle-check"></i> COMPLETED</span>`;
-      stateBannerHtml = `<div class="card-state-banner completed"><span>✅ ${setup.completedTarget || 'Target Hit (WIN 🎯)'}</span> <span>Locked: +₹${setup.pnlPerLot.toLocaleString()}/lot</span></div>`;
+      stateBannerHtml = `<div class="card-state-banner completed"><span>✅ ${setup.completedTarget || 'Swing target reached'}</span> <span>est. ${setup.pnlPerLot >= 0 ? '+' : ''}₹${setup.pnlPerLot.toLocaleString()}/lot</span></div>`;
     } else if (setup.state === 'CANCELLED') {
       stateBadgeHtml = `<span class="state-indicator-badge cancelled"><i class="fa-solid fa-ban"></i> CANCELLED</span>`;
-      stateBannerHtml = `<div class="card-state-banner cancelled"><span>❌ ${setup.cancelReason || 'Out of Golden Zone'}</span> <span>SL Broken</span></div>`;
+      stateBannerHtml = `<div class="card-state-banner cancelled"><span>❌ ${setup.cancelReason || 'Setup invalidated'}</span> <span>Stop level</span></div>`;
     }
 
     const progressPct = setup.state === 'WAIT' ? 35 : setup.state === 'BUY' ? 55 : setup.state === 'IN_PROCESS' ? 75 : setup.state === 'CANCELLED' ? 15 : 100;
@@ -2257,7 +2186,7 @@ function renderSetups() {
                 <span class="op-tag-${setup.optionType.toLowerCase()}">${setup.optionType}</span>
               </div>
               <div class="op-meta-sub">
-                Spot: ${setup.underlying} @ ₹${setup.spotPrice.toLocaleString()} • Expiry: ${setup.expiry}
+                Spot: ${setup.underlying} @ ₹${setup.spotPrice.toLocaleString()} • Expiry: ${setup.expiry}${setup.premiumIsEstimate ? ' • Premium estimated' : ''}
               </div>
             </div>
             ${stateBadgeHtml}
@@ -2285,6 +2214,14 @@ function renderSetups() {
             <div class="hud-item" style="margin-top:6px">
               <span class="h-lbl">Target 2</span>
               <span class="h-val highlight-target">₹${setup.target2.toFixed(2)}</span>
+            </div>
+            <div class="hud-item" style="margin-top:6px" title="How often the same rule reached its target before its stop on this underlying over the last month of 15-minute candles. History, not a forecast.">
+              <span class="h-lbl">Past hit rate</span>
+              <span class="h-val" style="color: var(--accent-gold-ink, #17243B)">${setup.winRate != null ? setup.winRate + '% <small style="font-weight:600">(n=' + setup.winSample + ')</small>' : 'n/a <small style="font-weight:600">(n=' + setup.winSample + ')</small>'}</span>
+            </div>
+            <div class="hud-item" style="margin-top:6px">
+              <span class="h-lbl">Checks passed</span>
+              <span class="h-val">${setup.checksPassed} of ${setup.checksTotal}</span>
             </div>
           </div>
 
@@ -2581,7 +2518,7 @@ function openFibModal(tradeId) {
       <div>
         <h2 style="font-size:1.4rem; font-weight: 800; margin:0">${s.symbol}</h2>
         <div style="font-size:12px; color:var(--text-dim); font-weight:700">
-          Spot: ${s.underlying} @ ₹${s.spotPrice.toLocaleString()} • Expiry: ${s.expiry} • Accuracy: <span style="color: var(--accent-gold-ink, #17243B)">${s.winRate}%</span>
+          Spot: ${s.underlying} @ ₹${s.spotPrice.toLocaleString()} • Expiry: ${s.expiry} • Past hit rate: <span style="color: var(--accent-gold-ink, #17243B)">${s.winRate != null ? s.winRate + "% (n=" + s.winSample + ")" : "n/a (n=" + s.winSample + ")"}</span>
         </div>
       </div>
       <span class="state-indicator-badge ${s.state.toLowerCase()}">${s.state}</span>
@@ -2646,7 +2583,7 @@ function openFibModal(tradeId) {
     </div>
 
     <!-- Multi-Indicator Confluence Matrix -->
-    <h4 style="font-size:1rem; font-weight:800; margin-bottom:10px">📊 Multi-Indicator Master Confluence Matrix (${s.confluenceScore}% Score)</h4>
+    <h4 style="font-size:1rem; font-weight:800; margin-bottom:10px">📊 Multi-Indicator Confluence Matrix (${s.checksPassed} of ${s.checksTotal} checks pass)</h4>
     <div style="display:flex; flex-direction:column; gap:8px; margin-bottom:20px">
       ${matrix.map(m => `
         <div style="background:rgba(255, 255, 255, 0.03); border:1px solid rgba(255, 255, 255, 0.08); border-radius:10px; padding:10px 14px; display:flex; align-items:center; justify-content:space-between">
