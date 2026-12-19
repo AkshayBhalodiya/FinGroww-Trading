@@ -1155,7 +1155,7 @@
         <div>
           <div class="gz-title">
             Fibonacci Golden Zone (0.50 - 0.618) Live Market Sync Engine
-            <span class="gz-badge-pill" id="marketStatusPill"><i class="fa-solid fa-circle-check"></i> Market feed synced</span>
+            <span class="gz-badge-pill" id="marketStatusPill"><i class="fa-solid fa-circle-notch"></i> Checking feed…</span>
           </div>
           <div class="gz-subtitle">
             Spot and option premiums come from market feeds. When the market closes (after 03:30 PM IST), official <strong>Last Traded Closing Price</strong> is retained. When market opens next day, live quotes reset and update automatically!
@@ -1386,9 +1386,9 @@
       </div>
 
       <div style="background:rgba(213, 166, 74, 0.08); border:1px solid rgba(213, 166, 74, 0.3); border-radius:12px; padding:16px; margin-bottom:20px; font-size:13px; color:var(--text-muted); line-height:1.6">
-        <strong style="color: var(--accent-gold-ink, #17243B)">100% Real Live Market Sync Protocol:</strong><br>
+        <strong style="color: var(--accent-gold-ink, #17243B)">How the market sync works:</strong><br>
         1. <strong>Live Trading Hours (Mon-Fri 09:15 AM to 03:30 PM IST):</strong><br>
-        The system continuously fetches real-time market quotes from official NSE / Yahoo Finance endpoints, dynamically updating option premiums and Golden Zone triggers on every tick.
+        The system continuously fetches real-time market quotes from official NSE / Yahoo Finance endpoints, refreshing option premiums, indicators and Golden Zone levels about every two minutes.
         <br><br>
         2. <strong>Market Closed Hours (After 03:30 PM IST & Market Holidays):</strong><br>
         When market closes, official <strong>Last Traded Closing Prices (LTP)</strong> are locked and preserved until the next session opens.
@@ -1906,6 +1906,7 @@ async function fetchRealLiveData(silent) {
           target3: t3,
           rrRatio: `1:${((t1 - trig) / risk).toFixed(1)}`,
           levelsReal: levelsReal,
+          uStop: rp.leg.stop, uTarget: rp.leg.target, uLast: an.lastClose, dirSign: isCE ? 1 : -1,
           levelsIv: ivUsed,
           confluenceScore: an.score.pct,
           checksPassed: an.score.passed + (oiRow && oiRow.status === 'PASS' ? 1 : 0),
@@ -2194,7 +2195,12 @@ function renderSetups() {
       stateBannerHtml = `<div class="card-state-banner cancelled"><span>❌ ${setup.cancelReason || 'Setup invalidated'}</span> <span>Stop level</span></div>`;
     }
 
-    const progressPct = setup.state === 'WAIT' ? 35 : setup.state === 'BUY' ? 55 : setup.state === 'IN_PROCESS' ? 75 : setup.state === 'CANCELLED' ? 15 : 100;
+    const progressPct = (setup.uTarget != null && setup.uStop != null && setup.uTarget !== setup.uStop)
+      ? Math.max(2, Math.min(100, Math.round((setup.uLast - setup.uStop) / (setup.uTarget - setup.uStop) * 100)))
+      : 0;
+    const lvlBadge = setup.levelsReal
+      ? `<span title="Premium levels re-priced from the live option chain at the underlying's own levels" style="font-size:10px;font-weight:800;padding:2px 8px;border-radius:999px;background:rgba(213,166,74,.2);color:var(--accent-gold-ink,#17243B)">CHAIN-PRICED${setup.levelsIv ? ' · IV ' + (setup.levelsIv * 100).toFixed(0) + '%' : ''}</span>`
+      : `<span title="Live chain not available: levels use fixed % ratios" style="font-size:10px;font-weight:800;padding:2px 8px;border-radius:999px;background:rgba(100,116,139,.2);color:var(--text-muted)">RATIO ESTIMATE</span>`;
 
     return `
       <div class="op-card state-${stateClass}">
@@ -2249,7 +2255,7 @@ function renderSetups() {
           <div style="background:var(--bg-hud, rgba(23, 36, 59, 0.6)); border:1px solid var(--border-subtle); border-radius:10px; padding:8px 12px; margin:10px 0; font-size:11px; display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; text-align:center">
             <div>
               <div style="font-size:10px; font-weight:800; color:var(--text-dim); text-transform:uppercase"><i class="fa-solid fa-clock" style="color: var(--accent-gold-ink, #17243B)"></i> Formed</div>
-              <div style="font-weight:800; color:var(--text-main); font-family:var(--font-mono); margin-top:2px">${setup.setupFormedTime || '09:35 AM'}</div>
+              <div style="font-weight:800; color:var(--text-main); font-family:var(--font-mono); margin-top:2px">${setup.setupFormedTime || '—'}</div>
             </div>
             <div>
               <div style="font-size:10px; font-weight:800; color:var(--text-dim); text-transform:uppercase"><i class="fa-solid fa-bolt" style="color: var(--accent-gold-ink, #17243B)"></i> Entry</div>
@@ -2263,9 +2269,9 @@ function renderSetups() {
 
           <div class="mini-fib-container">
             <div class="fib-bar-label">
-              <span>Fib 0.0 (SL)</span>
-              <span style="color: var(--accent-gold-ink, #17243B); font-weight: 800">0.50 - 0.618 GOLDEN ZONE</span>
-              <span>Target 1.618</span>
+              <span>Stop ${setup.uStop != null ? setup.uStop.toFixed(1) : ''}</span>
+              <span style="color: var(--accent-gold-ink, #17243B); font-weight: 800">Underlying now ${setup.uLast != null ? setup.uLast.toFixed(1) : ''} ${lvlBadge}</span>
+              <span>Target ${setup.uTarget != null ? setup.uTarget.toFixed(1) : ''}</span>
             </div>
             <div class="fib-progress-track">
               <div class="fib-progress-fill ${stateClass}" style="width: ${progressPct}%"></div>
