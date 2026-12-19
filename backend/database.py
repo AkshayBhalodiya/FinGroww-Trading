@@ -593,7 +593,7 @@ class DatabaseManager:
                 "billing_cycle": "monthly",
                 "features": [
                     "Everything in Free Plan",
-                    "4-Agent Autonomous Algo Trading Swarm",
+                    "12-Agent Autonomous AI Trading Swarm",
                     "Zerodha, Angel One, Upstox & Dhan Live Webhooks",
                     "Multiple Virtual Paper Accounts",
                     "Exact Entry, SL, Target 1 & Target 2 Guidance",
