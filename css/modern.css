@@ -275,3 +275,124 @@ footer.site-footer .footer-brand p { color: #C9D1DD !important; }
 .filter-btn.active, .strike-badge-atm, .count-badge, .paper-ws-tab.active span, .paper-ws-tab.active { color: #17243B !important; }
 .btn-launch span, .btn-gradient-gold span { color: #17243B !important; }
 .stream-type.st-sys { color: #CBD5E1 !important; }
+
+/* =====================================================================
+   Header redesign for large screens (all pages).
+   Apple-style global bar: logo left, quiet centred links, calm actions on the right.
+   Height stays 68px so sticky bars below the header keep their offsets.
+   ===================================================================== */
+@media (min-width: 1200px) {
+  header.site-header {
+    background: color-mix(in srgb, var(--header-bg, #fff) 82%, transparent);
+    backdrop-filter: saturate(180%) blur(24px);
+    -webkit-backdrop-filter: saturate(180%) blur(24px);
+    border-bottom: 1px solid var(--border-subtle);
+  }
+  header.site-header .container.nav-wrap,
+  header.site-header .nav-wrap {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    height: 68px;
+    max-width: 1560px;
+    padding: 0 32px;
+    gap: 16px;
+  }
+  header.site-header .brand { justify-self: start; }
+  header.site-header .brand-logo-img { height: 36px; }
+
+  /* Centre: links as quiet text, with a gold underline on the current page */
+  header.site-header .nav-links { justify-self: center; gap: 0; min-width: 0; }
+  header.site-header .nav-links a {
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: -.005em;
+    padding: 10px 14px;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text-muted);
+    transition: color .2s, background .2s;
+  }
+  header.site-header .nav-links a i { display: none; }
+  header.site-header .nav-links a:hover { color: var(--text-main); background: rgba(127, 127, 127, .10); }
+  header.site-header .nav-links a.active { color: var(--text-main); background: transparent; font-weight: 700; }
+  header.site-header .nav-links a.active::after {
+    display: block; content: ""; position: absolute; left: 14px; right: 14px; bottom: 3px; height: 2px;
+    border-radius: 2px; background: #D5A64A;
+  }
+  [data-theme="dark"] header.site-header .nav-links a { color: rgba(245, 245, 247, .78) !important; }
+  [data-theme="dark"] header.site-header .nav-links a:hover { color: #fff !important; background: rgba(255, 255, 255, .10); }
+  [data-theme="dark"] header.site-header .nav-links a.active { color: #fff !important; background: transparent !important; }
+  header.site-header .nav-pill-free { display: inline-block; margin-left: 6px; font-size: 10px; padding: 1px 7px; }
+
+  /* Right: round icon buttons, Sign In as text, one gold pill */
+  header.site-header .nav-actions { justify-self: end; gap: 8px; }
+  header.site-header .theme-toggle-btn,
+  header.site-header .nav-alert-btn,
+  header.site-header .notif-bell-btn,
+  header.site-header .fg-cmd-trigger-pill {
+    width: 38px; height: 38px; min-width: 38px; border-radius: 50%;
+    background: transparent; border: 1px solid transparent; color: var(--text-main);
+    transition: background .2s, border-color .2s;
+  }
+  header.site-header .theme-toggle-btn:hover,
+  header.site-header .nav-alert-btn:hover,
+  header.site-header .notif-bell-btn:hover,
+  header.site-header .fg-cmd-trigger-pill:hover { background: rgba(127, 127, 127, .12); border-color: transparent; }
+  header.site-header .nav-actions .btn-outline,
+  header.site-header .nav-actions #headerAuthBtn {
+    height: 38px; padding: 0 16px; font-size: 14px; font-weight: 600;
+    border: 0; background: transparent; color: var(--text-main); border-radius: 999px;
+  }
+  header.site-header .nav-actions .btn-outline:hover { background: rgba(127, 127, 127, .12); }
+  header.site-header .nav-actions .btn-launch,
+  header.site-header .nav-actions .btn-primary {
+    height: 38px; padding: 0 20px; font-size: 14px; font-weight: 700; border-radius: 999px;
+  }
+}
+
+/* Very large screens: more air and slightly larger type */
+@media (min-width: 1600px) {
+  header.site-header .nav-wrap { max-width: 1760px; padding: 0 56px; }
+  header.site-header .nav-links a { font-size: 15px; padding: 10px 18px; }
+  header.site-header .nav-links a.active::after { left: 18px; right: 18px; }
+  header.site-header .brand-logo-img { height: 40px; }
+  header.site-header .nav-actions .btn-launch, header.site-header .nav-actions .btn-primary,
+  header.site-header .nav-actions .btn-outline, header.site-header .nav-actions #headerAuthBtn { font-size: 15px; }
+}
+
+/* Header: compact variant for 1200 to 1439px so nothing collides */
+@media (min-width: 1200px) and (max-width: 1599px) {
+  header.site-header .nav-wrap { padding: 0 24px; gap: 12px; }
+  header.site-header .nav-pill-free { display: none; }
+  header.site-header .nav-links a { font-size: 13.5px; padding: 9px 10px; }
+  header.site-header .nav-links a.active::after { left: 10px; right: 10px; }
+  header.site-header .nav-actions { gap: 4px; }
+  header.site-header .nav-actions .btn i { display: none; }
+  header.site-header .nav-actions .btn-outline, header.site-header .nav-actions #headerAuthBtn { padding: 0 12px; }
+  header.site-header .nav-actions .btn-launch, header.site-header .nav-actions .btn-primary { padding: 0 16px; }
+}
+@media (min-width: 1200px) and (max-width: 1279px) {
+  header.site-header .nav-links a { font-size: 13px; padding: 9px 7px; }
+  header.site-header .nav-links a.active::after { left: 7px; right: 7px; }
+}
+
+/* Header layout: logo on the left, every menu and action grouped on the right */
+@media (min-width: 1200px) {
+  header.site-header .container.nav-wrap,
+  header.site-header .nav-wrap { display: flex; align-items: center; justify-content: flex-start; gap: 28px; }
+  header.site-header .brand { margin-right: auto; justify-self: auto; }
+  header.site-header .nav-links { justify-self: auto; flex: 0 1 auto; }
+  header.site-header .nav-actions { justify-self: auto; margin-left: 0; padding-left: 20px; border-left: 1px solid var(--border-subtle); }
+}
+@media (min-width: 1200px) and (max-width: 1599px) { header.site-header .nav-wrap { gap: 14px; } header.site-header .nav-actions { padding-left: 12px; } }
+
+/* Full-width header: logo at the far left, all menus and actions at the far right */
+@media (min-width: 1200px) {
+  header.site-header .container.nav-wrap, header.site-header .nav-wrap { max-width: none; width: 100%; padding: 0 40px; }
+  header.site-header .nav-links { flex-shrink: 0; }
+}
+@media (min-width: 1600px) {
+  header.site-header .container.nav-wrap, header.site-header .nav-wrap { max-width: none; padding: 0 64px; gap: 36px; }
+}
+@media (min-width: 1200px) and (max-width: 1599px) { header.site-header .container.nav-wrap, header.site-header .nav-wrap { padding: 0 28px; } }
