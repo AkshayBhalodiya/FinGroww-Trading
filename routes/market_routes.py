@@ -215,6 +215,10 @@ def get_market_ticker():
 
 
 _movers_cache = {"ts": 0.0, "payload": None}
+# Last good quote per symbol. Slow quotes that finish after the response deadline still land here, so
+# breadth and the screener list do not shrink and grow between refreshes.
+_mover_quotes = {}
+_MOVER_MAX_AGE_S = 600.0
 _movers_lock = threading.Lock()
 
 _MOVERS_SECTOR_MAP = {
@@ -279,7 +283,7 @@ def get_market_movers():
                     chg = float(q.get("change") or (lp * pchg / 100.0 if pchg else 0.0))
                     vol = float(q.get("totalTradedVolume") or q.get("volume") or 0.0)
                     turnover_cr = round((lp * vol) / 1e7, 2) if vol > 0 else 0.0
-                    return {
+                    item = {
                         "symbol": sym,
                         "sector": _MOVERS_SECTOR_MAP.get(sym, "Other"),
                         "lastPrice": round(lp, 2),
@@ -291,6 +295,8 @@ def get_market_movers():
                         "turnoverCr": turnover_cr,
                         "source": q.get("source", "NSE/Yahoo Live"),
                     }
+                    _mover_quotes[sym] = (time.time(), item)
+                    return item
             except Exception:
                 pass
             return None
@@ -300,15 +306,12 @@ def get_market_movers():
         try:
             futs = [executor.submit(_fetch_mover, s) for s in _MOVERS_SECTOR_MAP.keys()]
             done, _ = concurrent.futures.wait(futs, timeout=5.0)
-            for f in done:
-                try:
-                    res = f.result()
-                    if res is not None:
-                        items.append(res)
-                except Exception:
-                    pass
         finally:
-            executor.shutdown(wait=False, cancel_futures=True)
+            # Do not cancel: quotes that are still in flight finish in the background and fill the cache.
+            executor.shutdown(wait=False)
+
+        cutoff = time.time() - _MOVER_MAX_AGE_S
+        items = [it for (ts, it) in list(_mover_quotes.values()) if ts >= cutoff]
 
         if not items and _movers_cache["payload"]:
             return jsonify(_movers_cache["payload"])
@@ -365,9 +368,10 @@ def get_market_movers():
             "top_losers": top_losers,
             "top_volume": top_volume,
             "top_sectors": top_sectors,
+            "tracked": len(_MOVERS_SECTOR_MAP),
             "stocks": sorted(items, key=lambda x: x["symbol"]),
             "updated_at": srv.get_ist_str() if hasattr(srv, "get_ist_str") else time.strftime("%H:%M:%S"),
-            **_feed_meta(items, time.time()),
+            **_feed_meta(items, sorted(ts for (ts, _it) in _mover_quotes.values() if ts >= cutoff)[len(items) // 2] if items else 0),
         }
         if items:
             _movers_cache["ts"] = time.time()
