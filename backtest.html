@@ -635,6 +635,15 @@
       </div>
     </section>
 
+    <!-- Walk-forward / out-of-sample check -->
+    <section class="chart-box" id="wfBox">
+      <div class="chart-title" style="margin-bottom:6px;">
+        <i class="fa-solid fa-forward-step" style="color:var(--accent-blue);"></i>
+        <span>Walk-forward check: does it hold up later?</span>
+      </div>
+      <div id="wfBody" style="font-size:13px;color:var(--text-muted);">Run a backtest to see how results split across time windows and market regimes.</div>
+    </section>
+
     <!-- Year-by-Year Audited Breakdown Table -->
     <section class="chart-box">
       <div class="chart-title" style="margin-bottom:6px;">
@@ -642,7 +651,7 @@
         <span>Year-by-Year Audited Performance Breakdown (2021 – 2026)</span>
       </div>
       <div style="font-size:12px;color:var(--text-muted);margin-bottom:14px;">
-        Verification that the strategy delivers high win rates across Bull, Bear, Sideways, and Volatile market regimes.
+        Results year by year on the real candles of this run. Years with few trades say little; read the trade counts.
       </div>
       
       <div class="audit-table-wrap">
@@ -959,6 +968,7 @@
 
       // Render Year Breakdown Table
       renderYearTable(res.year_breakdown || []);
+      renderWalkForward(res);
 
       // Render Trades Sample
       renderTradesSample(res.trades_sample || []);
@@ -1060,6 +1070,31 @@
           }
         }
       });
+    }
+
+    function wfEsc(v) { return String(v == null ? "" : v).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+    function wfRow(label, s) {
+      const net = Number(s.net_profit || 0), cl = net >= 0 ? "var(--accent-green)" : "var(--accent-red)";
+      return `<tr><td style="font-weight:700;">${wfEsc(label)}</td><td>${s.trades}</td><td>${s.win_rate == null ? "n/a" : s.win_rate + "%"}</td><td>${s.expectancy_inr == null ? "n/a" : "₹" + Number(s.expectancy_inr).toLocaleString("en-IN")}</td><td>${s.profit_factor == null ? "n/a" : s.profit_factor}</td><td style="font-weight:800;color:${cl}">${net >= 0 ? "+" : "-"}₹${Math.abs(net).toLocaleString("en-IN")}</td></tr>`;
+    }
+    function wfTable(rows) {
+      return `<div class="audit-table-wrap"><table class="audit-table"><thead><tr><th>Slice</th><th>Trades</th><th>Win rate</th><th>Avg per trade</th><th>Profit factor</th><th>Net</th></tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
+    }
+    function renderWalkForward(res) {
+      const el = document.getElementById("wfBody"); if (!el) return;
+      const wf = res.walk_forward || {};
+      if (!wf.available) { el.innerHTML = wfEsc(wf.reason || "Walk-forward check unavailable for this run."); return; }
+      const rows = wf.windows.map(w => wfRow(`Window ${w.window} (${w.start} to ${w.end})`, w));
+      const reg = (res.regime_breakdown || []).map(r => wfRow(r.regime, r));
+      const bh = res.buy_hold_return_pct;
+      el.innerHTML = `
+        <p style="margin:0 0 10px;font-size:14px;color:var(--text-main);"><strong>${wfEsc(wf.verdict)}</strong> ${wf.profitable_windows} of ${wf.folds} windows were profitable.</p>
+        ${wfTable([wfRow(wf.in_sample.label, wf.in_sample), wfRow(wf.out_of_sample.label, wf.out_of_sample)])}
+        <div style="font-size:12px;font-weight:800;margin:14px 0 6px;color:var(--text-main);">Five equal time windows</div>
+        ${wfTable(rows)}
+        ${reg.length ? `<div style="font-size:12px;font-weight:800;margin:14px 0 6px;color:var(--text-main);">By market regime at entry (trend versus the 50-bar average)</div>${wfTable(reg)}` : ""}
+        ${bh != null ? `<p style="margin:12px 0 0;">Buy and hold over the same candles: <strong>${bh >= 0 ? "+" : ""}${bh}%</strong>. The strategy return above is after costs and slippage, with risk sized per trade, so the two are not like for like.</p>` : ""}
+        <p style="margin:8px 0 0;font-size:12px;">${wfEsc(wf.note)} Small samples swing a lot; treat windows with few trades as noise.</p>`;
     }
 
     function renderYearTable(yearsList) {

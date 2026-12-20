@@ -14,6 +14,71 @@ from datetime import datetime, timedelta
 import fingroww_paper_engine as _core
 
 
+def _slice_stats(ts):
+    """Plain per-slice statistics (net of costs). Expectancy = average net P&L per trade in rupees."""
+    n = len(ts)
+    if not n:
+        return {"trades": 0, "win_rate": None, "net_profit": 0.0, "expectancy_inr": None, "profit_factor": None}
+    wins = [t for t in ts if t["is_win"]]
+    gp = sum(t["net_pnl"] for t in ts if t["net_pnl"] > 0)
+    gl = abs(sum(t["net_pnl"] for t in ts if t["net_pnl"] < 0))
+    net = round(sum(t["net_pnl"] for t in ts), 2)
+    return {
+        "trades": n,
+        "win_rate": round(len(wins) / n * 100, 1),
+        "net_profit": net,
+        "expectancy_inr": round(net / n, 2),
+        "profit_factor": round(gp / gl, 2) if gl > 0 else None,
+    }
+
+
+def walk_forward_report(trades, folds=5, min_trades=20, oos_share=0.4):
+    """Rolling out-of-sample check. The rules are fixed (nothing is fitted to the data), so each
+    chronological window is an honest out-of-sample test. We report each window plus an
+    earlier-60% vs later-40% comparison, and say plainly whether the result held up."""
+    n = len(trades)
+    if n < min_trades:
+        return {"available": False, "reason": f"Needs at least {min_trades} trades for a walk-forward check (this run produced {n})."}
+    size = n / folds
+    windows = []
+    for i in range(folds):
+        chunk = trades[int(round(i * size)):int(round((i + 1) * size))]
+        if not chunk:
+            continue
+        windows.append({"window": i + 1, "start": chunk[0]["date"], "end": chunk[-1]["date"], **_slice_stats(chunk)})
+    cut = int(n * (1 - oos_share))
+    ins, oos = _slice_stats(trades[:cut]), _slice_stats(trades[cut:])
+    profitable = sum(1 for w in windows if w["net_profit"] > 0)
+    ie, oe = ins["expectancy_inr"], oos["expectancy_inr"]
+    if oos["trades"] < 10:
+        verdict = "Too few later-period trades to judge."
+    elif ie is not None and oe is not None and ie > 0 and oe <= 0:
+        verdict = "The earlier edge did not hold in the later period."
+    elif ie is not None and oe is not None and ie > 0 and oe >= 0.5 * ie:
+        verdict = "Results held up in the later period."
+    elif ie is not None and oe is not None and ie > 0:
+        verdict = "Still profitable later, but clearly weaker."
+    elif oe is not None and oe > 0:
+        verdict = "Weak early, profitable later: not a stable pattern yet."
+    else:
+        verdict = "No positive edge in either period."
+    return {
+        "available": True, "folds": len(windows), "windows": windows, "profitable_windows": profitable,
+        "in_sample": {"label": "Earlier 60% of trades", **ins}, "out_of_sample": {"label": "Later 40% of trades", **oos},
+        "verdict": verdict,
+        "note": "Rules are fixed and not tuned to this data, so every window is out-of-sample. Consistency across windows matters more than the total.",
+    }
+
+
+def regime_report(trades):
+    out = []
+    for r in ("Uptrend", "Sideways", "Downtrend"):
+        ts = [t for t in trades if t.get("regime") == r]
+        if ts:
+            out.append({"regime": r, **_slice_stats(ts)})
+    return out
+
+
 class PaperTradingEngine:
     """
     AI Autonomous Paper Trading Orchestrator.
@@ -1149,6 +1214,14 @@ class PaperTradingEngine:
                 dt_str = str(dt_val)[:10] if dt_val else "2024-01-01"
             year = int(dt_str[:4]) if len(dt_str) >= 4 and dt_str[:4].isdigit() else 2024
 
+            # Market regime known at signal time (only closed bars): trend vs the 50-bar average
+            if sig["c"] > ema50 and ema21 > ema50:
+                regime_tag = "Uptrend"
+            elif sig["c"] < ema50 and ema21 < ema50:
+                regime_tag = "Downtrend"
+            else:
+                regime_tag = "Sideways"
+
             trigger = False
             side = "BUY"
 
@@ -1263,6 +1336,7 @@ class PaperTradingEngine:
                 "net_pnl": net,
                 "charges": round(total_chg, 2),
                 "exit_reason": reason,
+                "regime": regime_tag,
                 "is_win": win,
                 "strategy": strategy,
                 "return_pct": round((net / max(max_risk_inr, 1.0)) * 100, 2),
@@ -1391,6 +1465,9 @@ class PaperTradingEngine:
             "start_date": start_date_str,
             "end_date": end_date_str,
             "year_breakdown": year_breakdown,
+            "walk_forward": walk_forward_report(trades),
+            "regime_breakdown": regime_report(trades),
+            "buy_hold_return_pct": round((rows[-1]["c"] / max(rows[0]["c"], 1e-9) - 1.0) * 100, 2),
             "equity_curve": equity_curve,
             "trades_sample": trades[-25:],
             "disclaimer": "Backtested performance is simulated with slippage and charges. Past results do not guarantee future profits.",
