@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="icon" type="image/png" sizes="64x64" href="/favicon.png">
+<link rel="apple-touch-icon" href="/static/img/fingroww-favicon.png">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#F4F1EA">
+<title>Stock Analysis – Trend, Levels and Risk | FinGroww</title>
+<meta name="description" content="One page per NSE stock: daily trend and momentum, 52-week range, an intraday trade plan with its past hit rate, risks and a position-size calculator. Educational, not advice.">
+<meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1">
+<link rel="canonical" href="https://fingroww.tech/screener.html">
+
+<!-- OpenGraph / Social Tags -->
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://fingroww.tech/screener.html">
+<meta property="og:title" content="Stock Analysis – Trend, Levels and Risk">
+<meta property="og:description" content="Trend, levels, risks and position sizing for an NSE stock from live data.">
+<meta property="og:image" content="https://fingroww.tech/static/img/og-preview.png">
+<!-- CDNs: Font Awesome & AOS Animation -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="stylesheet" href="https://unpkg.com/aos@2.3.1/dist/aos.css">
+<link rel="stylesheet" href="theme.css">
+<style>
+.mp-wrap{padding-top:34px;padding-bottom:60px}
+.mp-head{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:18px}
+.mp-head h1{font-size:clamp(1.7rem,3.4vw,2.4rem);font-weight:800;letter-spacing:-.025em;color:var(--text-main);margin:0}
+.mp-head p{margin:4px 0 0;color:var(--text-muted);font-size:14px}
+.mp-card{background:var(--bg-card);border:1px solid var(--border-card);border-radius:var(--radius-lg);padding:18px 20px;box-shadow:var(--shadow-card)}
+.mp-card h2{font-size:12px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--text-dim);margin:0 0 12px}
+.mp-grid{display:grid;gap:14px;margin-bottom:14px}
+.mp-g2{grid-template-columns:1.2fr 1fr}.mp-g3{grid-template-columns:repeat(3,1fr)}.mp-g5{grid-template-columns:repeat(5,1fr)}
+@media(max-width:900px){.mp-g2,.mp-g3{grid-template-columns:1fr}.mp-g5{grid-template-columns:repeat(2,1fr)}}
+.mp-regime{font-size:1.5rem;font-weight:800;color:var(--text-main);margin:0 0 6px}
+.mp-why{margin:8px 0 0 18px;padding:0;color:var(--text-muted);font-size:13px;line-height:1.6}
+.mp-idx .n{font-size:11px;font-weight:800;color:var(--text-dim);letter-spacing:.05em}
+.mp-idx .p{font-family:var(--font-mono);font-size:1.25rem;font-weight:800;color:var(--text-main);margin:4px 0}
+.mp-idx .c{font-family:var(--font-mono);font-size:13px;font-weight:700}
+.mp-up{color:#15803d}.mp-dn{color:#b91c1c}
+.mp-range{height:6px;border-radius:99px;background:var(--border-card);position:relative;margin-top:10px}
+.mp-range i{position:absolute;top:-3px;width:3px;height:12px;border-radius:2px;background:var(--text-main)}
+.mp-rl{display:flex;justify-content:space-between;font-size:10px;color:var(--text-dim);margin-top:5px;font-family:var(--font-mono)}
+.mp-bar{display:flex;height:14px;border-radius:99px;overflow:hidden;background:var(--border-card)}
+.mp-bar span{display:block;height:100%}
+.mp-sectors{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.mp-sec{border-radius:12px;padding:10px 12px;border:1px solid var(--border-card)}
+.mp-sec b{display:block;font-size:12px;color:var(--text-main)}
+.mp-sec .v{font-family:var(--font-mono);font-weight:800;font-size:1.05rem;margin:3px 0}
+.mp-sec small{font-size:11px;color:var(--text-muted)}
+.mp-list{list-style:none;margin:0;padding:0}
+.mp-list li{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--border-card);font-size:13px}
+.mp-list li:last-child{border:0}
+.mp-list .s{font-weight:800;color:var(--text-main)}
+.mp-list .m{font-family:var(--font-mono);font-weight:700}
+.mp-note{font-size:12.5px;color:var(--text-muted);line-height:1.6}
+.mp-empty{color:var(--text-muted);font-size:13px}
+.sc-f{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}.sc-f label{display:flex;flex-direction:column;gap:4px;font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--text-dim)}.sc-f input,.sc-f select{border:1px solid var(--border-card);background:var(--bg-card);color:var(--text-main);border-radius:10px;padding:8px 10px;font-size:13px;min-width:110px}.sc-chip{border:1px solid var(--border-card);background:var(--bg-card);color:var(--text-main);border-radius:999px;padding:6px 14px;font-weight:700;font-size:12px;cursor:pointer}.sc-chip[aria-pressed=true]{background:var(--text-main);color:var(--bg-card)}.sc-t{width:100%;border-collapse:collapse;font-size:13px}.sc-t th{text-align:right;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--text-dim);padding:8px;cursor:pointer;white-space:nowrap}.sc-t th:first-child,.sc-t td:first-child,.sc-t th:nth-child(2),.sc-t td:nth-child(2){text-align:left}.sc-t td{padding:9px 8px;border-top:1px solid var(--border-card);text-align:right;font-family:var(--font-mono)}.sc-t td:first-child{font-weight:800;font-family:inherit;color:var(--text-main)}.sc-t td:nth-child(2){font-family:inherit;color:var(--text-muted)}.sc-w{overflow-x:auto}
+.sa-k{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}.sa-k div{border:1px solid var(--border-card);border-radius:12px;padding:10px 12px}.sa-k b{display:block;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--text-dim)}.sa-k span{display:block;font-family:var(--font-mono);font-weight:800;font-size:1.05rem;margin:3px 0;color:var(--text-main)}.sa-k small{font-size:12px;color:var(--text-muted);line-height:1.45}.sa-sv{width:100%;height:auto}.sa-tab{border:1px solid var(--border-card);background:var(--bg-card);color:var(--text-main);border-radius:999px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer}.sa-tab[aria-pressed=true]{background:var(--text-main);color:var(--bg-card)}.sa-in{border:1px solid var(--border-card);background:var(--bg-card);color:var(--text-main);border-radius:10px;padding:8px 10px;font-size:13px;width:130px}
+.mp-btn{border:1px solid var(--border-card);background:var(--bg-card);color:var(--text-main);border-radius:999px;padding:6px 14px;font-weight:700;font-size:12px;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="fgPageLoader" class="fg-page-loader" role="status" aria-live="polite" aria-label="Loading FinGroww">
+  <div class="fg-loader-stage">
+    <div class="fg-loader-glow"></div>
+    <div class="fg-loader-ring-outer"></div>
+    <div class="fg-loader-ring-inner"></div>
+    <div class="fg-loader-icon-box">
+      <img src="/static/img/fingroww-favicon.png" alt="FinGroww">
+    </div>
+  </div>
+  <div class="fg-loader-meta">
+    <div class="fg-loader-brand">
+      <span>Fin<span class="fg-loader-brand-gold">Groww</span></span>
+      <span class="fg-loader-candles" aria-hidden="true"><i></i><i></i><i></i></span>
+    </div>
+    <div class="fg-loader-sub" id="fgPageLoaderLabel">Initializing Trading Intelligence...</div>
+    <div class="fg-loader-progress" aria-hidden="true"></div>
+  </div>
+</div>
+<div class="bg-ambient-grid"></div>
+
+<!-- Real-time Live Price & Signal Ticker -->
+<div class="global-ticker-bar">
+  <div class="ticker-track">
+    <div class="t-item"><span class="t-val">LIVE PRICES</span> <span class="tick-note">loading from the market feed…</span></div>
+  </div>
+</div>
+
+<!-- Clean Site Header -->
+<header class="site-header" id="mainHeader">
+  <div class="container nav-wrap">
+    <a href="index.html" class="brand" title="FinGroww Home">
+      <img src="/static/img/fingroww-logo-dark.png" alt="FinGroww" class="brand-logo-img brand-logo-dark">
+      <img src="/static/img/fingroww-logo.png" alt="FinGroww" class="brand-logo-img brand-logo-light">
+    </a>
+
+    <ul class="nav-links">
+      <li><a href="index.html"><i class="fa-solid fa-house" style="font-size:11px;"></i> Home</a></li>
+      <li><a href="fingroww_trading_intelligence_NSE.html" title="Live NSE Trading Arena"><i class="fa-solid fa-chart-line" style="font-size:11px;"></i> Live Arena</a></li>
+      <li><a href="ai-auto-paper-trading.html" title="Free AI Paper Trading"><i class="fa-solid fa-robot" style="font-size:11px;"></i> AI Paper <span class="nav-pill-free">₹1L FREE</span></a></li>
+      <li><a href="ai-agents.html" title="12-Agent AI Command Center"><i class="fa-solid fa-microchip" style="font-size:11px;"></i> AI Agents</a></li>
+      <li><a href="stock.html" title="Market Pulse"><i class="fa-solid fa-gauge-simple-high" style="font-size:11px;"></i> Pulse</a></li>
+      <li><a href="today-options.html" title="Today's 15m Options Radar"><i class="fa-solid fa-bolt" style="font-size:11px;"></i> Today's Options</a></li>
+      <!-- <li><a href="backtest.html" title="5-Year Backtest Engine"><i class="fa-solid fa-clock-rotate-left" style="font-size:11px;"></i> 5Y Backtest</a></li> -->
+      <li><a href="options.html" title="Options Chain &amp; Greeks"><i class="fa-solid fa-layer-group" style="font-size:11px;"></i> Options Chain</a></li>
+      <li><a href="trades.html" title="Stock Radar Scanner"><i class="fa-solid fa-crosshairs" style="font-size:11px;"></i> Stock Radar</a></li>
+      <li><a href="pricing.html" title="Subscriptions &amp; Plans"><i class="fa-solid fa-gem" style="font-size:11px;"></i> Plans</a></li>
+    </ul>
+
+    <div class="nav-actions">
+      <button type="button" class="theme-toggle-btn" onclick="toggleTheme()" aria-label="Switch Light/Dark Theme" title="Switch Light/Dark Theme">
+        <span class="theme-icon"><i class="fa-solid fa-sun" aria-hidden="true"></i></span>
+      </button>
+      <a href="auth.html" class="btn btn-sm btn-outline" id="headerAuthBtn" title="Sign In or Create FinGroww Account">
+        <i class="fa-solid fa-right-to-bracket"></i>
+        <span>Sign In</span>
+      </a>
+      <a href="fingroww_trading_intelligence_NSE.html" class="btn btn-launch btn-sm" title="Open the live NSE trading terminal">
+        <i class="fa-solid fa-chart-line"></i>
+        <span>Open Terminal</span>
+      </a>
+      <button type="button" class="mobile-toggle" id="mobileMenuBtn" aria-label="Toggle navigation" aria-expanded="false">
+        <i class="fa-solid fa-bars"></i>
+      </button>
+    </div>
+  </div>
+</header>
+
+<!-- Mobile Navigation Drawer -->
+<div id="mobileDrawer" class="mobile-drawer" aria-hidden="true">
+  <div class="mobile-nav-list">
+    <a href="index.html"><i class="fa-solid fa-house"></i> Home</a>
+    <a href="fingroww_trading_intelligence_NSE.html"><i class="fa-solid fa-chart-line"></i> Live NSE Trading Arena</a>
+    <a href="ai-auto-paper-trading.html"><i class="fa-solid fa-robot"></i> AI Auto Paper (₹1L Free)</a>
+    <a href="stock.html"><i class="fa-solid fa-gauge-simple-high"></i> Market Pulse</a>
+    <a href="today-options.html"><i class="fa-solid fa-bolt"></i> Today's Options Radar</a>
+    <!-- <a href="backtest.html"><i class="fa-solid fa-clock-rotate-left"></i> 5Y Strategy Backtest</a> -->
+    <a href="options.html"><i class="fa-solid fa-layer-group"></i> Options Chain &amp; Greeks</a>
+    <a href="trades.html"><i class="fa-solid fa-crosshairs"></i> Stock Radar</a>
+    <a href="ai-agents.html"><i class="fa-solid fa-network-wired"></i> 12-Agent AI Swarm</a>
+    <a href="stock.html"><i class="fa-solid fa-bullseye"></i> Signal Methodology</a>
+    <a href="dashboard.html"><i class="fa-solid fa-gauge-high"></i> Trader Dashboard</a>
+    <a href="journal.html"><i class="fa-solid fa-book-open"></i> Journal &amp; AI Coach</a>
+    <a href="pricing.html"><i class="fa-solid fa-gem"></i> Subscriptions &amp; Plans</a>
+    <a href="about.html"><i class="fa-solid fa-compass"></i> About FinGroww</a>
+    <a href="contact.html"><i class="fa-solid fa-headset"></i> Contact Support</a>
+    <a href="disclaimer.html"><i class="fa-solid fa-file-contract"></i> Regulatory Compliance</a>
+    <div class="mobile-drawer-actions">
+      <button type="button" class="theme-toggle-btn" onclick="toggleTheme()" aria-label="Switch Theme" title="Switch Theme">
+        <span class="theme-icon"><i class="fa-solid fa-sun" aria-hidden="true"></i></span>
+      </button>
+      <a href="auth.html" class="btn btn-sm btn-outline mobile-drawer-auth" id="drawerAuthBtn">
+        <i class="fa-solid fa-right-to-bracket"></i> <span>Sign In</span>
+      </a>
+      <a href="fingroww_trading_intelligence_NSE.html" class="btn btn-sm btn-launch mobile-drawer-cta">
+        <i class="fa-solid fa-chart-line"></i> Open Terminal
+      </a>
+    </div>
+  </div>
+</div>
+
+<main class="container mp-wrap">
+  <div class="mp-head">
+    <div><p style="margin:0 0 4px"><a href="screener.html" style="color:var(--text-muted);font-size:13px">&larr; Back to screener</a></p><h1 id="saTitle">Stock Analysis</h1><p id="saSub">Loading…</p></div>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span id="mpBadge"></span><a class="mp-btn" href="ai-auto-paper-trading.html" style="text-decoration:none">Practice in paper trading</a></div>
+  </div>
+  <div id="mpState" class="mp-note" role="status" aria-live="polite">Loading market data…</div>
+
+  <section class="mp-card" style="margin-bottom:14px" aria-labelledby="saChH"><h2 id="saChH">Price, last 6 months (daily)</h2><div id="saChart"></div><p class="mp-note" style="margin:8px 0 0"><span style="color:#17243B">&#9644;</span> Close &nbsp; <span style="color:#d97706">&#9644;</span> 20-day average &nbsp; <span style="color:#2563eb">&#9644;</span> 50-day average</p></section>
+
+  <section class="mp-card" style="margin-bottom:14px" aria-labelledby="saTrH"><h2 id="saTrH">Trend and momentum</h2><div id="saTrend" class="sa-k"><span class="mp-empty">Waiting for data…</span></div></section>
+
+  <section class="mp-card" style="margin-bottom:14px" aria-labelledby="saPlH"><h2 id="saPlH">Intraday trade plan (15-minute candles)</h2>
+    <div style="display:flex;gap:8px;margin-bottom:12px"><button class="sa-tab" id="saLong" type="button" aria-pressed="true">Long idea</button><button class="sa-tab" id="saShort" type="button" aria-pressed="false">Short idea</button></div>
+    <div id="saPlan"><span class="mp-empty">Waiting for data…</span></div></section>
+
+  <div class="mp-grid mp-g2">
+    <section class="mp-card" aria-labelledby="saRkH"><h2 id="saRkH">What could go wrong</h2><div id="saRisks"><span class="mp-empty">Waiting for data…</span></div></section>
+    <section class="mp-card" aria-labelledby="saSzH"><h2 id="saSzH">Position size (practice calculator)</h2>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:10px"><label class="mp-note">Capital (₹)<br><input class="sa-in" id="saCap" type="number" min="1000" step="1000"></label><label class="mp-note">Risk per trade (%)<br><input class="sa-in" id="saRisk" type="number" min="0.1" max="5" step="0.1"></label></div>
+      <div id="saSize" class="mp-note">Waiting for a trade plan…</div></section>
+  </div>
+
+  <section class="mp-card" style="margin-bottom:14px" aria-labelledby="saOiH"><h2 id="saOiH">Option positioning</h2><div id="saOi" class="mp-note">Checking option chain…</div></section>
+
+  <p class="mp-note">Educational analysis from public market data, not investment advice. Levels come from a fixed rule on 15-minute candles; past results do not predict future results. Check news and results dates yourself.</p>
+</main>
+
+<!-- Global Master Footer -->
+<footer class="site-footer" id="mainFooter">
+  <div class="container">
+    <div class="footer-grid">
+      <div class="footer-brand">
+        <a href="index.html" class="brand" title="FinGroww Home">
+      <img src="/static/img/fingroww-logo-dark.png" alt="FinGroww" class="brand-logo-img brand-logo-dark">
+      <img src="/static/img/fingroww-logo.png" alt="FinGroww" class="brand-logo-img brand-logo-light">
+    </a>
+        <p>
+          India's institutional-grade quantitative AI trading intelligence platform, free risk-isolated paper trading terminal, and multi-agent autonomous algo swarm for NSE stocks and derivatives.
+        </p>
+      </div>
+
+      <div class="footer-col">
+        <h5>Core Terminals</h5>
+        <ul>
+          <li><a href="fingroww_trading_intelligence_NSE.html"><i class="fa-solid fa-chart-line" style="font-size:11px;color:var(--accent-blue);"></i> Live NSE Trading Arena</a></li>
+          <li><a href="ai-auto-paper-trading.html"><i class="fa-solid fa-robot" style="font-size:11px;color:var(--accent-green);"></i> AI Paper Terminal (₹1L Free)</a></li>
+          <li><a href="today-options.html"><i class="fa-solid fa-bolt" style="font-size:11px;color:var(--accent-gold);"></i> Today's Options (15m Radar)</a></li>
+          <!-- <li><a href="backtest.html"><i class="fa-solid fa-clock-rotate-left" style="font-size:11px;color:var(--accent-blue);"></i> 5Y Strategy Backtest</a></li> -->
+          <li><a href="options.html"><i class="fa-solid fa-layer-group" style="font-size:11px;color:var(--accent-purple);"></i> Options Chain &amp; Greeks</a></li>
+          <li><a href="trades.html"><i class="fa-solid fa-crosshairs" style="font-size:11px;"></i> Stock Radar</a></li>
+        </ul>
+      </div>
+
+      <div class="footer-col">
+        <h5>Platform &amp; Support</h5>
+        <ul>
+          <li><a href="ai-agents.html"><i class="fa-solid fa-network-wired" style="font-size:11px;color:var(--accent-purple);"></i> 12-Agent AI Swarm</a></li>
+          <li><a href="accuracy.html"><i class="fa-solid fa-bullseye" style="font-size:11px;color:var(--accent-green);"></i> Signal Methodology</a></li>
+          <li><a href="pricing.html"><i class="fa-solid fa-gem" style="font-size:11px;"></i> Subscriptions &amp; Plans</a></li>
+          <li><a href="about.html"><i class="fa-solid fa-compass" style="font-size:11px;"></i> About FinGroww</a></li>
+          <li><a href="contact.html"><i class="fa-solid fa-headset" style="font-size:11px;color:var(--accent-blue);"></i> Helpline: +91 79841 16859 (Akshay)</a></li>
+          <li><a href="https://wa.me/917984116859" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp" style="font-size:12px;color:var(--accent-gold, #D5A64A);"></i> WhatsApp Support</a></li>
+          <li><a href="disclaimer.html"><i class="fa-solid fa-file-contract" style="font-size:11px;"></i> Regulatory Compliance</a></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="sebi-disclaimer-box">
+      <strong style="display:block;margin-bottom:4px;"><i class="fa-solid fa-triangle-exclamation" style="color:var(--accent-gold);margin-right:6px;"></i>Statutory SEBI Regulatory Disclosure on Derivatives (F&amp;O):</strong>
+      Securities and derivatives trading in Indian stock markets involves substantial risk of capital loss. As per SEBI's official study on individual traders in Equity Futures &amp; Options (F&amp;O), 9 out of 10 traders incur net financial losses. FinGroww is an educational, analytical, and quantitative decision-support terminal created strictly for research and simulated practice. We do not provide guaranteed returns, PMS, or SEBI-registered personal financial advisory.
+    </div>
+
+    <div class="footer-bottom">
+      <div>© 2026 FinGroww Technologies Pvt Ltd. All rights reserved. Level 8, Cyber City FinTech Towers, Ahmedabad.</div>
+      <div style="display:flex;gap:14px;flex-wrap:wrap;">
+        <a href="disclaimer.html">Terms &amp; Compliance</a>
+        <a href="contact.html">Support Desk</a>
+        <a href="auth.html">Trader Account</a>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<!-- Floating WhatsApp Button -->
+<a href="https://wa.me/917984116859?text=Hi%20Akshay%2C%20I%20have%20a%20question%20about%20FinGroww!" target="_blank" class="floating-whatsapp-btn" title="Chat with Akshay on WhatsApp">
+  <i class="fa-brands fa-whatsapp"></i>
+</a>
+
+<!-- Scripts -->
+<script src="theme.js"></script>
+<script src="api.js"></script>
+<script src="js/components/api-client.js"></script>
+<script src="js/components/auth-client.js"></script>
+<script src="js/options-analytics.js?v=4"></script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const num = (v) => { const n = Number(v); return isFinite(n) ? n : 0; };
+  const f2 = (v) => num(v).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const pc = (v) => (v >= 0 ? '+' : '') + num(v).toFixed(2) + '%';
+  const OA = window.OptionsAnalytics;
+  let sym = (new URLSearchParams(location.search).get('symbol') || '').toUpperCase().trim();
+  if (!/^[A-Z0-9&\-\.]{1,20}$/.test(sym)) sym = '';
+  let dir = 'long', plan = null;
+  const get = (p) => window.FinGrowwApi.get(p, { timeout: 15000 });
+
+  function atr(c, n) { n = n || 14; if (c.length <= n) return null; let s = 0; for (let i = c.length - n; i < c.length; i++) s += Math.max(c[i].h - c[i].l, Math.abs(c[i].h - c[i - 1].c), Math.abs(c[i].l - c[i - 1].c)); return s / n; }
+  const last = (a) => a[a.length - 1];
+
+  function chart(d) {
+    const rows = d.slice(-126), cl = rows.map((r) => r.c), all = d.map((r) => r.c);
+    const e20 = OA.ema(all, 20).slice(-rows.length), e50 = OA.ema(all, 50).slice(-rows.length);
+    const W = 640, H = 220, P = 6, lo = Math.min.apply(null, cl.concat(e20, e50)), hi = Math.max.apply(null, cl.concat(e20, e50));
+    const x = (i) => P + i / (rows.length - 1) * (W - 2 * P), y = (v) => H - P - (v - lo) / (hi - lo || 1) * (H - 2 * P);
+    const pl = (a, col, w) => '<polyline fill="none" stroke="' + col + '" stroke-width="' + w + '" points="' + a.map((v, i) => x(i).toFixed(1) + ',' + y(v).toFixed(1)).join(' ') + '"/>';
+    $('saChart').innerHTML = '<svg class="sa-svg sa-sv" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Daily closing price with 20 and 50 day averages">' + pl(e50, '#2563eb', 1.5) + pl(e20, '#d97706', 1.5) + pl(cl, '#17243B', 2) + '</svg><div class="mp-rl"><span>Low ' + f2(lo) + '</span><span>High ' + f2(hi) + '</span></div>';
+  }
+
+  function trend(d) {
+    const cl = d.map((r) => r.c), px = last(cl), e20 = last(OA.ema(cl, 20)), e50 = last(OA.ema(cl, 50)), e200 = cl.length >= 200 ? last(OA.ema(cl, 200)) : null;
+    const rsi = OA.rsi(cl, 14), a = atr(d, 14), yr = d.slice(-252), hi = Math.max.apply(null, yr.map((r) => r.h)), lo = Math.min.apply(null, yr.map((r) => r.l));
+    const ret = (n) => cl.length > n ? (px / cl[cl.length - 1 - n] - 1) * 100 : null;
+    const rel = (v) => v == null ? 'n/a' : (px >= v ? 'Above' : 'Below') + ' (' + f2(v) + ')';
+    const rs = rsi == null ? ['n/a', ''] : rsi >= 70 ? [rsi.toFixed(0), 'Overbought zone: strong, but a pause is common.'] : rsi <= 30 ? [rsi.toFixed(0), 'Oversold zone: weak, but can keep falling.'] : [rsi.toFixed(0), 'Neutral range (30 to 70).'];
+    const pos = (px - lo) / (hi - lo || 1) * 100, k = [];
+    k.push(['20-day average', rel(e20), px >= e20 ? 'Short-term trend is up.' : 'Short-term trend is down.']);
+    k.push(['50-day average', rel(e50), px >= e50 ? 'Medium-term trend is up.' : 'Medium-term trend is down.']);
+    k.push(['200-day average', rel(e200), e200 == null ? 'Less than 200 days of history.' : (px >= e200 ? 'Long-term trend is up.' : 'Long-term trend is down.')]);
+    k.push(['RSI (14)', rs[0], rs[1]]);
+    k.push(['Daily volatility (ATR)', a ? (a / px * 100).toFixed(2) + '% of price' : 'n/a', 'Typical daily swing; size positions and stops with it in mind.']);
+    k.push(['52-week range', f2(lo) + ' to ' + f2(hi), 'Price is ' + pos.toFixed(0) + '% of the way up the range.']);
+    k.push(['1 month return', ret(21) == null ? 'n/a' : pc(ret(21)), 'About 21 trading days.']);
+    k.push(['3 month return', ret(63) == null ? 'n/a' : pc(ret(63)), 'About 63 trading days.']);
+    $('saTrend').innerHTML = k.map((r) => '<div><b>' + esc(r[0]) + '</b><span>' + esc(r[1]) + '</span><small>' + esc(r[2]) + '</small></div>').join('');
+  }
+
+  function renderPlan(c15) {
+    const an = OA.analyze(c15, dir);
+    if (!an.ok) { plan = null; $('saPlan').innerHTML = '<span class="mp-empty">No ' + dir + ' setup right now: ' + esc(an.reason || 'no valid swing') + '. We only show a plan when the rule finds one.</span>'; $('saRisks').innerHTML = '<span class="mp-empty">No plan, so no plan-specific risks.</span>'; renderSize(); return; }
+    const rp = an.replay, lg = rp.leg, isL = dir === 'long', entry = rp.entry != null ? rp.entry : (isL ? lg.zoneHi : lg.zoneLo);
+    plan = { entry: entry, stop: lg.stop, target: lg.target };
+    const stateTxt = { WAIT: 'Waiting for a pullback into the zone', BUY: 'Entry triggered now', IN_PROCESS: 'Trade running', COMPLETED: 'Target already reached', CANCELLED: 'Stopped out / invalidated' }[rp.state] || rp.state;
+    const bt = an.backtest;
+    $('saPlan').innerHTML = '<div class="sa-k">'
+      + '<div><b>Status</b><span>' + esc(stateTxt) + '</span><small>' + esc(rp.reason || '') + '</small></div>'
+      + '<div><b>Entry zone</b><span>' + f2(lg.zoneLo) + ' to ' + f2(lg.zoneHi) + '</span><small>Fibonacci 0.5 to 0.618 pullback zone.</small></div>'
+      + '<div><b>Stop</b><span>' + f2(lg.stop) + '</span><small>Idea is invalid beyond this level.</small></div>'
+      + '<div><b>Target</b><span>' + f2(lg.target) + '</span><small>Prior swing ' + (isL ? 'high' : 'low') + '.</small></div>'
+      + '<div><b>Checks passed</b><span>' + an.score.passed + ' of ' + an.score.total + '</span><small>' + an.checks.map((x) => (x.status === 'PASS' ? '✔ ' : '✘ ') + x.name).map(esc).join('<br>') + '</small></div>'
+      + '<div><b>Past hit rate</b><span>' + (bt.rate != null ? bt.rate + '% (n=' + bt.n + ')' : 'n/a (n=' + bt.n + ')') + '</span><small>Same rule on this stock over the last month. History, not a forecast.</small></div></div>';
+    const R = [], rr = Math.abs(entry - lg.stop) > 0 ? Math.abs(lg.target - entry) / Math.abs(entry - lg.stop) : 0;
+    R.push('Idea is invalid if price closes ' + (isL ? 'below ' : 'above ') + f2(lg.stop) + ' (15-minute close).');
+    const fails = an.checks.filter((x) => x.status === 'FAIL').map((x) => x.name);
+    if (fails.length) R.push('Not confirming: ' + fails.slice(0, 3).join(', ') + '.');
+    if (bt.n < 10) R.push('Hit rate rests on only ' + bt.n + ' comparable setups: too few to rely on.'); else if (bt.rate != null && bt.rate < 50) R.push('This rule reached its target only ' + bt.rate + '% of the time recently.');
+    if (rr && rr < 1.5) R.push('Reward to risk is only 1:' + rr.toFixed(1) + '.');
+    R.push('Results, news and gaps can jump past the stop; the real loss can exceed the plan.');
+    $('saRisks').innerHTML = '<ul class="mp-why" style="margin-top:0">' + R.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>';
+    renderSize();
+  }
+
+  function renderSize() {
+    const cap = num($('saCap').value), rp = num($('saRisk').value);
+    try { localStorage.setItem('fg_sa_cap', cap); localStorage.setItem('fg_sa_risk', rp); } catch (_) {}
+    if (!plan) { $('saSize').textContent = 'No trade plan right now, so no size to calculate.'; return; }
+    const per = Math.abs(plan.entry - plan.stop), budget = cap * rp / 100;
+    if (!(per > 0) || !(budget > 0)) { $('saSize').textContent = 'Enter capital and risk %.'; return; }
+    const q = Math.floor(budget / per), cost = q * plan.entry;
+    $('saSize').innerHTML = 'Risk budget <b>₹' + f2(budget) + '</b> ÷ stop distance <b>₹' + f2(per) + '</b> per share = <b>' + q + ' shares</b>' + (q ? ' (about ₹' + f2(cost) + ' of capital' + (cost > cap ? ', <b>more than your capital</b>: reduce risk or skip' : '') + ')' : ': your budget is smaller than the risk of one share.') + '<br>Planned loss if the stop is hit: about ₹' + f2(q * per) + '. Costs and slippage are extra.';
+  }
+
+  async function oi() {
+    try {
+      const oc = await get('/api/option-chain?symbol=' + encodeURIComponent(sym));
+      const st = oc && /Live/.test(oc.source || '') ? OA.chainStats(oc.chain, num(oc.spotPrice)) : null;
+      if (!st) throw 0;
+      $('saOi').innerHTML = 'Expiry ' + esc(oc.selectedExpiryLabel || oc.selectedExpiry || '') + ' · <b>PCR ' + st.pcr.toFixed(2) + '</b> (' + (st.pcr >= 1.1 ? 'put-heavy' : st.pcr <= 0.9 ? 'call-heavy' : 'balanced') + ') · largest put OI (support reference) <b>' + st.putWall.strike.toLocaleString('en-IN') + '</b> · largest call OI (resistance reference) <b>' + st.callWall.strike.toLocaleString('en-IN') + '</b>. <a href="options.html">Open full option chain</a>';
+    } catch (_) { $('saOi').textContent = 'No live option chain for this symbol (it may not trade options).'; }
+  }
+
+  async function load() {
+    if (!sym) { $('mpState').innerHTML = 'Pick a stock from the <a href="screener.html">screener</a>.'; $('saSub').textContent = ''; return; }
+    $('saTitle').textContent = sym;
+    const [q, d, c] = await Promise.allSettled([get('/api/quote?symbol=' + encodeURIComponent(sym)), get('/api/chart?symbol=' + encodeURIComponent(sym) + '&interval=1d'), get('/api/chart?symbol=' + encodeURIComponent(sym) + '&interval=15m')]);
+    const qd = q.status === 'fulfilled' ? q.value : null, dd = d.status === 'fulfilled' ? (d.value.data || []).filter((r) => r && r.c > 0) : [], cd = c.status === 'fulfilled' ? (c.value.data || []).filter((r) => r && r.c > 0 && r.t) : [];
+    if (!qd && dd.length < 30) { $('mpState').textContent = 'No data for ' + sym + '. Check the symbol, or sign in and retry.'; return; }
+    $('mpState').textContent = '';
+    if (qd && qd.lastPrice) { $('saSub').innerHTML = '₹' + f2(qd.lastPrice) + ' <span class="' + (num(qd.pChange) >= 0 ? 'mp-up' : 'mp-dn') + '">' + pc(num(qd.pChange)) + '</span> today'; $('mpBadge').innerHTML = window.FGMarketStatus.badgeHtml({ as_of: Math.floor(Date.now() / 1000), delayed: /yahoo/i.test(qd.source || '') }, true); }
+    if (dd.length >= 30) { chart(dd); trend(dd); } else { $('saChart').innerHTML = '<span class="mp-empty">Daily history unavailable.</span>'; $('saTrend').innerHTML = '<span class="mp-empty">Daily history unavailable.</span>'; }
+    if (cd.length >= 30) renderPlan(cd); else { $('saPlan').innerHTML = '<span class="mp-empty">Not enough 15-minute candles to build a plan.</span>'; $('saRisks').innerHTML = ''; }
+    window.__c15 = cd; oi();
+  }
+  [['saLong', 'long'], ['saShort', 'short']].forEach(([id, dd]) => $(id).addEventListener('click', () => { dir = dd; $('saLong').setAttribute('aria-pressed', String(dd === 'long')); $('saShort').setAttribute('aria-pressed', String(dd === 'short')); if (window.__c15 && window.__c15.length >= 30) renderPlan(window.__c15); }));
+  $('saCap').value = localStorage.getItem('fg_sa_cap') || 100000; $('saRisk').value = localStorage.getItem('fg_sa_risk') || 1;
+  ['saCap', 'saRisk'].forEach((id) => $(id).addEventListener('input', renderSize));
+  load();
+})();
+</script>
+
+</body>
+</html>
