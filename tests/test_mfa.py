@@ -68,3 +68,27 @@ def test_full_login_flow_with_mfa():
         assert auth_service.login_user(email, "Passw0rd!x", "1.1.1.1", "ua")["ok"]
     finally:
         db_manager.collection("users").delete_one({"user_id": uid})
+
+
+def test_setup_includes_scannable_qr_svg():
+    pytest.importorskip("qrcode")
+    uid, email = _make_user()
+    try:
+        r = mfa_service.begin_setup(uid, email)
+        assert r["qr_svg"] and r["qr_svg"].startswith("<svg") and "<path" in r["qr_svg"]
+        assert "<?xml" not in r["qr_svg"]
+    finally:
+        db_manager.collection("users").delete_one({"user_id": uid})
+
+
+def test_qr_failure_degrades_to_none(monkeypatch):
+    import builtins
+    real = builtins.__import__
+
+    def fake(name, *a, **k):
+        if name.startswith("qrcode"):
+            raise ImportError("no qrcode")
+        return real(name, *a, **k)
+
+    monkeypatch.setattr(builtins, "__import__", fake)
+    assert mfa_service.qr_svg("otpauth://x") is None

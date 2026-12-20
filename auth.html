@@ -13,7 +13,8 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 <link rel="stylesheet" href="theme.css">
 <link rel="stylesheet" href="css/homepage-components.css">
-<style>
+<style>#mfaBox svg{width:100%;height:auto;display:block}
+
   .auth-page-wrap {
     min-height: 100vh;
     width: 100%;
@@ -1327,8 +1328,9 @@ async function mfaStart() {
   const msg = document.getElementById("mfaMsg");
   try {
     const r = await FinGrowwAuth.request("/api/v2/users/me/mfa/setup", { method: "POST", body: "{}" });
-    document.getElementById("mfaBox").innerHTML = `<ol style="margin:0 0 10px 18px;padding:0;line-height:1.7;">
-        <li>In your authenticator app choose <strong>Add account</strong> then <strong>Enter a setup key</strong>.</li>
+    const qr = r.qr_svg && r.qr_svg.indexOf("<svg") === 0 ? `<div style="background:#fff;padding:8px;border-radius:10px;display:inline-block;width:200px;max-width:100%;margin:4px 0 10px;" role="img" aria-label="QR code for your authenticator app">${r.qr_svg}</div>` : "";
+    document.getElementById("mfaBox").innerHTML = `${qr ? `<p style="margin:0 0 4px;">Scan this with your authenticator app:</p>${qr}<p style="margin:0 0 8px;font-size:12px;">Cannot scan? Use the setup key below.</p>` : ""}<ol style="margin:0 0 10px 18px;padding:0;line-height:1.7;">
+        <li>${qr ? "Or, in" : "In"} your authenticator app choose <strong>Add account</strong> then <strong>Enter a setup key</strong>.</li>
         <li>Account: <strong>FinGroww</strong>. Key (time based):<br><code style="font-size:14px;letter-spacing:.08em;word-break:break-all;user-select:all;">${escHtml(r.secret)}</code></li>
         <li>Type the 6-digit code the app shows:</li></ol>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">

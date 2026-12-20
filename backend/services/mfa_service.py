@@ -88,13 +88,31 @@ def status(user_id: str) -> Dict[str, Any]:
     return {"ok": True, "enabled": bool(u.get("mfa_enabled")), "recovery_codes_left": len(u.get("mfa_recovery_hashes") or [])}
 
 
+def qr_svg(data: str) -> Optional[str]:
+    """Render the setup URI as an inline SVG on our own server, so the secret never goes to a third party.
+    Returns None if the optional qrcode package is missing (the UI then shows the manual key only)."""
+    try:
+        import io
+        import qrcode
+        from qrcode.image.svg import SvgPathImage
+        img = qrcode.make(data, image_factory=SvgPathImage, box_size=8, border=2,
+                          error_correction=qrcode.constants.ERROR_CORRECT_M)
+        buf = io.BytesIO()
+        img.save(buf)
+        svg = buf.getvalue().decode("utf-8")
+        return svg[svg.index("<svg"):]
+    except Exception:
+        return None
+
+
 def begin_setup(user_id: str, email: str) -> Dict[str, Any]:
     u = _users().find_one({"user_id": user_id}) or {}
     if u.get("mfa_enabled"):
         raise MfaError("Two-factor authentication is already on. Turn it off first to set it up again.", 409)
     secret = new_secret()
     _users().update_one({"user_id": user_id}, {"$set": {"mfa_pending_secret": encrypt_secret(secret)}})
-    return {"ok": True, "secret": secret, "otpauth_uri": otpauth_uri(secret, email), "digits": DIGITS, "period": STEP}
+    uri = otpauth_uri(secret, email)
+    return {"ok": True, "secret": secret, "otpauth_uri": uri, "qr_svg": qr_svg(uri), "digits": DIGITS, "period": STEP}
 
 
 def enable(user_id: str, code: str) -> Dict[str, Any]:
