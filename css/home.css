@@ -703,3 +703,6 @@ html:not([data-theme="dark"]) .hh-bg .c { box-shadow: 0 0 0 1px rgba(255,255,255
 /* v29: candles stay visible in both themes but sit behind the text */
 @keyframes hhRise { 0% { transform: translateY(0) scaleY(.6); opacity: 0; } 10% { opacity: .32; transform: translateY(-60px) scaleY(1); } 88% { opacity: .32; } 100% { transform: translateY(-760px) scaleY(1.15); opacity: 0; } }
 [data-theme="dark"] .hh-bg .c { box-shadow: 0 0 8px currentColor; }
+/* v30: headings inside the dark "safety" chapter stay light in both themes */
+#main .hm-sec.dark .hm-h2, #main .hm-sec.dark h3 { color: #F5F7FB !important; }
+#main .hm-sec.dark .hm-lead, #main .hm-sec.dark .hm-safe-item p { color: #C3CBD9 !important; }
