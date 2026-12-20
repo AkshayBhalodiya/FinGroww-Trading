@@ -57,6 +57,17 @@ const JournalController = (() => {
     }
   }
 
+  const EXIT_LABEL = { target: "Hit target", stop: "Hit stop", time: "Time exit", manual: "Closed manually", rule_breach: "Rule breach" };
+  function planLine(e) {
+    const parts = [];
+    if (e.planned_stop) parts.push(`Stop ₹${Number(e.planned_stop).toFixed(2)}`);
+    if (e.planned_target) parts.push(`Target ₹${Number(e.planned_target).toFixed(2)}`);
+    if (e.planned_risk_inr) parts.push(`Planned risk ₹${Number(e.planned_risk_inr).toLocaleString("en-IN")}`);
+    if (e.r_multiple !== null && e.r_multiple !== undefined) parts.push(`Result ${e.r_multiple >= 0 ? "+" : ""}${Number(e.r_multiple).toFixed(2)}R`);
+    if (e.exit_reason && EXIT_LABEL[e.exit_reason]) parts.push(EXIT_LABEL[e.exit_reason]);
+    return parts.length ? `<div style="font-size:11.5px;color:var(--text-muted);margin-bottom:6px;">${parts.map(fgEsc).join(" • ")}</div>` : "";
+  }
+
   async function loadJournals() {
     try {
       const res = await FinGrowwAuth.request("/api/v2/journal");
@@ -96,6 +107,8 @@ const JournalController = (() => {
               Rules Followed: <strong class="${e.rules_followed ? 'up' : 'down'}">${e.rules_followed ? 'YES' : 'NO'}</strong>
             </div>
             ${tagsHtml ? `<div style="margin-bottom:8px;">${tagsHtml}</div>` : ''}
+            ${e.thesis ? `<p style="font-size:12.5px;color:var(--text-main);margin:0 0 8px;line-height:1.5;"><strong>Thesis:</strong> ${fgEsc(e.thesis)}</p>` : ''}
+            ${planLine(e)}
             ${e.notes ? `<p style="font-size:12.5px;color:var(--text-muted);margin:0 0 8px;line-height:1.5;">${fgEsc(e.notes)}</p>` : ''}
             <div style="background:var(--bg-surface);border-left:3px solid var(--accent-blue);padding:8px 10px;border-radius:0 4px 4px 0;font-size:12px;color:var(--text-muted);">
               <strong style="color:var(--accent-blue);">AI Coach Feedback:</strong> ${fgEsc(e.ai_feedback)}
@@ -108,6 +121,12 @@ const JournalController = (() => {
       const c = document.getElementById("journalEntriesList");
       if (c && !c.children.length) c.innerHTML = `<div class="dash-empty"><i class="fa-solid fa-triangle-exclamation"></i><div>Could not load your journal. Please refresh in a moment.</div></div>`;
     }
+  }
+
+  function numOrNull(id) {
+    const v = document.getElementById(id).value.trim();
+    const n = Number(v);
+    return v !== "" && isFinite(n) && n > 0 ? n : null;
   }
 
   async function submitJournal(e) {
@@ -128,6 +147,11 @@ const JournalController = (() => {
           rules_followed: document.getElementById("jRules").checked,
           mistake_tags: checkedTags,
           notes: document.getElementById("jNotes").value,
+          thesis: document.getElementById("jThesis").value.trim(),
+          planned_stop: numOrNull("jPStop"),
+          planned_target: numOrNull("jPTarget"),
+          planned_risk_inr: numOrNull("jPRisk"),
+          exit_reason: document.getElementById("jExit").value || null,
         }),
       });
       document.getElementById("journalForm").reset();

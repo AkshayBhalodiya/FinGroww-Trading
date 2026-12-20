@@ -229,6 +229,18 @@
             </div>
 
             <div>
+              <label for="jThesis" style="display:block;font-size:11px;color:var(--text-muted);margin-bottom:4px;font-weight:700;">Thesis: why this trade? (write it before you enter)</label>
+              <textarea id="jThesis" rows="2" maxlength="600" placeholder="e.g. Pullback to the 0.618 zone with rising volume; invalid if 15m closes below the zone" style="width:100%;padding:8px;background:var(--bg-surface);border:1px solid var(--border-card);color:var(--text-main);border-radius:6px;box-sizing:border-box;"></textarea>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;">
+              <label style="font-size:11px;color:var(--text-muted);font-weight:700;">Planned stop (₹)<input type="number" step="0.05" min="0" id="jPStop" style="width:100%;padding:8px;margin-top:4px;background:var(--bg-surface);border:1px solid var(--border-card);color:var(--text-main);border-radius:6px;box-sizing:border-box;"></label>
+              <label style="font-size:11px;color:var(--text-muted);font-weight:700;">Planned target (₹)<input type="number" step="0.05" min="0" id="jPTarget" style="width:100%;padding:8px;margin-top:4px;background:var(--bg-surface);border:1px solid var(--border-card);color:var(--text-main);border-radius:6px;box-sizing:border-box;"></label>
+              <label style="font-size:11px;color:var(--text-muted);font-weight:700;">Planned risk (₹ you accept to lose)<input type="number" step="1" min="0" id="jPRisk" style="width:100%;padding:8px;margin-top:4px;background:var(--bg-surface);border:1px solid var(--border-card);color:var(--text-main);border-radius:6px;box-sizing:border-box;"></label>
+              <label style="font-size:11px;color:var(--text-muted);font-weight:700;">How did it end?
+                <select id="jExit" style="width:100%;padding:8px;margin-top:4px;background:var(--bg-surface);border:1px solid var(--border-card);color:var(--text-main);border-radius:6px;box-sizing:border-box;"><option value="">Still open / not sure</option><option value="target">Hit target</option><option value="stop">Hit stop</option><option value="time">Time exit</option><option value="manual">Closed manually</option><option value="rule_breach">Rule breach</option></select></label>
+            </div>
+
+            <div>
               <label style="display:block;font-size:11px;color:var(--text-muted);margin-bottom:4px;font-weight:700;">Notes & Lessons</label>
               <textarea id="jNotes" rows="3" placeholder="Why did you take this setup?" style="width:100%;padding:8px;background:var(--bg-surface);border:1px solid var(--border-card);color:var(--text-main);border-radius:6px;box-sizing:border-box;"></textarea>
             </div>

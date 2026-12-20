@@ -39,6 +39,16 @@ def _generate_entry_feedback(entry: Dict[str, Any]) -> str:
         notes.append("Position exceeded standard 1-2% risk budget; recalibrate quantity via Position Sizing Calculator.")
     if "chased_entry" in mistakes:
         notes.append("Wait for 15m/5m pullback confirmation into VWAP or 0.618 Fibonacci zone instead of chasing extended candles.")
+    risk = entry.get("planned_risk_inr")
+    if pnl is not None and risk:
+        r_mult = float(pnl) / float(risk)
+        entry["r_multiple"] = round(r_mult, 2)
+        if r_mult <= -1.5:
+            notes.append(f"Loss was {abs(r_mult):.1f}x your planned risk: the stop was not honoured or size was larger than planned.")
+    if not str(entry.get("thesis") or "").strip():
+        notes.append("No thesis written: record why you took the trade before you enter, so you can review the reasoning, not just the result.")
+    if entry.get("exit_reason") == "rule_breach":
+        notes.append("Exit was a rule breach: note what triggered it so the pattern can be spotted.")
     if not notes:
         if pnl is not None and float(pnl) < 0:
             notes.append("Disciplined loss: setup followed rules and respected stop-loss. Good execution.")
@@ -74,6 +84,11 @@ def create_journal_entry(user_id: str, payload: Dict[str, Any]) -> Dict[str, Any
         "rules_followed": bool(payload.get("rules_followed", True)),
         "mistake_tags": list(payload.get("mistake_tags") or []),
         "notes": payload.get("notes", ""),
+        "thesis": str(payload.get("thesis") or "").strip(),
+        "planned_stop": payload.get("planned_stop"),
+        "planned_target": payload.get("planned_target"),
+        "planned_risk_inr": payload.get("planned_risk_inr"),
+        "exit_reason": payload.get("exit_reason"),
         "trade_date": now_iso,
         "created_at": now_iso,
     }
@@ -92,6 +107,8 @@ def update_journal_entry(user_id: str, journal_id: str, updates: Dict[str, Any])
     clean = {k: v for k, v in updates.items() if v is not None}
     merged = {**existing, **clean}
     clean["ai_feedback"] = _generate_entry_feedback(merged)
+    if merged.get("r_multiple") is not None:
+        clean["r_multiple"] = merged["r_multiple"]
     clean["updated_at"] = _now_iso()
     col.update_one({"user_id": user_id, "journal_id": journal_id}, {"$set": clean})
     return {"ok": True, "entry": col.find_one({"user_id": user_id, "journal_id": journal_id}, {"_id": 0})}

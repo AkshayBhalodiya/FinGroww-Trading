@@ -221,6 +221,11 @@ class JournalEntryCreateRequest(BaseModel):
     rules_followed: bool = True
     mistake_tags: List[str] = Field(default_factory=list, max_length=10)
     notes: str = Field(default="", max_length=3000)
+    thesis: str = Field(default="", max_length=600)
+    planned_stop: Optional[float] = Field(default=None, gt=0)
+    planned_target: Optional[float] = Field(default=None, gt=0)
+    planned_risk_inr: Optional[float] = Field(default=None, gt=0)
+    exit_reason: Optional[Literal["target", "stop", "time", "manual", "rule_breach"]] = None
 
 
 class JournalEntryUpdateRequest(BaseModel):
@@ -229,6 +234,11 @@ class JournalEntryUpdateRequest(BaseModel):
     rules_followed: Optional[bool] = None
     mistake_tags: Optional[List[str]] = Field(default=None, max_length=10)
     notes: Optional[str] = Field(default=None, max_length=3000)
+    thesis: Optional[str] = Field(default=None, max_length=600)
+    planned_stop: Optional[float] = Field(default=None, gt=0)
+    planned_target: Optional[float] = Field(default=None, gt=0)
+    planned_risk_inr: Optional[float] = Field(default=None, gt=0)
+    exit_reason: Optional[Literal["target", "stop", "time", "manual", "rule_breach"]] = None
 
 
 # -------------------------------------------------------------------------
