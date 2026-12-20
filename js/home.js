@@ -123,6 +123,7 @@
     const tabs = Array.from(document.querySelectorAll(".hm-ft"));
     if (!tabs.length) return;
     const panels = tabs.map((t) => document.getElementById(t.getAttribute("aria-controls")));
+    let started = false;
     function select(i, focus) {
       tabs.forEach((t, k) => {
         const on = k === i;
@@ -131,7 +132,7 @@
         panels[k].classList.toggle("show", on);
       });
       if (focus) tabs[i].focus();
-      if (window.matchMedia("(max-width: 899px)").matches) tabs[i].scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+      if (started && window.matchMedia("(max-width: 899px)").matches) tabs[i].scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
     }
     tabs.forEach((t, i) => {
       t.addEventListener("click", () => select(i));
@@ -143,7 +144,7 @@
         else if (e.key === "End") { e.preventDefault(); select(n - 1, true); }
       });
     });
-    select(0);
+    select(0); started = true;
   }
 
   function initLocalNav() {
@@ -174,4 +175,57 @@
     setInterval(load, 30000);
     document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
   });
+})();
+
+/* ---------- Hero product preview: watchlist uses real NSE prices; plan is a worked example ---------- */
+(function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const wl = $("hhWl");
+  if (!wl) return;
+  const num = (v) => { const n = Number(v); return isFinite(n) ? n : 0; };
+  const inr = (v) => "₹" + num(v).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  let stocks = [], cur = "";
+
+  function shape(seed, up) {
+    let s = 0; for (const c of seed) s = (s * 31 + c.charCodeAt(0)) >>> 0;
+    const rnd = () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
+    let y = 50, pts = [];
+    for (let k = 0; k < 30; k++) { y += (rnd() - (up ? 0.56 : 0.44)) * 14; y = Math.max(10, Math.min(80, y)); pts.push([k * 10.34, y]); }
+    const d = "M" + pts.map((p) => p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" L");
+    $("hhLine").setAttribute("d", d);
+    $("hhArea").setAttribute("d", d + " L300 90 L0 90 Z");
+  }
+
+  function show(sym) {
+    const s = stocks.find((x) => x.symbol === sym); if (!s) return;
+    cur = sym;
+    const P = num(s.lastPrice), up = num(s.pChange) >= 0, risk = P * 0.015;
+    $("hhSym").textContent = s.symbol; $("hhPx").textContent = inr(P);
+    const c = $("hhChg"); c.textContent = (up ? "+" : "") + num(s.pChange).toFixed(2) + "%"; c.className = up ? "up" : "dn";
+    $("hhChart").className.baseVal = "hh-chart " + (up ? "up" : "dn");
+    shape(s.symbol, up);
+    $("hhPlan").innerHTML = "<div><dt>Example entry</dt><dd>" + inr(P) + "</dd></div><div><dt>Stop-loss (1.5% below)</dt><dd class=\"loss\">" + inr(P - risk) + "</dd></div><div><dt>Target (2 times the risk)</dt><dd class=\"gain\">" + inr(P + 2 * risk) + "</dd></div>";
+    wl.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.s === sym)));
+  }
+
+  async function load() {
+    try {
+      const d = await window.FinGrowwApi.get("/api/market/movers", { timeout: 12000 });
+      stocks = ((d && d.stocks) || []).filter((s) => s.symbol && num(s.lastPrice) > 0);
+      if (!stocks.length) throw new Error("no data");
+      stocks.sort((a, b) => num(b.turnoverCr) - num(a.turnoverCr));
+      const list = stocks.slice(0, 6);
+      wl.innerHTML = list.map((s) => { const u = num(s.pChange) >= 0; return '<li><button type="button" data-s="' + s.symbol + '"><span>' + s.symbol + '</span><span class="' + (u ? "up" : "dn") + '">' + (u ? "+" : "") + num(s.pChange).toFixed(2) + "%</span></button></li>"; }).join("");
+      wl.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => show(b.dataset.s)));
+      const slot = $("hhBadge");
+      if (slot && window.FGMarketStatus) slot.innerHTML = window.FGMarketStatus.badgeHtml({ as_of: d.as_of, delayed: !!d.delayed }, true);
+      show(cur && stocks.find((x) => x.symbol === cur) ? cur : list[0].symbol);
+    } catch (_) {
+      wl.innerHTML = '<li class="hh-wl-empty">Prices unavailable right now</li>';
+      $("hhPx").textContent = "—";
+      $("hhPlan").innerHTML = "<div><dt>Prices could not load</dt><dd>Try again soon</dd></div>";
+    }
+  }
+  load();
 })();
