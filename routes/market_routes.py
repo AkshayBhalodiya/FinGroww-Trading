@@ -361,6 +361,7 @@ def get_market_movers():
             "top_losers": top_losers,
             "top_volume": top_volume,
             "top_sectors": top_sectors,
+            "stocks": sorted(items, key=lambda x: x["symbol"]),
             "updated_at": srv.get_ist_str() if hasattr(srv, "get_ist_str") else time.strftime("%H:%M:%S"),
             **_feed_meta(items, time.time()),
         }

@@ -1289,6 +1289,7 @@
       { label: 'Live Market Movers & Sectors', url: 'index.html#marketMovers', tag: 'Live' },
       { label: 'AI Auto Paper & Real Trading', url: 'ai-auto-paper-trading.html', tag: 'Core' },
       { label: 'Market Pulse (regime, breadth, sectors)', url: 'market-pulse.html', tag: 'Live' },
+      { label: 'Stock Screener (filter F&O stocks)', url: 'screener.html', tag: 'Live' },
       { label: "Today's Options & Movers Radar", url: 'today-options.html', tag: 'Options' },
       { label: 'Trader Dashboard & Accounts', url: 'dashboard.html', tag: 'Account' },
       { label: 'Trade Journal & Analytics', url: 'journal.html', tag: 'Journal' },
