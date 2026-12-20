@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="icon" type="image/png" sizes="64x64" href="/favicon.png">
+<link rel="apple-touch-icon" href="/static/img/fingroww-favicon.png">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#F4F1EA">
+<title>Options Strategy Builder – Payoff, Breakevens, Stress Test | FinGroww</title>
+<meta name="description" content="Build an options strategy from the live option chain: payoff chart, breakevens, max profit and loss, and a price stress test. Educational, not advice.">
+<meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1">
+<link rel="canonical" href="https://fingroww.tech/strategy.html">
+
+<!-- OpenGraph / Social Tags -->
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://fingroww.tech/strategy.html">
+<meta property="og:title" content="Options Strategy Builder">
+<meta property="og:description" content="Payoff chart, breakevens and stress test for options strategies from the live chain.">
+<meta property="og:image" content="https://fingroww.tech/static/img/og-preview.png">
+<!-- CDNs: Font Awesome & AOS Animation -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="stylesheet" href="https://unpkg.com/aos@2.3.1/dist/aos.css">
+<link rel="stylesheet" href="theme.css">
+<style>
+.mp-wrap{padding-top:34px;padding-bottom:60px}
+.mp-head{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:18px}
+.mp-head h1{font-size:clamp(1.7rem,3.4vw,2.4rem);font-weight:800;letter-spacing:-.025em;color:var(--text-main);margin:0}
+.mp-head p{margin:4px 0 0;color:var(--text-muted);font-size:14px}
+.mp-card{background:var(--bg-card);border:1px solid var(--border-card);border-radius:var(--radius-lg);padding:18px 20px;box-shadow:var(--shadow-card)}
+.mp-card h2{font-size:12px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--text-dim);margin:0 0 12px}
+.mp-grid{display:grid;gap:14px;margin-bottom:14px}
+.mp-g2{grid-template-columns:1.2fr 1fr}.mp-g3{grid-template-columns:repeat(3,1fr)}.mp-g5{grid-template-columns:repeat(5,1fr)}
+@media(max-width:900px){.mp-g2,.mp-g3{grid-template-columns:1fr}.mp-g5{grid-template-columns:repeat(2,1fr)}}
+.mp-regime{font-size:1.5rem;font-weight:800;color:var(--text-main);margin:0 0 6px}
+.mp-why{margin:8px 0 0 18px;padding:0;color:var(--text-muted);font-size:13px;line-height:1.6}
+.mp-idx .n{font-size:11px;font-weight:800;color:var(--text-dim);letter-spacing:.05em}
+.mp-idx .p{font-family:var(--font-mono);font-size:1.25rem;font-weight:800;color:var(--text-main);margin:4px 0}
+.mp-idx .c{font-family:var(--font-mono);font-size:13px;font-weight:700}
+.mp-up{color:#15803d}.mp-dn{color:#b91c1c}
+.mp-range{height:6px;border-radius:99px;background:var(--border-card);position:relative;margin-top:10px}
+.mp-range i{position:absolute;top:-3px;width:3px;height:12px;border-radius:2px;background:var(--text-main)}
+.mp-rl{display:flex;justify-content:space-between;font-size:10px;color:var(--text-dim);margin-top:5px;font-family:var(--font-mono)}
+.mp-bar{display:flex;height:14px;border-radius:99px;overflow:hidden;background:var(--border-card)}
+.mp-bar span{display:block;height:100%}
+.mp-sectors{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.mp-sec{border-radius:12px;padding:10px 12px;border:1px solid var(--border-card)}
+.mp-sec b{display:block;font-size:12px;color:var(--text-main)}
+.mp-sec .v{font-family:var(--font-mono);font-weight:800;font-size:1.05rem;margin:3px 0}
+.mp-sec small{font-size:11px;color:var(--text-muted)}
+.mp-list{list-style:none;margin:0;padding:0}
+.mp-list li{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--border-card);font-size:13px}
+.mp-list li:last-child{border:0}
+.mp-list .s{font-weight:800;color:var(--text-main)}
+.mp-list .m{font-family:var(--font-mono);font-weight:700}
+.mp-note{font-size:12.5px;color:var(--text-muted);line-height:1.6}
+.mp-empty{color:var(--text-muted);font-size:13px}
+.sc-f{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}.sc-f label{display:flex;flex-direction:column;gap:4px;font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--text-dim)}.sc-f input,.sc-f select{border:1px solid var(--border-card);background:var(--bg-card);color:var(--text-main);border-radius:10px;padding:8px 10px;font-size:13px;min-width:110px}.sc-chip{border:1px solid var(--border-card);background:var(--bg-card);color:var(--text-main);border-radius:999px;padding:6px 14px;font-weight:700;font-size:12px;cursor:pointer}.sc-chip[aria-pressed=true]{background:var(--text-main);color:var(--bg-card)}.sc-t{width:100%;border-collapse:collapse;font-size:13px}.sc-t th{text-align:right;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--text-dim);padding:8px;cursor:pointer;white-space:nowrap}.sc-t th:first-child,.sc-t td:first-child,.sc-t th:nth-child(2),.sc-t td:nth-child(2){text-align:left}.sc-t td{padding:9px 8px;border-top:1px solid var(--border-card);text-align:right;font-family:var(--font-mono)}.sc-t td:first-child{font-weight:800;font-family:inherit;color:var(--text-main)}.sc-t td:nth-child(2){font-family:inherit;color:var(--text-muted)}.sc-w{overflow-x:auto}
+.sa-k{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}.sa-k div{border:1px solid var(--border-card);border-radius:12px;padding:10px 12px}.sa-k b{display:block;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--text-dim)}.sa-k span{display:block;font-family:var(--font-mono);font-weight:800;font-size:1.05rem;margin:3px 0;color:var(--text-main)}.sa-k small{font-size:12px;color:var(--text-muted);line-height:1.45}.sa-sv{width:100%;height:auto}.sa-tab{border:1px solid var(--border-card);background:var(--bg-card);color:var(--text-main);border-radius:999px;padding:6px 16px;font-weight:700;font-size:12px;cursor:pointer}.sa-tab[aria-pressed=true]{background:var(--text-main);color:var(--bg-card)}.sa-in{border:1px solid var(--border-card);background:var(--bg-card);color:var(--text-main);border-radius:10px;padding:8px 10px;font-size:13px;width:130px}
+.sb-row{display:grid;grid-template-columns:90px 80px 1fr 80px 120px 36px;gap:8px;align-items:center;margin-bottom:8px}@media(max-width:700px){.sb-row{grid-template-columns:1fr 1fr 1fr}}.sb-row select,.sb-row input{border:1px solid var(--border-card);background:var(--bg-card);color:var(--text-main);border-radius:10px;padding:8px;font-size:13px;width:100%}.sb-x{border:0;background:none;color:var(--text-muted);cursor:pointer;font-size:16px}.sb-st{width:100%;border-collapse:collapse;font-size:13px}.sb-st th,.sb-st td{padding:8px;border-top:1px solid var(--border-card);text-align:right;font-family:var(--font-mono)}.sb-st th{font-size:11px;text-transform:uppercase;color:var(--text-dim);border:0}.sb-st th:first-child,.sb-st td:first-child{text-align:left}
+.mp-btn{border:1px solid var(--border-card);background:var(--bg-card);color:var(--text-main);border-radius:999px;padding:6px 14px;font-weight:700;font-size:12px;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="fgPageLoader" class="fg-page-loader" role="status" aria-live="polite" aria-label="Loading FinGroww">
+  <div class="fg-loader-stage">
+    <div class="fg-loader-glow"></div>
+    <div class="fg-loader-ring-outer"></div>
+    <div class="fg-loader-ring-inner"></div>
+    <div class="fg-loader-icon-box">
+      <img src="/static/img/fingroww-favicon.png" alt="FinGroww">
+    </div>
+  </div>
+  <div class="fg-loader-meta">
+    <div class="fg-loader-brand">
+      <span>Fin<span class="fg-loader-brand-gold">Groww</span></span>
+      <span class="fg-loader-candles" aria-hidden="true"><i></i><i></i><i></i></span>
+    </div>
+    <div class="fg-loader-sub" id="fgPageLoaderLabel">Initializing Trading Intelligence...</div>
+    <div class="fg-loader-progress" aria-hidden="true"></div>
+  </div>
+</div>
+<div class="bg-ambient-grid"></div>
+
+<!-- Real-time Live Price & Signal Ticker -->
+<div class="global-ticker-bar">
+  <div class="ticker-track">
+    <div class="t-item"><span class="t-val">LIVE PRICES</span> <span class="tick-note">loading from the market feed…</span></div>
+  </div>
+</div>
+
+<!-- Clean Site Header -->
+<header class="site-header" id="mainHeader">
+  <div class="container nav-wrap">
+    <a href="index.html" class="brand" title="FinGroww Home">
+      <img src="/static/img/fingroww-logo-dark.png" alt="FinGroww" class="brand-logo-img brand-logo-dark">
+      <img src="/static/img/fingroww-logo.png" alt="FinGroww" class="brand-logo-img brand-logo-light">
+    </a>
+
+    <ul class="nav-links">
+      <li><a href="index.html"><i class="fa-solid fa-house" style="font-size:11px;"></i> Home</a></li>
+      <li><a href="fingroww_trading_intelligence_NSE.html" title="Live NSE Trading Arena"><i class="fa-solid fa-chart-line" style="font-size:11px;"></i> Live Arena</a></li>
+      <li><a href="ai-auto-paper-trading.html" title="Free AI Paper Trading"><i class="fa-solid fa-robot" style="font-size:11px;"></i> AI Paper <span class="nav-pill-free">₹1L FREE</span></a></li>
+      <li><a href="ai-agents.html" title="12-Agent AI Command Center"><i class="fa-solid fa-microchip" style="font-size:11px;"></i> AI Agents</a></li>
+      <li><a href="stock.html" title="Market Pulse"><i class="fa-solid fa-gauge-simple-high" style="font-size:11px;"></i> Pulse</a></li>
+      <li><a href="today-options.html" title="Today's 15m Options Radar"><i class="fa-solid fa-bolt" style="font-size:11px;"></i> Today's Options</a></li>
+      <!-- <li><a href="backtest.html" title="5-Year Backtest Engine"><i class="fa-solid fa-clock-rotate-left" style="font-size:11px;"></i> 5Y Backtest</a></li> -->
+      <li><a href="options.html" title="Options Chain &amp; Greeks"><i class="fa-solid fa-layer-group" style="font-size:11px;"></i> Options Chain</a></li>
+      <li><a href="trades.html" title="Stock Radar Scanner"><i class="fa-solid fa-crosshairs" style="font-size:11px;"></i> Stock Radar</a></li>
+      <li><a href="pricing.html" title="Subscriptions &amp; Plans"><i class="fa-solid fa-gem" style="font-size:11px;"></i> Plans</a></li>
+    </ul>
+
+    <div class="nav-actions">
+      <button type="button" class="theme-toggle-btn" onclick="toggleTheme()" aria-label="Switch Light/Dark Theme" title="Switch Light/Dark Theme">
+        <span class="theme-icon"><i class="fa-solid fa-sun" aria-hidden="true"></i></span>
+      </button>
+      <a href="auth.html" class="btn btn-sm btn-outline" id="headerAuthBtn" title="Sign In or Create FinGroww Account">
+        <i class="fa-solid fa-right-to-bracket"></i>
+        <span>Sign In</span>
+      </a>
+      <a href="fingroww_trading_intelligence_NSE.html" class="btn btn-launch btn-sm" title="Open the live NSE trading terminal">
+        <i class="fa-solid fa-chart-line"></i>
+        <span>Open Terminal</span>
+      </a>
+      <button type="button" class="mobile-toggle" id="mobileMenuBtn" aria-label="Toggle navigation" aria-expanded="false">
+        <i class="fa-solid fa-bars"></i>
+      </button>
+    </div>
+  </div>
+</header>
+
+<!-- Mobile Navigation Drawer -->
+<div id="mobileDrawer" class="mobile-drawer" aria-hidden="true">
+  <div class="mobile-nav-list">
+    <a href="index.html"><i class="fa-solid fa-house"></i> Home</a>
+    <a href="fingroww_trading_intelligence_NSE.html"><i class="fa-solid fa-chart-line"></i> Live NSE Trading Arena</a>
+    <a href="ai-auto-paper-trading.html"><i class="fa-solid fa-robot"></i> AI Auto Paper (₹1L Free)</a>
+    <a href="stock.html"><i class="fa-solid fa-gauge-simple-high"></i> Market Pulse</a>
+    <a href="today-options.html"><i class="fa-solid fa-bolt"></i> Today's Options Radar</a>
+    <!-- <a href="backtest.html"><i class="fa-solid fa-clock-rotate-left"></i> 5Y Strategy Backtest</a> -->
+    <a href="options.html"><i class="fa-solid fa-layer-group"></i> Options Chain &amp; Greeks</a>
+    <a href="trades.html"><i class="fa-solid fa-crosshairs"></i> Stock Radar</a>
+    <a href="ai-agents.html"><i class="fa-solid fa-network-wired"></i> 12-Agent AI Swarm</a>
+    <a href="stock.html"><i class="fa-solid fa-bullseye"></i> Signal Methodology</a>
+    <a href="dashboard.html"><i class="fa-solid fa-gauge-high"></i> Trader Dashboard</a>
+    <a href="journal.html"><i class="fa-solid fa-book-open"></i> Journal &amp; AI Coach</a>
+    <a href="pricing.html"><i class="fa-solid fa-gem"></i> Subscriptions &amp; Plans</a>
+    <a href="about.html"><i class="fa-solid fa-compass"></i> About FinGroww</a>
+    <a href="contact.html"><i class="fa-solid fa-headset"></i> Contact Support</a>
+    <a href="disclaimer.html"><i class="fa-solid fa-file-contract"></i> Regulatory Compliance</a>
+    <div class="mobile-drawer-actions">
+      <button type="button" class="theme-toggle-btn" onclick="toggleTheme()" aria-label="Switch Theme" title="Switch Theme">
+        <span class="theme-icon"><i class="fa-solid fa-sun" aria-hidden="true"></i></span>
+      </button>
+      <a href="auth.html" class="btn btn-sm btn-outline mobile-drawer-auth" id="drawerAuthBtn">
+        <i class="fa-solid fa-right-to-bracket"></i> <span>Sign In</span>
+      </a>
+      <a href="fingroww_trading_intelligence_NSE.html" class="btn btn-sm btn-launch mobile-drawer-cta">
+        <i class="fa-solid fa-chart-line"></i> Open Terminal
+      </a>
+    </div>
+  </div>
+</div>
+
+<main class="container mp-wrap">
+  <div class="mp-head">
+    <div><h1>Options Strategy Builder</h1><p>Pick a template, adjust the legs, see what you can win or lose at expiry. A practice tool, not advice.</p></div>
+    <span id="mpBadge"></span>
+  </div>
+  <div id="mpState" class="mp-note" role="status" aria-live="polite">Loading option chain…</div>
+
+  <section class="mp-card" style="margin-bottom:14px" aria-label="Setup">
+    <div class="sc-f" style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin-bottom:12px">
+      <label class="mp-note">Underlying<br><select class="sa-in" id="sbSym"><option>NIFTY 50</option><option>BANK NIFTY</option><option>FINNIFTY</option><option>MIDCPNIFTY</option><option>RELIANCE</option><option>HDFCBANK</option><option>ICICIBANK</option><option>SBIN</option><option>TCS</option><option>INFY</option></select></label>
+      <label class="mp-note">Expiry<br><select class="sa-in" id="sbExp" style="width:210px"></select></label>
+      <label class="mp-note">Template<br><select class="sa-in" id="sbTpl" style="width:190px"></select></label>
+      <span class="mp-note" id="sbInfo"></span>
+    </div>
+    <div id="sbLegs"></div>
+    <button class="mp-btn" id="sbAdd" type="button">+ Add leg</button>
+    <p class="mp-note" id="sbWarn" style="margin:10px 0 0;color:#b45309"></p>
+  </section>
+
+  <section class="mp-card" style="margin-bottom:14px" aria-labelledby="sbPH"><h2 id="sbPH">Profit or loss by price</h2>
+    <div id="sbChart"></div>
+    <p class="mp-note" style="margin:8px 0 0"><span style="color:#17243B">&#9644;</span> At expiry &nbsp; <span style="color:#d97706">&#9644;</span> Today (model estimate) &nbsp; <span style="color:#64748b">&#9644;</span> Current price</p></section>
+
+  <div class="mp-grid mp-g2">
+    <section class="mp-card" aria-labelledby="sbSH"><h2 id="sbSH">Summary at expiry</h2><div id="sbSum" class="sa-k"></div></section>
+    <section class="mp-card" aria-labelledby="sbTH"><h2 id="sbTH">Stress test</h2><div id="sbStress"></div></section>
+  </div>
+
+  <p class="mp-note">Payoff at expiry uses the premiums you see and ignores brokerage, taxes, slippage and margin. The "Today" line is a Black-Scholes estimate using each leg's implied volatility from its live price, holding volatility constant. Sold options need margin and can lose more than shown near the chart edges. Educational, not advice.</p>
+</main>
+
+<!-- Global Master Footer -->
+<footer class="site-footer" id="mainFooter">
+  <div class="container">
+    <div class="footer-grid">
+      <div class="footer-brand">
+        <a href="index.html" class="brand" title="FinGroww Home">
+      <img src="/static/img/fingroww-logo-dark.png" alt="FinGroww" class="brand-logo-img brand-logo-dark">
+      <img src="/static/img/fingroww-logo.png" alt="FinGroww" class="brand-logo-img brand-logo-light">
+    </a>
+        <p>
+          India's institutional-grade quantitative AI trading intelligence platform, free risk-isolated paper trading terminal, and multi-agent autonomous algo swarm for NSE stocks and derivatives.
+        </p>
+      </div>
+
+      <div class="footer-col">
+        <h5>Core Terminals</h5>
+        <ul>
+          <li><a href="fingroww_trading_intelligence_NSE.html"><i class="fa-solid fa-chart-line" style="font-size:11px;color:var(--accent-blue);"></i> Live NSE Trading Arena</a></li>
+          <li><a href="ai-auto-paper-trading.html"><i class="fa-solid fa-robot" style="font-size:11px;color:var(--accent-green);"></i> AI Paper Terminal (₹1L Free)</a></li>
+          <li><a href="today-options.html"><i class="fa-solid fa-bolt" style="font-size:11px;color:var(--accent-gold);"></i> Today's Options (15m Radar)</a></li>
+          <!-- <li><a href="backtest.html"><i class="fa-solid fa-clock-rotate-left" style="font-size:11px;color:var(--accent-blue);"></i> 5Y Strategy Backtest</a></li> -->
+          <li><a href="options.html"><i class="fa-solid fa-layer-group" style="font-size:11px;color:var(--accent-purple);"></i> Options Chain &amp; Greeks</a></li>
+          <li><a href="trades.html"><i class="fa-solid fa-crosshairs" style="font-size:11px;"></i> Stock Radar</a></li>
+        </ul>
+      </div>
+
+      <div class="footer-col">
+        <h5>Platform &amp; Support</h5>
+        <ul>
+          <li><a href="ai-agents.html"><i class="fa-solid fa-network-wired" style="font-size:11px;color:var(--accent-purple);"></i> 12-Agent AI Swarm</a></li>
+          <li><a href="accuracy.html"><i class="fa-solid fa-bullseye" style="font-size:11px;color:var(--accent-green);"></i> Signal Methodology</a></li>
+          <li><a href="pricing.html"><i class="fa-solid fa-gem" style="font-size:11px;"></i> Subscriptions &amp; Plans</a></li>
+          <li><a href="about.html"><i class="fa-solid fa-compass" style="font-size:11px;"></i> About FinGroww</a></li>
+          <li><a href="contact.html"><i class="fa-solid fa-headset" style="font-size:11px;color:var(--accent-blue);"></i> Helpline: +91 79841 16859 (Akshay)</a></li>
+          <li><a href="https://wa.me/917984116859" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp" style="font-size:12px;color:var(--accent-gold, #D5A64A);"></i> WhatsApp Support</a></li>
+          <li><a href="disclaimer.html"><i class="fa-solid fa-file-contract" style="font-size:11px;"></i> Regulatory Compliance</a></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="sebi-disclaimer-box">
+      <strong style="display:block;margin-bottom:4px;"><i class="fa-solid fa-triangle-exclamation" style="color:var(--accent-gold);margin-right:6px;"></i>Statutory SEBI Regulatory Disclosure on Derivatives (F&amp;O):</strong>
+      Securities and derivatives trading in Indian stock markets involves substantial risk of capital loss. As per SEBI's official study on individual traders in Equity Futures &amp; Options (F&amp;O), 9 out of 10 traders incur net financial losses. FinGroww is an educational, analytical, and quantitative decision-support terminal created strictly for research and simulated practice. We do not provide guaranteed returns, PMS, or SEBI-registered personal financial advisory.
+    </div>
+
+    <div class="footer-bottom">
+      <div>© 2026 FinGroww Technologies Pvt Ltd. All rights reserved. Level 8, Cyber City FinTech Towers, Ahmedabad.</div>
+      <div style="display:flex;gap:14px;flex-wrap:wrap;">
+        <a href="disclaimer.html">Terms &amp; Compliance</a>
+        <a href="contact.html">Support Desk</a>
+        <a href="auth.html">Trader Account</a>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<!-- Floating WhatsApp Button -->
+<a href="https://wa.me/917984116859?text=Hi%20Akshay%2C%20I%20have%20a%20question%20about%20FinGroww!" target="_blank" class="floating-whatsapp-btn" title="Chat with Akshay on WhatsApp">
+  <i class="fa-brands fa-whatsapp"></i>
+</a>
+
+<!-- Scripts -->
+<script src="theme.js"></script>
+<script src="api.js"></script>
+<script src="js/components/api-client.js"></script>
+<script src="js/components/auth-client.js"></script>
+<script src="js/options-analytics.js?v=4"></script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const num = (v) => { const n = Number(v); return isFinite(n) ? n : 0; };
+  const inr = (v) => (Math.round(v) < 0 ? '-' : '') + '₹' + Math.abs(num(v)).toLocaleString('en-IN', { maximumFractionDigits: 0 });
+  const OA = window.OptionsAnalytics;
+  const TPL = {
+    custom: { n: 'Custom (empty)', legs: [] },
+    lc: { n: 'Long call', legs: [['B', 'CE', 0]] },
+    lp: { n: 'Long put', legs: [['B', 'PE', 0]] },
+    bcs: { n: 'Bull call spread', legs: [['B', 'CE', 0], ['S', 'CE', 2]] },
+    bps: { n: 'Bear put spread', legs: [['B', 'PE', 0], ['S', 'PE', -2]] },
+    ls: { n: 'Long straddle', legs: [['B', 'CE', 0], ['B', 'PE', 0]] },
+    lg: { n: 'Long strangle', legs: [['B', 'CE', 2], ['B', 'PE', -2]] },
+    ic: { n: 'Iron condor (limited risk)', legs: [['S', 'PE', -2], ['B', 'PE', -4], ['S', 'CE', 2], ['B', 'CE', 4]] },
+    ss: { n: 'Short straddle (UNLIMITED risk)', legs: [['S', 'CE', 0], ['S', 'PE', 0]] }
+  };
+  let oc = null, legs = [], busy = false;
+  $('sbTpl').innerHTML = Object.keys(TPL).map((k) => '<option value="' + k + '">' + esc(TPL[k].n) + '</option>').join('');
+  const get = (p) => window.FinGrowwApi.get(p, { timeout: 15000 });
+  const strikes = () => oc ? oc.chain.map((r) => num(r.strikePrice)).filter((x) => x > 0).sort((a, b) => a - b) : [];
+  const row = (k) => oc.chain.find((r) => num(r.strikePrice) === k);
+  const ltp = (k, t) => { const r = row(k); return r ? num((r[t] || {}).ltp) : 0; };
+  function expMs() { const v = $('sbExp').value; const d = new Date(String(v).replace(/ \(.*$/, '').replace(/^(Weekly|Monthly) \(|\)$/g, '') + ' 15:30:00 GMT+0530'); return isNaN(d) ? null : d.getTime(); }
+  function atmIdx() { const s = strikes(), sp = num(oc.spotPrice); let b = 0; s.forEach((k, i) => { if (Math.abs(k - sp) < Math.abs(s[b] - sp)) b = i; }); return b; }
+
+  function applyTpl() {
+    if (!oc) return;
+    const s = strikes(), a = atmIdx(), t = TPL[$('sbTpl').value];
+    legs = t.legs.map((l) => { const k = s[Math.max(0, Math.min(s.length - 1, a + l[2]))]; return { side: l[0], type: l[1], strike: k, lots: 1, prem: ltp(k, l[1]) }; });
+    drawLegs(); calc();
+  }
+  function drawLegs() {
+    const s = strikes();
+    $('sbLegs').innerHTML = legs.map((l, i) => '<div class="sb-row" data-i="' + i + '"><select data-f="side"><option value="B"' + (l.side === 'B' ? ' selected' : '') + '>Buy</option><option value="S"' + (l.side === 'S' ? ' selected' : '') + '>Sell</option></select>'
+      + '<select data-f="type"><option' + (l.type === 'CE' ? ' selected' : '') + '>CE</option><option' + (l.type === 'PE' ? ' selected' : '') + '>PE</option></select>'
+      + '<select data-f="strike">' + s.map((k) => '<option' + (k === l.strike ? ' selected' : '') + '>' + k + '</option>').join('') + '</select>'
+      + '<input data-f="lots" type="number" min="1" max="50" value="' + l.lots + '" aria-label="Lots">'
+      + '<input data-f="prem" type="number" min="0" step="0.05" value="' + l.prem + '" aria-label="Premium">'
+      + '<button class="sb-x" data-del type="button" aria-label="Remove leg">×</button></div>').join('') || '<p class="mp-note">No legs yet. Choose a template or add a leg.</p>';
+  }
+  function payoffAt(S, T0) {
+    const lot = num(oc.lotSize) || 1, T = T0 ? OA.yearsTo(expMs(), Date.now()) : 0; let tot = 0;
+    for (const l of legs) {
+      const isC = l.type === 'CE', sg = l.side === 'B' ? 1 : -1, q = lot * l.lots;
+      let val;
+      if (T0) { if (!(l._iv > 0) || !(T > 0)) return null; val = OA.bs(S, l.strike, T, l._iv, isC); }
+      else val = Math.max(0, isC ? S - l.strike : l.strike - S);
+      tot += sg * q * (val - l.prem);
+    }
+    return tot;
+  }
+  function calc() {
+    if (!oc) return;
+    const lot = num(oc.lotSize) || 1, sp = num(oc.spotPrice), T = OA.yearsTo(expMs(), Date.now());
+    legs.forEach((l) => { const mkt = ltp(l.strike, l.type); l._iv = mkt > 0 && T > 0 ? OA.impliedVol(mkt, sp, l.strike, T, l.type === 'CE') : null; });
+    $('sbInfo').textContent = 'Spot ' + sp.toLocaleString('en-IN') + ' · lot size ' + (oc.lotSize || 'n/a');
+    const warn = [];
+    if (!oc.lotSize) warn.push('Lot size unknown for this symbol: amounts are per 1 unit, not per lot.');
+    if (legs.some((l) => l.side === 'S')) warn.push('Selling options needs margin and can lose far more than shown at the chart edges.');
+    if (legs.some((l) => !(num(l.prem) > 0))) warn.push('A leg has zero premium: enter the price you would really pay or receive.');
+    $('sbWarn').textContent = warn.join(' ');
+    if (!legs.length) { $('sbChart').innerHTML = '<span class="mp-empty">Add legs to see the payoff.</span>'; $('sbSum').innerHTML = ''; $('sbStress').innerHTML = ''; return; }
+    const ks = legs.map((l) => l.strike), lo = Math.min(sp * 0.85, Math.min.apply(null, ks) * 0.97), hi = Math.max(sp * 1.15, Math.max.apply(null, ks) * 1.03), N = 160;
+    const xs = [], ye = [], yt = [];
+    for (let i = 0; i <= N; i++) { const S = lo + (hi - lo) * i / N; xs.push(S); ye.push(payoffAt(S, false)); yt.push(payoffAt(S, true)); }
+    const hasT = yt.every((v) => v != null);
+    const all = ye.concat(hasT ? yt : []), mn = Math.min.apply(null, all), mx = Math.max.apply(null, all), rg = (mx - mn) || 1;
+    const W = 640, H = 240, P = 8, X = (S) => P + (S - lo) / (hi - lo) * (W - 2 * P), Y = (v) => H - P - (v - mn) / rg * (H - 2 * P), zero = Y(0);
+    const pl = (a, c, w, d) => '<polyline fill="none" stroke="' + c + '" stroke-width="' + w + '"' + (d ? ' stroke-dasharray="' + d + '"' : '') + ' points="' + a.map((v, i) => X(xs[i]).toFixed(1) + ',' + Y(v).toFixed(1)).join(' ') + '"/>';
+    $('sbChart').innerHTML = '<svg class="sa-sv" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Profit and loss by underlying price at expiry"><line x1="' + P + '" x2="' + (W - P) + '" y1="' + zero + '" y2="' + zero + '" stroke="#94a3b8" stroke-dasharray="4 3"/><line x1="' + X(sp) + '" x2="' + X(sp) + '" y1="' + P + '" y2="' + (H - P) + '" stroke="#64748b"/>' + (hasT ? pl(yt, '#d97706', 1.5, '5 3') : '') + pl(ye, '#17243B', 2.2) + '</svg><div class="mp-rl"><span>' + Math.round(lo).toLocaleString('en-IN') + '</span><span>Max ' + inr(mx) + ' · Min ' + inr(mn) + ' in this range</span><span>' + Math.round(hi).toLocaleString('en-IN') + '</span></div>';
+    const be = []; for (let i = 1; i <= N; i++) if ((ye[i - 1] < 0) !== (ye[i] < 0) && ye[i - 1] !== ye[i]) be.push(xs[i - 1] + (xs[i] - xs[i - 1]) * (0 - ye[i - 1]) / (ye[i] - ye[i - 1]));
+    const sl0 = ye[1] - ye[0], sl1 = ye[N] - ye[N - 1], pMax = Math.max.apply(null, ye), pMin = Math.min.apply(null, ye);
+    const upU = sl1 > 1e-6, dnU = sl0 < -1e-6;
+    const maxP = upU ? 'Unlimited' : inr(pMax), maxL = (sl1 < -1e-6 || sl0 > 1e-6) ? 'Unlimited' : inr(pMin);
+    const net = legs.reduce((a, l) => a + (l.side === 'B' ? -1 : 1) * l.prem * lot * l.lots, 0);
+    const cell = (a, b, c) => '<div><b>' + a + '</b><span>' + b + '</span><small>' + c + '</small></div>';
+    $('sbSum').innerHTML = cell('Max profit', maxP, upU ? 'Gains keep growing as price rises.' : 'Within the shown range.')
+      + cell('Max loss', maxL, maxL === 'Unlimited' ? 'Loss keeps growing past the chart edge.' : 'Worst case at expiry.')
+      + cell('Net premium', (net >= 0 ? 'Credit ' : 'Debit ') + inr(Math.abs(net)), net >= 0 ? 'You receive this up front.' : 'You pay this up front.')
+      + cell('Breakeven', be.length ? be.map((v) => Math.round(v).toLocaleString('en-IN')).join(' · ') : 'none in range', 'Price(s) at expiry where profit is zero.');
+    const sh = [-0.05, -0.02, 0, 0.02, 0.05];
+    $('sbStress').innerHTML = '<table class="sb-st"><tr><th>Price move</th><th>Price</th><th>At expiry</th><th>Today (est.)</th></tr>' + sh.map((m) => { const S = sp * (1 + m), a = payoffAt(S, false), t = hasT ? payoffAt(S, true) : null; return '<tr><td>' + (m >= 0 ? '+' : '') + (m * 100).toFixed(0) + '%</td><td>' + Math.round(S).toLocaleString('en-IN') + '</td><td class="' + (a >= 0 ? 'mp-up' : 'mp-dn') + '">' + inr(a) + '</td><td>' + (t == null ? 'n/a' : inr(t)) + '</td></tr>'; }).join('') + '</table>';
+  }
+
+  async function loadChain(keep) {
+    if (busy) return; busy = true;
+    const sym = $('sbSym').value, ex = keep ? $('sbExp').value : '';
+    try {
+      const d = await get('/api/option-chain?symbol=' + encodeURIComponent(sym) + (ex ? '&expiry=' + encodeURIComponent(ex) : ''));
+      if (!d || !Array.isArray(d.chain) || !d.chain.length || !/Live/.test(d.source || '')) throw 0;
+      oc = d;
+      $('mpState').textContent = '';
+      $('mpBadge').innerHTML = window.FGMarketStatus.badgeHtml({ as_of: Math.floor(Date.now() / 1000), delayed: false }, true);
+      if (!keep) { $('sbExp').innerHTML = (d.expiries || [d.selectedExpiry]).map((e) => '<option>' + esc(e) + '</option>').join(''); $('sbExp').value = d.selectedExpiry; applyTpl(); } else { applyTpl(); }
+    } catch (_) {
+      oc = null; legs = []; drawLegs();
+      $('mpState').textContent = 'A live option chain is not available for ' + sym + ' right now (market closed, not signed in, or the feed is down). Try again later.';
+      $('sbChart').innerHTML = ''; $('sbSum').innerHTML = ''; $('sbStress').innerHTML = '';
+    } finally { busy = false; }
+  }
+  $('sbSym').addEventListener('change', () => loadChain(false));
+  $('sbExp').addEventListener('change', () => loadChain(true));
+  $('sbTpl').addEventListener('change', applyTpl);
+  $('sbAdd').addEventListener('click', () => { if (!oc) return; const s = strikes(), k = s[atmIdx()]; legs.push({ side: 'B', type: 'CE', strike: k, lots: 1, prem: ltp(k, 'CE') }); drawLegs(); calc(); });
+  $('sbLegs').addEventListener('change', (e) => {
+    const r = e.target.closest('.sb-row'); if (!r) return; const l = legs[+r.dataset.i], f = e.target.dataset.f; if (!l || !f) return;
+    if (f === 'side') l.side = e.target.value; else if (f === 'type') { l.type = e.target.value; l.prem = ltp(l.strike, l.type); } else if (f === 'strike') { l.strike = +e.target.value; l.prem = ltp(l.strike, l.type); } else if (f === 'lots') l.lots = Math.max(1, Math.min(50, Math.round(num(e.target.value)) || 1)); else if (f === 'prem') l.prem = Math.max(0, num(e.target.value));
+    drawLegs(); calc();
+  });
+  $('sbLegs').addEventListener('click', (e) => { if (e.target.closest('[data-del]')) { legs.splice(+e.target.closest('.sb-row').dataset.i, 1); drawLegs(); calc(); } });
+  const q = new URLSearchParams(location.search).get('symbol'); if (q) { const o = [...$('sbSym').options].find((x) => x.value === q.toUpperCase()); if (o) $('sbSym').value = o.value; }
+  $('sbTpl').value = 'bcs';
+  loadChain(false);
+})();
+</script>
+
+</body>
+</html>

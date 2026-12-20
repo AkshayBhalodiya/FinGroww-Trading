@@ -50,6 +50,10 @@ def option_chain_api():
     expiry = request.args.get("expiry")
     try:
         res = srv.fetch_option_chain(symbol, expiry=expiry)
+        if isinstance(res, dict) and not res.get("lotSize"):
+            lot = srv.LOT_SIZES.get(symbol)
+            if lot:
+                res["lotSize"] = lot
         return jsonify(res)
     except Exception as exc:
         return jsonify({"error": str(exc), "symbol": symbol}), 502
