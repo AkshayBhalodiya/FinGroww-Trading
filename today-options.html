@@ -1267,7 +1267,7 @@
           <div id="moversBreadthMeta" style="font-size:12px;color:var(--text-muted,#94a3b8);margin-top:4px;">Loading live NSE Top Gainers, Top Losers, Top Volume &amp; Sector Breadth...</div>
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <span id="moversSentimentPill" style="font-size:11px;font-weight:700;padding:4px 10px;border-radius:999px;background:rgba(59,130,246,0.15);color:#1D4ED8;">LIVE 30s</span>
+          <span id="moversSentimentPill" style="font-size:11px;font-weight:700;padding:4px 10px;border-radius:999px;background:rgba(59,130,246,0.15);color:#1D4ED8;">Refreshes every 30s</span>
           <button type="button" class="btn-icon-toggle active" onclick="loadMarketMovers(true)" style="padding:6px 12px;font-size:12px;">
             <i class="fa-solid fa-rotate"></i> <span>Refresh Movers</span>
           </button>
@@ -1542,6 +1542,7 @@
 // Multi-Host Local & Production Endpoints
 const isLocalEnv = window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost" || window.location.protocol === "file:" || !window.location.hostname;
 const isVercelEnv = (window.location.hostname || "").includes("vercel.app");
+function escHtml(v){return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 const BACKEND_HOSTS = [
   isLocalEnv ? "http://127.0.0.1:8787" : null,
   isVercelEnv ? "" : "https://fin-groww-trading.vercel.app",
@@ -1793,10 +1794,8 @@ async function _fetchRealLiveData(silent) {
   }
 
   if (marketPillEl) {
-    marketPillEl.innerHTML = marketOpen ? 
-      `<i class="fa-solid fa-circle-play"></i> Market Open (Live Ticks)` : 
-      `<i class="fa-solid fa-moon"></i> Market Closed (Last Closing Price)`;
-  }
+    const _fm = Object.assign({ as_of: Math.floor(Date.now() / 1000) }, window.__fgFeedMeta ? { delayed: window.__fgFeedMeta.delayed } : {});
+    marketPillEl.innerHTML = (window.FGMarketStatus ? window.FGMarketStatus.badgeHtml(_fm, true) : (marketOpen ? 'Market Open' : 'Market Closed'));  }
 
   try {
     let liveSetups = [];
@@ -1853,6 +1852,20 @@ async function _fetchRealLiveData(silent) {
           return { name: 'Open interest / PCR', val: `PCR ${ocStats.pcr.toFixed(2)} | ${isCE ? 'Call' : 'Put'} wall ${w.strike.toLocaleString()}`, status: ok ? 'PASS' : 'FAIL', detail: `Put/Call OI ratio ${ocStats.pcr.toFixed(2)} (${bull ? 'put-heavy, supportive' : 'call-heavy, resistive'}). Largest ${isCE ? 'call' : 'put'} OI sits at ${w.strike.toLocaleString()}.` };
         })() : null;
         const rp = an.replay, bt = an.backtest;
+        const dte = expiryMs ? Math.max(0, Math.ceil((expiryMs - Date.now()) / 86400000)) : null;
+        const failed = an.checks.filter(c => c.status === 'FAIL').map(c => c.name);
+        if (oiRow && oiRow.status === 'FAIL') failed.push('Open interest / PCR');
+        const risks = [];
+        if (dte !== null && dte <= 2) risks.push(`Expiry in ${dte} day${dte === 1 ? '' : 's'}: time decay is steep and the premium can fall even if the underlying moves your way.`);
+        if (liveLtp === null) risks.push('No live option quote: the premium and every level are estimates.');
+        else if (!levelsReal) risks.push('Levels use fixed ratios, not the option chain, so they may not match the contract.');
+        if (bt.n < 10) risks.push(`Past hit rate rests on only ${bt.n} comparable setup${bt.n === 1 ? '' : 's'}: too few to lean on.`);
+        else if (bt.rate != null && bt.rate < 50) risks.push(`This rule hit its target only ${bt.rate}% of the time in recent history.`);
+        if (failed.length) risks.push(`Not confirming: ${failed.slice(0, 3).join(', ')}${failed.length > 3 ? ' +' + (failed.length - 3) + ' more' : ''}.`);
+        if (ivUsed && ivUsed > (spec.kind === 'index' ? 0.28 : 0.55)) risks.push(`Implied volatility is high (${(ivUsed * 100).toFixed(0)}%): the premium is expensive and can drop if volatility cools.`);
+        if (risk > 0 && (t1 - trig) / risk < 1.5) risks.push(`Reward to risk to Target 1 is only 1:${((t1 - trig) / risk).toFixed(1)}.`);
+        risks.push(`Gaps or fast moves can skip your stop; the real loss can exceed the planned one.`);
+        const invalidAt = `${spec.symbol} closes ${isCE ? 'below' : 'above'} ${rp.leg.stop.toLocaleString()} (15m)`;
         const passed = an.checks.filter(c => c.status === 'PASS');
         const fibRow = { name: 'Fibonacci Golden Zone (underlying)', val: `${rp.leg.zoneLo.toFixed(2)} - ${rp.leg.zoneHi.toFixed(2)}`, status: rp.entryAt ? 'PASS' : 'FAIL', detail: rp.entryAt ? `Pulled back into the 0.5-0.618 zone and closed back out at ${rp.entryAt}` : 'Waiting for a pullback into the zone with a confirming close' };
         const movePts = rp.entryAt ? an.underlyingMovePts : 0;
@@ -1879,6 +1892,7 @@ async function _fetchRealLiveData(silent) {
           zoneLo: rp.leg.zoneLo, zoneHi: rp.leg.zoneHi, uT2: lvU2, uT3: lvU3,
           uStop: rp.leg.stop, uTarget: rp.leg.target, uLast: an.lastClose, dirSign: isCE ? 1 : -1,
           levelsIv: ivUsed,
+          risks: risks, invalidAt: invalidAt, dte: dte,
           confluenceScore: an.score.pct,
           checksPassed: an.score.passed + (oiRow && oiRow.status === 'PASS' ? 1 : 0),
           checksTotal: an.score.total + (oiRow ? 1 : 0),
@@ -2231,6 +2245,12 @@ function renderSetups() {
               <span class="h-val">${setup.checksPassed} of ${setup.checksTotal}</span>
             </div>
           </div>
+
+          <details class="op-risks" style="margin:8px 0;border:1px solid rgba(217,119,6,.35);border-radius:10px;background:rgba(217,119,6,.07);padding:8px 12px;font-size:12px">
+            <summary style="cursor:pointer;font-weight:800;color:#b45309"><i class="fa-solid fa-triangle-exclamation"></i> What could go wrong (${(setup.risks || []).length})</summary>
+            <div style="margin-top:6px;color:var(--text-main)"><strong>Setup is invalid if</strong> ${escHtml(setup.invalidAt || 'the underlying breaks its stop level')}.</div>
+            <ul style="margin:6px 0 2px 16px;padding:0;color:var(--text-muted);line-height:1.5">${(setup.risks || []).map(r => '<li>' + escHtml(r) + '</li>').join('')}</ul>
+          </details>
 
           <!-- Lifecycle Execution Timestamps HUD -->
           <div style="background:var(--bg-hud, rgba(23, 36, 59, 0.6)); border:1px solid var(--border-subtle); border-radius:10px; padding:8px 12px; margin:10px 0; font-size:11px; display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; text-align:center">
@@ -2756,7 +2776,7 @@ async function loadMarketMovers(force = false) {
     const br = data.market_breadth || {};
     const metaEl = document.getElementById('moversBreadthMeta');
     if (metaEl) {
-      metaEl.textContent = `Advances: ${br.advances ?? 0} | Declines: ${br.declines ?? 0} | Tracked: ${data.count ?? 0} F&O Leaders • Updated: ${data.updated_at || ''}`;
+      metaEl.innerHTML = `Advances: ${br.advances ?? 0} | Declines: ${br.declines ?? 0} | Tracked: ${data.count ?? 0} F&O Leaders ` + (window.FGMarketStatus ? window.FGMarketStatus.badgeHtml(data, true) : '');
     }
     const pillEl = document.getElementById('moversSentimentPill');
     if (pillEl) {

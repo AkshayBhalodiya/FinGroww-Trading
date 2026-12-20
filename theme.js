@@ -1203,6 +1203,32 @@
     }
   }
 
+  // Shared market-status helper: LIVE / DELAYED / CLOSED from the feed's own metadata + IST hours
+  window.FGMarketStatus = window.FGMarketStatus || (function () {
+    function istParts() {
+      const d = new Date(Date.now() + new Date().getTimezoneOffset() * 60000 + 330 * 60000);
+      return { day: d.getDay(), mins: d.getHours() * 60 + d.getMinutes() };
+    }
+    function isOpenHours() { const t = istParts(); return t.day >= 1 && t.day <= 5 && t.mins >= 555 && t.mins <= 930; }
+    function hhmm(ms) { try { return new Date(ms).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false, timeZone: 'Asia/Kolkata' }); } catch (_) { return ''; } }
+    // meta: { as_of (epoch s), delayed (bool) }  ->  { state, label, title, cls }
+    function describe(meta, fetchOk) {
+      const asOfMs = meta && meta.as_of ? meta.as_of * 1000 : 0;
+      const ageS = asOfMs ? Math.max(0, (Date.now() - asOfMs) / 1000) : null;
+      const stamp = asOfMs ? hhmm(asOfMs) + ' IST' : '';
+      if (fetchOk === false) return { state: 'delayed', label: 'DELAYED', title: 'Could not refresh prices just now. ' + (stamp ? 'Showing data from ' + stamp + '.' : ''), stamp: stamp };
+      if (!isOpenHours()) return { state: 'closed', label: 'MARKET CLOSED', title: 'Outside NSE hours (Mon-Fri 09:15-15:30 IST) or an exchange holiday. Prices are the last available close.' + (stamp ? ' Fetched ' + stamp + '.' : ''), stamp: stamp };
+      if ((meta && meta.delayed) || (ageS != null && ageS > 120)) return { state: 'delayed', label: 'DELAYED', title: (meta && meta.delayed ? 'This quote comes from a delayed source (up to ~15 min behind).' : 'Last refresh was over 2 minutes ago.') + (stamp ? ' Fetched ' + stamp + '.' : ''), stamp: stamp };
+      return { state: 'live', label: 'LIVE', title: 'Fetched from the live feed' + (stamp ? ' at ' + stamp : '') + '. Refreshes every few seconds; not tick-by-tick.', stamp: stamp };
+    }
+    function badgeHtml(meta, fetchOk) {
+      const d = describe(meta, fetchOk);
+      const col = d.state === 'live' ? '#16a34a' : (d.state === 'delayed' ? '#d97706' : '#64748b');
+      return '<span class="fg-feed-badge" title="' + d.title.replace(/"/g, '&quot;') + '" style="display:inline-flex;align-items:center;gap:5px;font-size:10px;font-weight:800;letter-spacing:.04em;padding:2px 8px;border-radius:999px;border:1px solid ' + col + ';color:' + col + '"><span style="width:6px;height:6px;border-radius:50%;background:' + col + '"></span>' + d.label + (d.stamp ? ' · ' + d.stamp : '') + '</span>';
+    }
+    return { describe: describe, badgeHtml: badgeHtml, isOpenHours: isOpenHours };
+  })();
+
   // Live Global Market Ticker Hydrator
   async function hydrateGlobalTicker() {
     if (document.hidden) return;
@@ -1214,6 +1240,7 @@
     if (!token) { track.innerHTML = '<div class="t-item"><span class="t-val">LIVE PRICES</span> <a href="auth.html" style="color:inherit;text-decoration:underline">Sign in to see the live market ticker</a></div>'; return; }
     try {
       let tickerData = null;
+      let _tkOk = true;
       if (typeof FinGrowwAPI !== 'undefined' && typeof FinGrowwAPI.getMarketTicker === 'function') {
         tickerData = await FinGrowwAPI.getMarketTicker();
       } else {
@@ -1223,11 +1250,12 @@
         const res = await fetch(base + '/api/market/ticker', {
           headers: { 'Authorization': 'Bearer ' + token }
         });
-        if (!res.ok) return;
+        if (!res.ok) throw new Error('ticker ' + res.status);
         tickerData = await res.json();
       }
       const rows = (tickerData && (tickerData.rows || tickerData.data)) || [];
-      if (!rows.length) return;
+      if (!rows.length) throw new Error('empty ticker');
+      window.__fgFeedMeta = { as_of: tickerData.as_of, delayed: !!tickerData.delayed };
       const isIndex = (sym) => /NIFTY|SENSEX/i.test(sym || '');
       const fmtPrice = (val, sym) => {
         const num = Number(val);
@@ -1244,9 +1272,14 @@
         const arrow = isUp ? '▲' : '▼';
         const sign = isUp ? '+' : '';
         return `<div class="t-item"><span class="t-val">${sym}</span> ${ltp} <span class="${cls}">${arrow} ${sign}${pchg.toFixed(2)}%</span></div>`;
-      }).join('') + `<div class="t-item"><span class="t-val"><i class="fa-solid fa-robot" style="color:var(--accent-green)"></i> LIVE FEED:</span> <span class="up" style="font-weight:800">REAL-TIME NSE QUOTES ACTIVE</span></div>`;
+      }).join('') + `<div class="t-item">${window.FGMarketStatus.badgeHtml(window.__fgFeedMeta, true)}</div>`;
       track.innerHTML = itemsHtml + itemsHtml;
-    } catch (_) {}
+    } catch (_) {
+      if (track.children.length && !track.querySelector('.fg-feed-stale')) {
+        const badge = window.FGMarketStatus.badgeHtml(window.__fgFeedMeta, false);
+        track.querySelectorAll('.fg-feed-badge').forEach(b => { b.outerHTML = badge; });
+      }
+    }
   }
 
   function injectAgencyUxLayer() {
@@ -1255,6 +1288,7 @@
       { label: 'Home & Market Overview', url: 'index.html', tag: 'Page' },
       { label: 'Live Market Movers & Sectors', url: 'index.html#marketMovers', tag: 'Live' },
       { label: 'AI Auto Paper & Real Trading', url: 'ai-auto-paper-trading.html', tag: 'Core' },
+      { label: 'Market Pulse (regime, breadth, sectors)', url: 'market-pulse.html', tag: 'Live' },
       { label: "Today's Options & Movers Radar", url: 'today-options.html', tag: 'Options' },
       { label: 'Trader Dashboard & Accounts', url: 'dashboard.html', tag: 'Account' },
       { label: 'Trade Journal & Analytics', url: 'journal.html', tag: 'Journal' },

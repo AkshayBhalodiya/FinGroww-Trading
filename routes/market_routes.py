@@ -102,6 +102,23 @@ import threading
 _ticker_refresh_lock = threading.Lock()
 
 
+def _feed_meta(items, ts):
+    """Honest freshness metadata: when the data was fetched and whether any source is a delayed feed."""
+    srcs = sorted({str(i.get("source") or "") for i in items if i.get("source")})
+    delayed = bool(srcs) and any("yahoo" in x.lower() for x in srcs)
+    return {
+        "as_of": int(ts) if ts else None,
+        "age_s": int(max(0, time.time() - ts)) if ts else None,
+        "delayed": delayed,
+        "sources": srcs,
+    }
+
+
+def _ticker_payload(items):
+    return {"ok": True, "count": len(items), "data": items, "rows": items,
+            **_feed_meta(items, _ticker_cache.get("ts") or 0)}
+
+
 @market_bp.get("/api/market/ticker")
 @market_bp.get("/api/market/all")
 def get_market_ticker():
@@ -109,14 +126,14 @@ def get_market_ticker():
     # 15s in-memory cache for ultra-fast response
     if _ticker_cache["items"] and (now - _ticker_cache["ts"] < 15.0):
         items = _ticker_cache["items"]
-        return jsonify({"ok": True, "count": len(items), "data": items, "rows": items})
+        return jsonify(_ticker_payload(items))
 
     # Single-flight guard: if another thread is already refreshing and we have cached items, return immediately
     acquired = _ticker_refresh_lock.acquire(blocking=False)
     if not acquired:
         if _ticker_cache["items"]:
             items = _ticker_cache["items"]
-            return jsonify({"ok": True, "count": len(items), "data": items, "rows": items})
+            return jsonify(_ticker_payload(items))
         _ticker_refresh_lock.acquire()
         acquired = True
 
@@ -124,7 +141,7 @@ def get_market_ticker():
         # Re-check cache after acquiring lock
         if _ticker_cache["items"] and (time.time() - _ticker_cache["ts"] < 15.0):
             items = _ticker_cache["items"]
-            return jsonify({"ok": True, "count": len(items), "data": items, "rows": items})
+            return jsonify(_ticker_payload(items))
 
         symbols = [
             "NIFTY 50", "BANK NIFTY", "SENSEX", "FINNIFTY", "MIDCPNIFTY",
@@ -184,7 +201,7 @@ def get_market_ticker():
         elif _ticker_cache["items"]:
             items = _ticker_cache["items"]
 
-        return jsonify({"ok": True, "count": len(items), "data": items, "rows": items})
+        return jsonify(_ticker_payload(items))
     finally:
         if acquired:
             try:
@@ -345,6 +362,7 @@ def get_market_movers():
             "top_volume": top_volume,
             "top_sectors": top_sectors,
             "updated_at": srv.get_ist_str() if hasattr(srv, "get_ist_str") else time.strftime("%H:%M:%S"),
+            **_feed_meta(items, time.time()),
         }
         if items:
             _movers_cache["ts"] = time.time()
