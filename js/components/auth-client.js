@@ -85,7 +85,10 @@ const FinGrowwAuth = (() => {
     const json = await res.json().catch(() => ({ ok: false, error: "Invalid server response" }));
     if (!res.ok) {
       const msg = json.detail || json.error || `Request failed (${res.status})`;
-      throw new Error(typeof msg === "string" ? msg : JSON.stringify(msg));
+      const err = new Error(typeof msg === "string" ? msg : JSON.stringify(msg));
+      err.payload = json;
+      err.status = res.status;
+      throw err;
     }
     return json;
   }

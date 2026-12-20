@@ -280,6 +280,9 @@ class LocalCollection:
         if "$set" in update:
             for k, v in update["$set"].items():
                 doc[k] = copy.deepcopy(v)
+        if "$unset" in update:
+            for k in update["$unset"]:
+                doc.pop(k, None)
         if "$inc" in update:
             for k, v in update["$inc"].items():
                 doc[k] = (doc.get(k) or 0) + v

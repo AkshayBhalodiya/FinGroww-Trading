@@ -789,6 +789,10 @@
             </button>
           </div>
         </div>
+        <div class="auth-field" id="loginMfaGroup" style="display:none;">
+          <label for="loginMfa">Authenticator code</label>
+          <input type="text" class="fg-input" id="loginMfa" inputmode="numeric" autocomplete="one-time-code" maxlength="32" placeholder="6-digit code, or a recovery code">
+        </div>
         <button type="submit" id="loginSubmitBtn" class="btn btn-launch auth-submit-btn">
           <i class="fa-solid fa-right-to-bracket"></i> Sign In Securely
         </button>
@@ -987,6 +991,13 @@
       </button>
     </div>
 
+    <div id="profMfaSection" style="margin-top:24px;border-top:1px solid var(--border-subtle);padding-top:18px;">
+      <h3 style="font-size:14px;font-weight:800;color:var(--text-main);margin-bottom:6px;">
+        <i class="fa-solid fa-shield-halved" style="color:var(--accent-blue);margin-right:6px;"></i> Two-step verification
+      </h3>
+      <div id="mfaBox" style="font-size:13px;color:var(--text-muted);">Loading…</div>
+    </div>
+
     <div id="profSessionsSection" style="display:none;margin-top:24px;border-top:1px solid var(--border-subtle);padding-top:18px;">
       <h3 style="font-size:14px;font-weight:800;color:var(--text-main);margin-bottom:10px;">
         <i class="fa-solid fa-laptop" style="color:var(--accent-blue);margin-right:6px;"></i> Active Sessions
@@ -1123,6 +1134,7 @@ async function handleLogin(e) {
       body: JSON.stringify({
         email: document.getElementById("loginEmail").value,
         password: document.getElementById("loginPassword").value,
+        mfa_code: (document.getElementById("loginMfa").value || "").trim() || undefined,
       }),
     });
     FinGrowwAuth.saveSession(data);
@@ -1136,6 +1148,11 @@ async function handleLogin(e) {
     window.location.replace(isAdmRole ? "admin.html" : "desk.html");
   } catch (err) {
     setBtnBusy("loginSubmitBtn", false);
+    if (err.payload && err.payload.mfa_required) {
+      const g = document.getElementById("loginMfaGroup");
+      g.style.display = "block";
+      document.getElementById("loginMfa").focus();
+    }
     showAlert("authAlertBox", err.message, "error");
   }
 }
@@ -1285,6 +1302,60 @@ function escHtml(v) {
     .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 
+async function loadMfa() {
+  const box = document.getElementById("mfaBox");
+  if (!box) return;
+  try {
+    const st = await FinGrowwAuth.request("/api/v2/users/me/mfa");
+    if (st.enabled) {
+      box.innerHTML = `<p style="margin:0 0 10px;"><strong class="up">On.</strong> You will be asked for a code from your authenticator app each time you sign in. ${st.recovery_codes_left} recovery code${st.recovery_codes_left === 1 ? "" : "s"} left.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;">
+          <input type="password" class="fg-input" id="mfaOffPw" placeholder="Your password" autocomplete="current-password" style="max-width:200px;">
+          <input type="text" class="fg-input" id="mfaOffCode" placeholder="Current code" inputmode="numeric" style="max-width:160px;">
+          <button type="button" class="btn btn-sm btn-outline" onclick="mfaDisable()">Turn off</button>
+        </div><div id="mfaMsg" style="margin-top:8px;"></div>`;
+    } else {
+      box.innerHTML = `<p style="margin:0 0 10px;">Add a second step with an authenticator app (Google Authenticator, Microsoft Authenticator, Authy). If someone learns your password they still cannot sign in.</p>
+        <button type="button" class="btn btn-sm btn-launch" onclick="mfaStart()">Turn on</button><div id="mfaMsg" style="margin-top:8px;"></div>`;
+    }
+  } catch (_) {
+    box.textContent = "Could not load this setting. Refresh and try again.";
+  }
+}
+
+async function mfaStart() {
+  const msg = document.getElementById("mfaMsg");
+  try {
+    const r = await FinGrowwAuth.request("/api/v2/users/me/mfa/setup", { method: "POST", body: "{}" });
+    document.getElementById("mfaBox").innerHTML = `<ol style="margin:0 0 10px 18px;padding:0;line-height:1.7;">
+        <li>In your authenticator app choose <strong>Add account</strong> then <strong>Enter a setup key</strong>.</li>
+        <li>Account: <strong>FinGroww</strong>. Key (time based):<br><code style="font-size:14px;letter-spacing:.08em;word-break:break-all;user-select:all;">${escHtml(r.secret)}</code></li>
+        <li>Type the 6-digit code the app shows:</li></ol>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <input type="text" class="fg-input" id="mfaOnCode" inputmode="numeric" maxlength="6" placeholder="123456" style="max-width:140px;" autocomplete="one-time-code">
+        <button type="button" class="btn btn-sm btn-launch" onclick="mfaEnable()">Confirm</button>
+        <button type="button" class="btn btn-sm btn-outline" onclick="loadMfa()">Cancel</button></div><div id="mfaMsg" style="margin-top:8px;"></div>`;
+  } catch (e) { if (msg) msg.textContent = e.message; }
+}
+
+async function mfaEnable() {
+  const msg = document.getElementById("mfaMsg");
+  try {
+    const r = await FinGrowwAuth.request("/api/v2/users/me/mfa/enable", { method: "POST", body: JSON.stringify({ code: document.getElementById("mfaOnCode").value }) });
+    document.getElementById("mfaBox").innerHTML = `<p style="margin:0 0 8px;"><strong class="up">Two-step verification is on.</strong> Save these recovery codes somewhere safe. Each works once if you lose your phone. They are shown only now.</p>
+      <pre style="background:var(--bg-surface);border:1px solid var(--border-card);border-radius:8px;padding:10px;font-size:14px;user-select:all;">${r.recovery_codes.map(escHtml).join("\n")}</pre>
+      <button type="button" class="btn btn-sm btn-outline" onclick="loadMfa()">I have saved them</button>`;
+  } catch (e) { if (msg) msg.textContent = e.message; }
+}
+
+async function mfaDisable() {
+  const msg = document.getElementById("mfaMsg");
+  try {
+    await FinGrowwAuth.request("/api/v2/users/me/mfa/disable", { method: "POST", body: JSON.stringify({ password: document.getElementById("mfaOffPw").value, code: document.getElementById("mfaOffCode").value }) });
+    loadMfa();
+  } catch (e) { if (msg) msg.textContent = e.message; }
+}
+
 async function loadSessionsAndHistory() {
   try {
     const sesRes = await FinGrowwAuth.request("/api/v2/users/me/sessions");
@@ -1372,6 +1443,7 @@ async function renderAuthenticatedDashboard() {
     }
 
     document.getElementById("profFullName").value = u.full_name || "";
+    loadMfa();
     if (isAdm) {
       document.getElementById("profUsername").value = u.username || "";
       document.getElementById("profStyle").value = u.trading_style || "intraday_momentum";

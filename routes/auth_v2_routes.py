@@ -14,6 +14,8 @@ from backend.schemas import (
     EmailVerifyRequest,
     ForgotPasswordRequest,
     GoogleAuthRequest,
+    MfaDisableRequest,
+    MfaEnableRequest,
     RefreshTokenRequest,
     ResendVerifyRequest,
     ResetPasswordRequest,
@@ -22,7 +24,7 @@ from backend.schemas import (
     UserRegisterRequest,
 )
 from backend.security import has_permission
-from backend.services import auth_service
+from backend.services import auth_service, mfa_service
 
 auth_v2_bp = Blueprint("auth_v2_api", __name__)
 
@@ -137,12 +139,13 @@ def v2_login():
             password=payload.password,
             ip_address=_client_ip(),
             user_agent=request.headers.get("User-Agent", "unknown"),
+            mfa_code=payload.mfa_code,
         )
         return jsonify(res)
     except ValidationError as exc:
         return _validation_error_response(exc)
     except auth_service.AuthError as exc:
-        return jsonify({"ok": False, "error": exc.message}), exc.status_code
+        return jsonify({"ok": False, "error": exc.message, **exc.extra}), exc.status_code
 
 
 @auth_v2_bp.post("/api/v2/auth/google")
@@ -153,12 +156,13 @@ def v2_google_login():
             id_token=payload.id_token,
             ip_address=_client_ip(),
             user_agent=request.headers.get("User-Agent", "unknown"),
+            mfa_code=payload.mfa_code,
         )
         return jsonify(res)
     except ValidationError as exc:
         return _validation_error_response(exc)
     except auth_service.AuthError as exc:
-        return jsonify({"ok": False, "error": exc.message}), exc.status_code
+        return jsonify({"ok": False, "error": exc.message, **exc.extra}), exc.status_code
 
 
 @auth_v2_bp.post("/api/v2/auth/refresh")
@@ -243,6 +247,55 @@ def v2_update_me(user):
         return jsonify(res)
     except ValidationError as exc:
         return _validation_error_response(exc)
+    except auth_service.AuthError as exc:
+        return jsonify({"ok": False, "error": exc.message}), exc.status_code
+
+
+@auth_v2_bp.get("/api/v2/users/me/mfa")
+@require_jwt_auth
+def v2_mfa_status(user):
+    return jsonify(mfa_service.status(user["user_id"]))
+
+
+@auth_v2_bp.post("/api/v2/users/me/mfa/setup")
+@require_jwt_auth
+def v2_mfa_setup(user):
+    try:
+        return jsonify(mfa_service.begin_setup(user["user_id"], user.get("email") or user["user_id"]))
+    except mfa_service.MfaError as exc:
+        return jsonify({"ok": False, "error": exc.message}), exc.status_code
+
+
+@auth_v2_bp.post("/api/v2/users/me/mfa/enable")
+@require_jwt_auth
+def v2_mfa_enable(user):
+    try:
+        payload = MfaEnableRequest.model_validate(request.get_json(silent=True) or {})
+        auth_service.check_rate_limit(user["user_id"], "mfa")
+        res = mfa_service.enable(user["user_id"], payload.code)
+        auth_service.record_audit_log(user["user_id"], user.get("role", "trader"), "MFA_ENABLED", f"users/{user['user_id']}", _client_ip())
+        return jsonify(res)
+    except ValidationError as exc:
+        return _validation_error_response(exc)
+    except mfa_service.MfaError as exc:
+        return jsonify({"ok": False, "error": exc.message}), exc.status_code
+    except auth_service.AuthError as exc:
+        return jsonify({"ok": False, "error": exc.message}), exc.status_code
+
+
+@auth_v2_bp.post("/api/v2/users/me/mfa/disable")
+@require_jwt_auth
+def v2_mfa_disable(user):
+    try:
+        payload = MfaDisableRequest.model_validate(request.get_json(silent=True) or {})
+        auth_service.check_rate_limit(user["user_id"], "mfa")
+        res = mfa_service.disable(user["user_id"], payload.password, payload.code)
+        auth_service.record_audit_log(user["user_id"], user.get("role", "trader"), "MFA_DISABLED", f"users/{user['user_id']}", _client_ip())
+        return jsonify(res)
+    except ValidationError as exc:
+        return _validation_error_response(exc)
+    except mfa_service.MfaError as exc:
+        return jsonify({"ok": False, "error": exc.message}), exc.status_code
     except auth_service.AuthError as exc:
         return jsonify({"ok": False, "error": exc.message}), exc.status_code
 

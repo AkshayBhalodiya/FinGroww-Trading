@@ -16,7 +16,7 @@ import requests
 
 from backend import config as _config
 from backend.config import settings
-from backend.services import email_service
+from backend.services import email_service, mfa_service
 
 
 def _expose_dev_secrets() -> bool:
@@ -41,10 +41,11 @@ logger = logging.getLogger("FinGroww.Services.Auth")
 
 
 class AuthError(Exception):
-    def __init__(self, message: str, status_code: int = 400):
+    def __init__(self, message: str, status_code: int = 400, extra: Optional[Dict[str, Any]] = None):
         super().__init__(message)
         self.message = message
         self.status_code = status_code
+        self.extra = extra or {}
 
 
 def _now_iso() -> str:
@@ -76,6 +77,7 @@ def _sanitize_user(user_doc: Dict[str, Any]) -> Dict[str, Any]:
         "subscription_plan": user_doc.get("subscription_plan", "free"),
         "registered_at": user_doc.get("registered_at") or user_doc.get("created_at") or _now_iso(),
         "last_login_at": user_doc.get("last_login_at"),
+        "mfa_enabled": bool(user_doc.get("mfa_enabled")),
     }
 
 
@@ -413,11 +415,31 @@ def resend_verification(email: str) -> Dict[str, Any]:
     return out
 
 
+def _enforce_mfa(user_doc: Dict[str, Any], mfa_code: Optional[str], ip_address: str) -> None:
+    """Second factor for accounts that turned it on. No code -> ask for one; wrong code -> reject and log."""
+    if not user_doc.get("mfa_enabled"):
+        return
+    if not (mfa_code or "").strip():
+        raise AuthError("Enter the 6-digit code from your authenticator app.", 401, {"mfa_required": True})
+    check_rate_limit(user_doc["user_id"], "mfa")
+    if not mfa_service.check_code(user_doc, mfa_code):
+        db_manager.collection("login_history").insert_one({
+            "event_id": f"LGN-{uuid.uuid4().hex[:10].upper()}",
+            "user_id": user_doc["user_id"],
+            "ip_address": ip_address,
+            "user_agent": "mfa",
+            "status": "FAILED_INVALID_MFA",
+            "logged_in_at": _now_iso(),
+        })
+        raise AuthError("That code is not correct or was already used.", 401, {"mfa_required": True})
+
+
 def login_user(
     email: str,
     password: str,
     ip_address: str = "unknown",
     user_agent: str = "unknown",
+    mfa_code: Optional[str] = None,
 ) -> Dict[str, Any]:
     check_rate_limit(ip_address, "login")
 
@@ -443,6 +465,8 @@ def login_user(
             "logged_in_at": _now_iso(),
         })
         raise AuthError("Invalid email or password", 401)
+
+    _enforce_mfa(user_doc, mfa_code, ip_address)
 
     now_iso = _now_iso()
     update_fields: Dict[str, Any] = {"last_login_at": now_iso}
@@ -496,6 +520,7 @@ def google_auth(
     ip_address: str = "unknown",
     user_agent: str = "unknown",
     verified_google_claims: Optional[Dict[str, Any]] = None,
+    mfa_code: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Authenticates via Google OAuth2 ID Token (verifying against Google tokeninfo endpoint)."""
     claims = verified_google_claims
@@ -524,6 +549,9 @@ def google_auth(
     users_col = db_manager.collection("users")
     user_doc = users_col.find_one({"email": email})
     now_iso = _now_iso()
+
+    if user_doc:
+        _enforce_mfa(user_doc, mfa_code, ip_address)
 
     if not user_doc:
         # Auto-provision account for Google user
