@@ -32,6 +32,15 @@ def _slice_stats(ts):
     }
 
 
+def _dominant_regime(ts):
+    """Describe the year from the data: which entry regime (trend vs 50-bar average) most trades had."""
+    tags = [t.get("regime") for t in ts if t.get("regime")]
+    if not tags:
+        return "n/a"
+    top = max(set(tags), key=tags.count)
+    return f"Mostly {top.lower()} entries ({round(tags.count(top) / len(tags) * 100)}%)"
+
+
 def walk_forward_report(trades, folds=5, min_trades=20, oos_share=0.4):
     """Rolling out-of-sample check. The rules are fixed (nothing is fitted to the data), so each
     chronological window is an honest out-of-sample test. We report each window plus an
@@ -1397,14 +1406,6 @@ class PaperTradingEngine:
         for t in trades:
             by_year.setdefault(t["year"], []).append(t)
 
-        regimes_map = {
-            2021: "Post-COVID Liquidity Expansion",
-            2022: "Global Rate-Hike Consolidation",
-            2023: "Broad Institutional Recovery",
-            2024: "Record All-Time Highs & Election Rally",
-            2025: "FII Capital Rotation & Momentum",
-            2026: "Modern Multi-Sector Expansion",
-        }
 
         year_breakdown = []
         for y in sorted(by_year.keys()):
@@ -1421,7 +1422,7 @@ class PaperTradingEngine:
             y_dd = round(y_dd, 2)
             year_breakdown.append({
                 "year": y,
-                "regime": regimes_map.get(y, "Active Trading Session"),
+                "regime": _dominant_regime(y_trades),
                 "total_trades": len(y_trades),
                 "wins": len(y_wins),
                 "losses": len(y_trades) - len(y_wins),

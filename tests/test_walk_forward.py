@@ -43,3 +43,8 @@ def test_backtest_result_carries_walk_forward_and_benchmark():
     assert "walk_forward" in res and "regime_breakdown" in res
     assert res["buy_hold_return_pct"] == round((rows[-1]["c"] / rows[0]["c"] - 1) * 100, 2)
     assert all(t["regime"] in ("Uptrend", "Sideways", "Downtrend") for t in res["trades_sample"])
+
+
+def test_year_regime_label_comes_from_data():
+    assert eng._dominant_regime([_t(1, 1, "Uptrend"), _t(2, 1, "Uptrend"), _t(3, 1, "Sideways")]) == "Mostly uptrend entries (67%)"
+    assert eng._dominant_regime([]) == "n/a"
