@@ -150,6 +150,16 @@ def v2_admin_revoke_all_user_sessions(user, target_user_id):
         return jsonify({"ok": False, "error": exc.message}), exc.status_code
 
 
+@admin_v2_bp.post("/api/v2/admin/users/<target_user_id>/reset-mfa")
+@require_any_role("super_admin", "admin")
+def v2_admin_reset_mfa(user, target_user_id):
+    try:
+        data = request.get_json(silent=True) or {}
+        return jsonify(admin_service.admin_reset_mfa(user, target_user_id, str(data.get("reason") or ""), _client_ip()))
+    except admin_service.AdminServiceError as exc:
+        return jsonify({"ok": False, "error": exc.message}), exc.status_code
+
+
 @admin_v2_bp.put("/api/v2/admin/paper-accounts/<account_id>")
 @require_perm("users:write")
 def v2_admin_update_paper_account(user, account_id):

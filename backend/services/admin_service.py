@@ -805,6 +805,44 @@ def revoke_all_user_sessions(actor: Dict[str, Any], target_user_id: str, ip: str
     return {"ok": True, "user_id": target_user_id, "revoked_count": res.modified_count}
 
 
+def admin_reset_mfa(actor: Dict[str, Any], target_user_id: str, reason: str, ip: str = "unknown") -> Dict[str, Any]:
+    """Turn off 2FA for a user who lost their device. Sensitive: needs a written reason, signs the user out
+    everywhere, notifies them by email and is written to the audit log."""
+    reason = (reason or "").strip()
+    if len(reason) < 8:
+        raise AdminServiceError("Write a reason (at least 8 characters) describing how the user's identity was verified.", 400)
+    if actor.get("user_id") == target_user_id:
+        raise AdminServiceError("Use your own profile to turn off your two-step verification.", 400)
+    users = db_manager.collection("users")
+    target = users.find_one({"user_id": target_user_id})
+    if not target:
+        raise AdminServiceError("Target user not found", 404)
+    if (target.get("role") or "").lower() == "super_admin" and (actor.get("role") or "").lower() != "super_admin":
+        raise AdminServiceError("Only Super Admin can reset a Super Admin's two-step verification", 403)
+    if not target.get("mfa_enabled"):
+        raise AdminServiceError("This user has not turned on two-step verification.", 400)
+    users.update_one(
+        {"user_id": target_user_id},
+        {"$set": {"mfa_enabled": False, "mfa_reset_at": _now_iso(), "mfa_reset_by": actor["user_id"]},
+         "$unset": {"mfa_secret": "", "mfa_pending_secret": "", "mfa_recovery_hashes": "", "mfa_last_step": ""}},
+    )
+    revoked = db_manager.collection("sessions").update_many(
+        {"user_id": target_user_id, "is_revoked": False},
+        {"$set": {"is_revoked": True, "revoked_at": _now_iso(), "revoked_by": actor["user_id"]}},
+    )
+    auth_service.invalidate_user_token_cache(target_user_id)
+    record_audit_log(
+        actor["user_id"], actor.get("role", "admin"), "ADMIN_MFA_RESET", f"users/{target_user_id}", ip,
+        {"reason": reason[:300], "sessions_revoked": revoked.modified_count},
+    )
+    try:
+        from backend.services import email_service
+        email_service.send_mfa_reset_notice(target.get("email"))
+    except Exception:
+        pass
+    return {"ok": True, "user_id": target_user_id, "sessions_revoked": revoked.modified_count}
+
+
 def admin_update_paper_account(actor: Dict[str, Any], account_id: str, data: Dict[str, Any], ip: str = "unknown") -> Dict[str, Any]:
     col = db_manager.collection("paper_accounts")
     pa = col.find_one({"account_id": account_id})

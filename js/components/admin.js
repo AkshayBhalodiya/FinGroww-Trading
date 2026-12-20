@@ -677,6 +677,9 @@ const AdminController = (() => {
           <div><strong>Role:</strong> <span class="adm-badge adm-badge-admin">${esc(u.role)}</span></div>
           <div><strong>Plan:</strong> ${esc(u.subscription_plan)}</div>
           <div><strong>Trading Profile:</strong> <strong style="color:var(--accent-blue);">${esc(u.trading_profile_name)}</strong></div>
+          <div><strong>Two-step verification:</strong> ${u.mfa_enabled ? 'On' : 'Off'}
+            ${u.mfa_enabled && ['super_admin', 'admin'].includes(String(actorRole() || '').toLowerCase()) ? `<button type="button" class="btn btn-sm btn-outline" style="padding:2px 8px;font-size:10.5px;margin-left:6px;color:var(--accent-red);" onclick="AdminController.resetMfa(${ja(u.user_id)})">Reset 2FA</button>` : ''}
+          </div>
           <div><strong>Active Sessions:</strong> ${res.active_sessions ?? 0}
             ${(res.active_sessions ?? 0) > 0 ? `<button type="button" class="btn btn-sm btn-outline" style="padding:2px 8px;font-size:10.5px;margin-left:6px;color:var(--accent-red);" onclick="AdminController.revokeAllUserSessions(${ja(u.user_id)})">Revoke All</button>` : ''}
           </div>
@@ -789,6 +792,18 @@ const AdminController = (() => {
       await FinGrowwAuth.request(`/api/v2/admin/sessions/${encodeURIComponent(sid)}`, { method: "DELETE" });
       toast(`Session ${sid} revoked.`);
       await Promise.all([loadSessions(), loadUsers(currentPage), loadStats(), loadAuditLogs()]);
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+
+  async function resetMfa(uid) {
+    const reason = prompt(`Reset two-step verification for ${uid}?\n\nOnly do this after verifying the user's identity. Write how you verified them (saved in the audit log). The user is signed out everywhere and emailed.`);
+    if (reason === null) return;
+    try {
+      await FinGrowwAuth.request(`/api/v2/admin/users/${encodeURIComponent(uid)}/reset-mfa`, { method: "POST", body: JSON.stringify({ reason: reason }) });
+      toast(`Two-step verification reset for ${uid}.`);
+      await Promise.all([inspectUser(uid), loadAuditLogs()]);
     } catch (err) {
       alert(err.message);
     }
@@ -1346,6 +1361,7 @@ const AdminController = (() => {
     resetAllPaperProfiles,
     revokeSession,
     revokeAllUserSessions,
+    resetMfa,
     loadFeatureFlags,
     openFlagModal,
     submitFlagForm,

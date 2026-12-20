@@ -174,6 +174,16 @@ def send_verification_code(to_email: str, otp: str) -> bool:
     return send_email(to_email, "Your FinGroww verification code", text, html)
 
 
+def send_mfa_reset_notice(to_email: str) -> bool:
+    text = ("Two-step verification on your FinGroww account was turned off by our support team, after a request to recover access.\n\n"
+            "All your sessions were signed out. Sign in with your password, then turn two-step verification on again from your profile.\n\n"
+            "If you did not ask for this, change your password now and contact support right away.")
+    html = ("<p>Two-step verification on your FinGroww account was turned off by our support team, after a request to recover access.</p>"
+            "<p>All your sessions were signed out. Sign in with your password, then turn two-step verification on again from your profile.</p>"
+            "<p><strong>If you did not ask for this, change your password now and contact support right away.</strong></p>")
+    return send_email(to_email, "Two-step verification was reset on your FinGroww account", text, html)
+
+
 def send_password_reset(to_email: str, token: str) -> bool:
     base = (settings.FRONTEND_URL or "").rstrip("/")
     link = f"{base}/auth.html?mode=reset&token={token}"
