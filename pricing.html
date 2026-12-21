@@ -47,7 +47,7 @@
         {
           "@type": "Offer",
           "name": "Pro Trader Algo Monthly",
-          "price": "1499",
+          "price": "0",
           "priceCurrency": "INR"
         }
       ]
@@ -775,7 +775,7 @@
     <div class="tag-badge"><i class="fa-solid fa-gem"></i> Transparent Institutional Access</div>
     <h1 class="p-main-title">Simple, Fair <span class="title-accent">Trading Subscriptions</span></h1>
     <p class="p-main-desc">
-      Start free forever with ₹1,00,000 AI Paper Trading. Upgrade only when you want 15m Golden Zone setup alerts, 5-year backtesting and broker connection tools. You are paying for software and analysis tools, not for investment advice.
+      Every plan is free during our launch. Start with ₹1,00,000 AI Paper Trading, then switch on 15m Golden Zone setup alerts, 5-year backtesting and broker connection tools. These are software and analysis tools, not investment advice.
     </p>
 
     
@@ -869,11 +869,11 @@
 
       <div class="price-block">
         <div class="price-strike-row" id="proStrikeRow">
-          <span class="price-save-tag">Includes Full 5-Year Backtest Engine</span>
+          <span class="price-save-tag">Free during launch</span>
         </div>
         <div class="price-row">
           <span class="curr">₹</span>
-          <span class="amt" id="proAmt">1,499</span>
+          <span class="amt" id="proAmt">0</span>
           <span class="per" id="proPer">/ month</span>
         </div>
       </div>
@@ -891,7 +891,7 @@
       <button type="button" class="btn btn-primary" style="width:100%;" onclick="openCheckout('pro')">
         <i class="fa-solid fa-bolt"></i> Unlock Pro Trader Algo
       </button>
-      <div class="tier-cta-foot">Cancel anytime • GST Invoice included</div>
+      <div class="tier-cta-foot">Free during launch • No card needed</div>
     </div>
 
     <!-- Elite Master -->
@@ -907,11 +907,11 @@
 
       <div class="price-block">
         <div class="price-strike-row" id="eliteStrikeRow">
-          <span class="price-save-tag" style="color:var(--accent-gold);">Priority support + broker connection</span>
+          <span class="price-save-tag" style="color:var(--accent-gold);">Free during launch</span>
         </div>
         <div class="price-row">
           <span class="curr">₹</span>
-          <span class="amt" id="eliteAmt">3,999</span>
+          <span class="amt" id="eliteAmt">0</span>
           <span class="per" id="elitePer">/ month</span>
         </div>
       </div>
@@ -1062,7 +1062,7 @@
 
     <div class="checkout-plan-summary">
       <span style="font-size:12.5px;color:var(--text-muted);font-weight:600;" id="modalBillingNote">Billed Monthly • 7-Day Refund Eligible</span>
-      <span style="font-family:var(--font-mono);font-size:14px;font-weight: 800;color:var(--accent-green);" id="modalPriceTag">₹1,499/mo</span>
+      <span style="font-family:var(--font-mono);font-size:14px;font-weight: 800;color:var(--accent-green);" id="modalPriceTag">₹0</span>
     </div>
 
     <form onsubmit="handleModalSubmit(event)">
@@ -1175,22 +1175,22 @@ function setBillingMode(annual) {
     if (toggle) toggle.classList.add('annual');
     if (lblM) lblM.classList.remove('active');
     if (lblA) lblA.classList.add('active');
-    if (proA) proA.textContent = '11,999';
-    if (proP) proP.textContent = '/ year (₹999/mo)';
-    if (eliteA) eliteA.textContent = '29,999';
-    if (eliteP) eliteP.textContent = '/ year (₹2,499/mo)';
-    if (proStrike) proStrike.innerHTML = '<span class="price-strike-val">₹17,988/yr</span><span class="price-save-tag">Save ₹5,989 (33% OFF)</span>';
-    if (eliteStrike) eliteStrike.innerHTML = '<span class="price-strike-val">₹47,988/yr</span><span class="price-save-tag" style="color:var(--accent-gold);">Save ₹17,989 (37% OFF)</span>';
+    if (proA) proA.textContent = '0';
+    if (proP) proP.textContent = '/ year';
+    if (eliteA) eliteA.textContent = '0';
+    if (eliteP) eliteP.textContent = '/ year';
+    if (proStrike) proStrike.innerHTML = '<span class="price-save-tag">Free during launch</span>';
+    if (eliteStrike) eliteStrike.innerHTML = '<span class="price-save-tag" style="color:var(--accent-gold);">Free during launch</span>';
   } else {
     if (toggle) toggle.classList.remove('annual');
     if (lblM) lblM.classList.add('active');
     if (lblA) lblA.classList.remove('active');
-    if (proA) proA.textContent = '1,499';
+    if (proA) proA.textContent = '0';
     if (proP) proP.textContent = '/ month';
-    if (eliteA) eliteA.textContent = '3,999';
+    if (eliteA) eliteA.textContent = '0';
     if (eliteP) eliteP.textContent = '/ month';
-    if (proStrike) proStrike.innerHTML = '<span class="price-save-tag">Includes Full 5-Year Backtest Engine</span>';
-    if (eliteStrike) eliteStrike.innerHTML = '<span class="price-save-tag" style="color:var(--accent-gold);">Priority support + broker connection</span>';
+    if (proStrike) proStrike.innerHTML = '<span class="price-save-tag">Free during launch</span>';
+    if (eliteStrike) eliteStrike.innerHTML = '<span class="price-save-tag" style="color:var(--accent-gold);">Free during launch</span>';
   }
 }
 
@@ -1199,16 +1199,16 @@ function openCheckout(planKeyOrName, explicitPrice) {
   let priceStr = explicitPrice;
   if (planKeyOrName === 'pro') {
     planName = 'Pro Trader Algo';
-    priceStr = isAnnual ? '₹11,999/year' : '₹1,499/mo';
+    priceStr = '₹0 (free during launch)';
   } else if (planKeyOrName === 'elite') {
     planName = 'Elite Master';
-    priceStr = isAnnual ? '₹29,999/year' : '₹3,999/mo';
+    priceStr = '₹0 (free during launch)';
   }
   document.getElementById('modalPlanName').textContent = `${planName} — ${priceStr}`;
   const priceTag = document.getElementById('modalPriceTag');
   const noteEl = document.getElementById('modalBillingNote');
   if (priceTag) priceTag.textContent = priceStr;
-  if (noteEl) noteEl.textContent = isAnnual ? 'Billed Annually • Priority Onboarding' : 'Billed Monthly • 7-Day Refund Eligible';
+  if (noteEl) noteEl.textContent = 'Free during launch • No card needed';
 
   try {
     const raw = localStorage.getItem('fg_auth_user');
@@ -1236,7 +1236,7 @@ function handleModalSubmit(e) {
   const phone = document.getElementById('mPhone').value;
   const plan = document.getElementById('modalPlanName').textContent;
 
-  const text = encodeURIComponent(`Hi FinGroww! I want to activate ${plan}. My name is ${name} and phone is ${phone}. Please send the payment QR code and my account access details.`);
+  const text = encodeURIComponent(`Hi FinGroww! I want to activate ${plan}. My name is ${name} and phone is ${phone}. Please activate my free access and send my account details.`);
   closeCheckout();
   window.open(`https://wa.me/917984116859?text=${text}`, '_blank');
 }
