@@ -514,6 +514,7 @@ if (typeof LightweightCharts === "undefined") {
       </div>
 
       <form id="configForm" onsubmit="event.preventDefault(); applyConfig();">
+        <div style="margin-bottom:12px"><button type="button" class="fg-btn primary" id="btnGuided">Guided setup (3 steps)</button></div>
 
         <!-- Block 1: Capital & Universe -->
         <div class="cfg-block">
@@ -2974,6 +2975,68 @@ if (typeof LightweightCharts === "undefined") {
   document.addEventListener('change', (e) => { if (e.target && e.target.id === 'selMaxPositions') paint(); });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', paint); else paint();
   setTimeout(paint, 1500);
+})();
+</script>
+<script>
+/* Guided setup: 3 steps (risk, limits, review) that fill the form below, then start in paper mode. */
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const inr = (n) => '\u20b9' + Math.round(n).toLocaleString('en-IN');
+  const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const PROFILES = { CONSERVATIVE: 'Conservative: smaller positions, tighter stops', MODERATE: 'Moderate: balanced', AGGRESSIVE: 'Aggressive: bigger positions, wider stops' };
+  let step = 0, v = {};
+  function seed() {
+    const rp = document.querySelector('input[name="riskProfile"]:checked');
+    v = { capital: +($('inpCapital') || {}).value || 100000, sl: +($('inpStopLossPct') || {}).value || 5, tp: +($('inpTargetPct') || {}).value || 10,
+      max: ($('selMaxPositions') || {}).value || '5', risk: rp ? rp.value : 'MODERATE' };
+  }
+  function body() {
+    if (step === 0) return '<h3>Step 1 of 3: Capital and exits</h3><p class="gs-n">This is virtual money. Every trade must have a stop-loss.</p>' +
+      '<label>Virtual capital (\u20b9)<input type="number" id="gsCap" min="5000" step="1000" value="' + v.capital + '"></label>' +
+      '<label>Stop-loss per trade (%)<input type="number" id="gsSl" min="0.5" max="95" step="0.5" value="' + v.sl + '"></label>' +
+      '<label>Target per trade (%), optional<input type="number" id="gsTp" min="0" step="0.5" value="' + v.tp + '"></label>';
+    if (step === 1) return '<h3>Step 2 of 3: Limits</h3><p class="gs-n">How many trades may be open at once, and how careful the engine should be.</p>' +
+      '<label>Max open trades<select id="gsMax">' + [1, 2, 3, 4, 5, 6, 8, 10].map((n) => '<option value="' + n + '"' + (String(n) === String(v.max) ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>' +
+      '<label>Risk style<select id="gsRisk">' + Object.keys(PROFILES).map((k) => '<option value="' + k + '"' + (k === v.risk ? ' selected' : '') + '>' + esc(PROFILES[k]) + '</option>').join('') + '</select></label>';
+    const worst = Math.min(v.capital * 0.30 * v.sl / 100, v.capital * 0.15);
+    return '<h3>Step 3 of 3: Review</h3><ul class="gs-l"><li>Capital: <b>' + inr(v.capital) + '</b> (virtual)</li><li>Stop-loss: <b>' + v.sl + '%</b>' + (v.tp ? ' &middot; Target: <b>' + v.tp + '%</b>' : '') + '</li>' +
+      '<li>Max open trades: <b>' + esc(v.max) + '</b> &middot; ' + esc(PROFILES[v.risk]) + '</li><li>Worst day, roughly: <b>' + inr(worst) + '</b>. Trading stops for the day at a ' + inr(v.capital * 0.15) + ' loss.</li></ul>' +
+      '<p class="gs-n">Paper mode only. No real orders are placed. This is a simulation, not advice.</p>';
+  }
+  function read() {
+    if (step === 0) { v.capital = +$('gsCap').value || v.capital; v.sl = +$('gsSl').value || v.sl; v.tp = +$('gsTp').value || 0; }
+    if (step === 1) { v.max = $('gsMax').value; v.risk = $('gsRisk').value; }
+  }
+  function apply() {
+    $('inpCapital').value = v.capital; $('inpStopLossPct').value = v.sl; $('inpTargetPct').value = v.tp || '';
+    if ($('selMaxPositions')) $('selMaxPositions').value = v.max;
+    const r = document.querySelector('input[name="riskProfile"][value="' + v.risk + '"]'); if (r) r.checked = true;
+    if (typeof syncCapitalChips === 'function') { try { syncCapitalChips(); } catch (_) {} }
+  }
+  function open() {
+    seed(); step = 0;
+    const w = document.createElement('div'); w.id = 'gsWrap'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true'); w.setAttribute('aria-label', 'Guided setup');
+    w.style.cssText = 'position:fixed;inset:0;z-index:2000;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:12px';
+    document.body.appendChild(w); paint();
+    function paint() {
+      w.innerHTML = '<div class="gs-card"><style>.gs-card{background:var(--bg-card,#fff);color:var(--text-main);border-radius:22px;padding:22px;width:100%;max-width:440px;font-family:inherit}.gs-card h3{margin:0 0 4px;font-size:18px}.gs-n{font-size:12px;color:var(--text-muted);margin:0 0 10px}.gs-card label{display:block;font-size:13px;margin:10px 0}.gs-card input,.gs-card select{display:block;width:100%;margin-top:4px;padding:9px 14px;border-radius:12px;border:1px solid var(--border-card);background:var(--bg-surface);color:var(--text-main);font-size:16px}.gs-l{line-height:1.8;padding-left:18px}.gs-b{display:flex;gap:8px;margin-top:14px}</style>' + body() +
+        '<div class="gs-b"><button type="button" class="fg-btn" data-a="cancel">Cancel</button>' + (step > 0 ? '<button type="button" class="fg-btn" data-a="back">Back</button>' : '') +
+        '<button type="button" class="fg-btn primary" data-a="next" style="flex:1">' + (step === 2 ? 'Start in paper mode' : 'Next') + '</button></div></div>';
+    }
+    w.onclick = (e) => {
+      const a = e.target.getAttribute && e.target.getAttribute('data-a');
+      if (e.target === w || a === 'cancel') return w.remove();
+      if (a === 'back') { read(); step--; return paint(); }
+      if (a === 'next') {
+        read();
+        if (step < 2) { step++; return paint(); }
+        apply(); w.remove();
+        try { if (typeof applyConfig === 'function') applyConfig(); } catch (_) {}
+        if (typeof handleStartTrading === 'function') handleStartTrading();
+      }
+    };
+  }
+  document.addEventListener('click', (e) => { if (e.target && e.target.id === 'btnGuided') open(); });
 })();
 </script>
 </body>

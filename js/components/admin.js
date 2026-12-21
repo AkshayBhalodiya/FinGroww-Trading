@@ -1763,12 +1763,20 @@ const AdminController = (() => {
     } catch (err) { toast(err.message, "error"); }
   }
 
+  // Side-by-side "current -> requested" for each changed setting
+  function approvalDiff(r) {
+    if (!r.change || !r.current) return "";
+    const keys = Object.keys(r.change).filter(k => String(r.change[k]) !== String(r.current[k]));
+    if (!keys.length) return `<div class="dk-sub">No difference from the current values.</div>`;
+    return `<table style="margin-top:6px;font-size:12px;border-collapse:collapse;"><tr><th style="text-align:left;padding:2px 10px 2px 0;">Setting</th><th style="text-align:left;padding:2px 10px;">Now</th><th style="text-align:left;padding:2px 10px;">Requested</th></tr>${keys.map(k => `<tr><td style="padding:2px 10px 2px 0;">${esc(k.replace(/_/g, " "))}</td><td style="padding:2px 10px;">${esc(r.current[k])}</td><td style="padding:2px 10px;"><b>${esc(r.change[k])}</b></td></tr>`).join("")}</table>`;
+  }
+
   function renderApprovals(rows) {
     const box = document.getElementById("admApprovals");
     if (!rows.length) { box.textContent = "No requests yet."; return; }
     box.innerHTML = rows.slice(0, 20).map(r => `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--border-subtle);font-size:13px;">
-        <span><strong>${esc(r.summary)}</strong><br><span class="dk-sub">${esc(r.requested_by_email || r.requested_by)} • ${esc((r.requested_at || "").slice(0, 16).replace("T", " "))}</span></span>
+        <span><strong>${esc(r.summary)}</strong><br><span class="dk-sub">${esc(r.requested_by_email || r.requested_by)} • ${esc((r.requested_at || "").slice(0, 16).replace("T", " "))}</span>${approvalDiff(r)}</span>
         ${r.status === "pending" && isSuperAdmin()
           ? `<span style="display:flex;gap:6px;"><button type="button" class="btn btn-sm btn-launch" style="padding:3px 10px;font-size:11px;" onclick="AdminController.reviewApproval(${ja(r.approval_id)}, true)">Approve</button><button type="button" class="btn btn-sm btn-outline" style="padding:3px 10px;font-size:11px;" onclick="AdminController.reviewApproval(${ja(r.approval_id)}, false)">Reject</button></span>`
           : `<span class="adm-badge ${r.status === "approved" ? "adm-badge-green" : r.status === "rejected" ? "adm-badge-red" : "adm-badge-staff"}">${esc(r.status.toUpperCase())}</span>`}

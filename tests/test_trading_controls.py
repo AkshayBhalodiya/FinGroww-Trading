@@ -81,3 +81,14 @@ def test_hidden_profile_leaves_the_leaderboard():
         tcs.hide_from_leaderboard(SUPER, name, "")
     tcs.unhide_from_leaderboard(SUPER, name)
     assert any(r["user_name"] == name for r in paper_manager.get_leaderboard())
+
+
+def test_pending_approval_lists_current_values_for_diff():
+    from backend.services import trading_control_service as tcs
+    actor = {"user_id": "U-DIFF", "role": "admin", "email": "diff@example.com"}
+    row = tcs.create_approval(actor, "ai_limits", {"max_open_positions": 2}, "Lower max open positions to 2")
+    try:
+        rows = [r for r in tcs.list_approvals("pending") if r["approval_id"] == row["approval_id"]]
+        assert rows and "max_open_positions" in rows[0]["current"]
+    finally:
+        db_manager.collection("admin_approvals").delete_many({"approval_id": row["approval_id"]})

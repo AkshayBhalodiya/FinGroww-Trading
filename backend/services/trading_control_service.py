@@ -120,7 +120,15 @@ def list_approvals(status: str = "") -> List[Dict[str, Any]]:
     filt = {"status": status} if status else {}
     rows = list(db_manager.collection("admin_approvals").find(filt, {"_id": 0}))
     rows.sort(key=lambda r: r.get("requested_at", ""), reverse=True)
-    return rows[:200]
+    rows = rows[:200]
+    try:
+        now = get_ai_limits(fresh=True)
+    except Exception:
+        now = {}
+    for r in rows:
+        if r.get("module") == "ai_limits" and r.get("status") == "pending":
+            r["current"] = {k: now.get(k) for k in (r.get("change") or {})}
+    return rows
 
 
 def review_approval(actor: Dict[str, Any], approval_id: str, approve: bool, note: str = "", ip: str = "unknown") -> Dict[str, Any]:
