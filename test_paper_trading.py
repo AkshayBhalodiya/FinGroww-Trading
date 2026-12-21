@@ -546,7 +546,11 @@ class TestPaperTradingEngine(unittest.TestCase):
         r_active_lead_after = self.client.get("/api/paper/leaderboard?active_only=true")
         active_after_data = r_active_lead_after.get_json()
         self.assertEqual(len(active_after_data["leaderboard"]), 1)
-        self.assertEqual(active_after_data["leaderboard"][0]["user_name"], "Custom_Quant_Bot")
+        # Privacy: other traders show under an anonymous handle, never their real profile name.
+        shown = active_after_data["leaderboard"][0]["user_name"]
+        self.assertNotEqual(shown, "Custom_Quant_Bot")
+        self.assertTrue(shown.startswith("Trader-"))
+        self.assertFalse(active_after_data["leaderboard"][0]["is_you"])
         self.assertEqual(active_after_data["leaderboard"][0]["status"], "RUNNING")
         cust_sess.status = "IDLE"
 
@@ -931,7 +935,7 @@ class TestPaperTradingEngine(unittest.TestCase):
         self.assertEqual(pos_data["positions"][0]["symbol"], "RELIANCE")
 
         # 5. Verify /api/paper/leaderboard returns all profiles sorted identically with ranks
-        r_lead = self.client.get("/api/paper/leaderboard")
+        r_lead = self.client.get("/api/paper/leaderboard?user=Parth_Trader")
         self.assertEqual(r_lead.status_code, 200)
         lead = r_lead.get_json()["leaderboard"]
         trader_names = [p["user_name"] for p in lead]

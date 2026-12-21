@@ -404,7 +404,7 @@ _VALID_PROFILE_NAME = re.compile(r"[\w .@-]{1,64}")
 TEST_PROFILE_PREFIXES = (
     "UnitTest_", "E2E_", "CC_", "AutoTradeLiveCheck", "RestApi_", "Persistence_",
     "fullflow", "Full Flow Trader (dupname", "dash_full", "ApiUser", "Race Tester (race",
-    "TestManualTrader",
+    "TestManualTrader", "AutoTester",
 )
 OPTION_INSTRUMENT_TYPES = ("INDEX_OPTIONS", "STOCK_OPTIONS")
 LEADERBOARD_PERIODS = ("today", "week", "month", "all")

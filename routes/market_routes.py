@@ -54,9 +54,38 @@ def option_chain_api():
             lot = srv.LOT_SIZES.get(symbol)
             if lot:
                 res["lotSize"] = lot
+        if isinstance(res, dict) and isinstance(res.get("chain"), list):
+            res = dict(res)
+            res["chain"] = _flag_impossible_prices(res["chain"])
         return jsonify(res)
     except Exception as exc:
         return jsonify({"error": str(exc), "symbol": symbol}), 502
+
+
+def _flag_impossible_prices(chain):
+    """A call cannot cost more than the call at a lower strike, and a put cannot cost more than the put at a higher
+    strike. When a row breaks that rule its price is stale or wrong, so mark it instead of showing it as a real price."""
+    rows = sorted((dict(r) for r in chain if isinstance(r, dict) and r.get("strikePrice") is not None),
+                  key=lambda r: float(r["strikePrice"]))
+    best = None
+    for r in rows:  # calls: price must not rise as the strike rises
+        ce = r.get("CE")
+        if not isinstance(ce, dict) or not ce.get("ltp"):
+            continue
+        if best is not None and float(ce["ltp"]) > best + 0.05:
+            r["CE"] = dict(ce, ltpSuspect=True)
+        else:
+            best = float(ce["ltp"])
+    best = None
+    for r in reversed(rows):  # puts: price must not rise as the strike falls
+        pe = r.get("PE")
+        if not isinstance(pe, dict) or not pe.get("ltp"):
+            continue
+        if best is not None and float(pe["ltp"]) > best + 0.05:
+            r["PE"] = dict(pe, ltpSuspect=True)
+        else:
+            best = float(pe["ltp"])
+    return rows
 
 
 @market_bp.get("/api/option-quote")

@@ -3,7 +3,7 @@ Site configuration that an admin can change without a deploy: the launch offer, 
 prices, and a site-wide announcement banner. The public pages read the effective values.
 """
 
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any, Dict
 
 from backend.database import db_manager
@@ -53,7 +53,7 @@ def _offer_active(offer: Dict[str, Any], today: date) -> bool:
 
 def public_config(today: date = None) -> Dict[str, Any]:
     """What visitors see: with the offer on, every paid plan shows 0."""
-    today = today or datetime.now(timezone.utc).date()
+    today = today or datetime.now(timezone(timedelta(hours=5, minutes=30))).date()  # India date, so the offer ends at local midnight
     cfg = get_config()
     active = _offer_active(cfg["launch_offer"], today)
     prices = {k: (0 if active else v) for k, v in cfg["prices"].items()}

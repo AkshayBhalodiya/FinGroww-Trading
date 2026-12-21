@@ -1485,7 +1485,7 @@ function renderChainTable(data) {
       <tr ${rowClass}>
         <td style="${bgCe}text-align:right; font-family:var(--font-mono); color:var(--text-dim);">${(row.CE.vol || 0).toLocaleString()}</td>
         <td style="${bgCe}text-align:right; font-family:var(--font-mono);">${(row.CE.oi || 0).toLocaleString()}</td>
-        <td style="${bgCe}text-align:right; font-family:var(--font-mono);"><b style="color:var(--accent-blue)">₹${round(row.CE.ltp)}</b> <span style="font-size:10px; color:${ceChgCol}">(${row.CE.change >= 0 ? '+' : ''}${round(row.CE.change)})</span></td>
+        <td style="${bgCe}text-align:right; font-family:var(--font-mono);"><b style="color:var(--accent-blue)${row.CE.ltpSuspect ? ';opacity:.5' : ''}">₹${round(row.CE.ltp)}</b>${row.CE.ltpSuspect ? ' <span title="This price looks stale: it breaks the order of strikes. Do not trade on it." style="font-size:10px;color:var(--accent-gold);">stale?</span>' : ''} <span style="font-size:10px; color:${ceChgCol}">(${row.CE.change >= 0 ? '+' : ''}${round(row.CE.change)})</span></td>
         <td style="${bgCe}">
           <button type="button" class="btn btn-sm" style="padding:2px 8px; font-size:10px; background:rgba(213, 166, 74, 0.15); color:var(--accent-green); border:1px solid rgba(213, 166, 74, 0.3)" onclick="pickStrikeOption('${escHtml(data.symbol)}', ${row.strikePrice}, 'CE', ${row.CE.ltp})">BUY CE</button>
         </td>
@@ -1497,7 +1497,7 @@ function renderChainTable(data) {
         <td style="${bgPe}">
           <button type="button" class="btn btn-sm" style="padding:2px 8px; font-size:10px; background:rgba(100, 116, 139, 0.15); color:var(--accent-red); border:1px solid rgba(100, 116, 139, 0.3)" onclick="pickStrikeOption('${escHtml(data.symbol)}', ${row.strikePrice}, 'PE', ${row.PE.ltp})">BUY PE</button>
         </td>
-        <td style="${bgPe}text-align:left; font-family:var(--font-mono);"><b style="color:var(--accent-blue)">₹${round(row.PE.ltp)}</b> <span style="font-size:10px; color:${peChgCol}">(${row.PE.change >= 0 ? '+' : ''}${round(row.PE.change)})</span></td>
+        <td style="${bgPe}text-align:left; font-family:var(--font-mono);"><b style="color:var(--accent-blue)${row.PE.ltpSuspect ? ';opacity:.5' : ''}">₹${round(row.PE.ltp)}</b>${row.PE.ltpSuspect ? ' <span title="This price looks stale: it breaks the order of strikes. Do not trade on it." style="font-size:10px;color:var(--accent-gold);">stale?</span>' : ''} <span style="font-size:10px; color:${peChgCol}">(${row.PE.change >= 0 ? '+' : ''}${round(row.PE.change)})</span></td>
         <td style="${bgPe}text-align:left; font-family:var(--font-mono);">${(row.PE.oi || 0).toLocaleString()}</td>
         <td style="${bgPe}text-align:left; font-family:var(--font-mono); color:var(--text-dim);">${(row.PE.vol || 0).toLocaleString()}</td>
       </tr>

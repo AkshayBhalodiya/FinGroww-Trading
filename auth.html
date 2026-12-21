@@ -977,7 +977,6 @@
       </div>
       <div class="prof-info-chips" id="profInfoChips">
         <div class="prof-info-chip"><i class="fa-solid fa-wallet" style="color:var(--accent-green);"></i> Paper Virtual Capital Ready</div>
-        <div class="prof-info-chip"><i class="fa-solid fa-plug-circle-check" style="color:var(--accent-blue);"></i> Real Broker Sync Enabled</div>
       </div>
     </form>
 
@@ -997,6 +996,31 @@
         <i class="fa-solid fa-shield-halved" style="color:var(--accent-blue);margin-right:6px;"></i> Two-step verification
       </h3>
       <div id="mfaBox" style="font-size:13px;color:var(--text-muted);">Loading…</div>
+    </div>
+
+    <div id="profAccountSection" style="margin-top:24px;border-top:1px solid var(--border-subtle);padding-top:18px;">
+      <h3 style="font-size:14px;font-weight:800;color:var(--text-main);margin-bottom:8px;">
+        <i class="fa-solid fa-key" style="color:var(--accent-blue);margin-right:6px;"></i> Password, data and account
+      </h3>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <input type="password" class="fg-input" id="cpCurrent" placeholder="Current password" autocomplete="current-password" style="max-width:200px;">
+        <input type="password" class="fg-input" id="cpNew" placeholder="New password (8+, letters and numbers)" autocomplete="new-password" style="max-width:260px;">
+        <button type="button" class="btn btn-sm btn-launch" onclick="changePasswordNow()">Change password</button>
+      </div>
+      <div id="cpMsg" style="margin-top:8px;font-size:13px;"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
+        <button type="button" class="btn btn-sm btn-outline" onclick="exportMyData()"><i class="fa-solid fa-download"></i> Download my data</button>
+      </div>
+      <details style="margin-top:14px;">
+        <summary style="cursor:pointer;font-size:13px;color:var(--accent-red);font-weight:700;">Delete my account</summary>
+        <p style="font-size:12.5px;color:var(--text-muted);margin:8px 0;">This signs you out everywhere and removes your name, email and login. It cannot be undone. Type DELETE and your password to confirm.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <input type="password" class="fg-input" id="delPw" placeholder="Your password" autocomplete="current-password" style="max-width:200px;">
+          <input type="text" class="fg-input" id="delConfirm" placeholder="Type DELETE" style="max-width:140px;">
+          <button type="button" class="btn btn-sm btn-outline" style="color:var(--accent-red);" onclick="deleteMyAccount()">Delete account</button>
+        </div>
+        <div id="delMsg" style="margin-top:8px;font-size:13px;"></div>
+      </details>
     </div>
 
     <div id="profSessionsSection" style="display:none;margin-top:24px;border-top:1px solid var(--border-subtle);padding-top:18px;">
@@ -1348,6 +1372,33 @@ async function mfaEnable() {
       <pre style="background:var(--bg-surface);border:1px solid var(--border-card);border-radius:8px;padding:10px;font-size:14px;user-select:all;">${r.recovery_codes.map(escHtml).join("\n")}</pre>
       <button type="button" class="btn btn-sm btn-outline" onclick="loadMfa()">I have saved them</button>`;
   } catch (e) { if (msg) msg.textContent = e.message; }
+}
+
+async function changePasswordNow() {
+  const msg = document.getElementById("cpMsg");
+  try {
+    const r = await FinGrowwAuth.request("/api/v2/users/me/password", { method: "PUT", body: JSON.stringify({ current_password: document.getElementById("cpCurrent").value, new_password: document.getElementById("cpNew").value }) });
+    msg.style.color = "var(--accent-green)"; msg.textContent = r.message || "Password changed.";
+    document.getElementById("cpCurrent").value = ""; document.getElementById("cpNew").value = "";
+  } catch (e) { msg.style.color = "var(--accent-red)"; msg.textContent = e.message; }
+}
+
+async function exportMyData() {
+  try {
+    const r = await FinGrowwAuth.request("/api/v2/users/me/export");
+    const blob = new Blob([JSON.stringify(r, null, 2)], { type: "application/json" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "fingroww-my-data.json"; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  } catch (e) { alert(e.message); }
+}
+
+async function deleteMyAccount() {
+  const msg = document.getElementById("delMsg");
+  try {
+    await FinGrowwAuth.request("/api/v2/auth/account", { method: "DELETE", body: JSON.stringify({ password: document.getElementById("delPw").value, confirmation_text: document.getElementById("delConfirm").value }) });
+    try { await FinGrowwAuth.logout(); } catch (_) {}
+    location.href = "index.html";
+  } catch (e) { msg.style.color = "var(--accent-red)"; msg.textContent = e.message; }
 }
 
 async function mfaDisable() {

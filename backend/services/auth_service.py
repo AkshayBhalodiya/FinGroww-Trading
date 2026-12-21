@@ -979,3 +979,47 @@ def delete_account(user_id: str, password: str, confirmation_text: str, ip_addre
     )
     record_audit_log(user_id, user_doc.get("role", "trader"), "ACCOUNT_DELETED", f"users/{user_id}", ip_address)
     return {"ok": True, "message": "Account permanently deleted and all sessions revoked"}
+
+
+def change_password(user: Dict[str, Any], current_password: str, new_password: str, ip_address: str = "unknown") -> Dict[str, Any]:
+    """Signed-in password change. Needs the current password; signs out every other session."""
+    user_id = user["user_id"]
+    check_rate_limit(user_id, "change_pw")
+    users_col = db_manager.collection("users")
+    user_doc = users_col.find_one({"user_id": user_id})
+    if not user_doc:
+        raise AuthError("User not found", 404)
+    ok, _ = verify_password(current_password, user_doc.get("password_hash", ""))
+    if not ok:
+        raise AuthError("Current password is incorrect", 401)
+    if current_password == new_password:
+        raise AuthError("Choose a new password that is different from the current one", 400)
+    users_col.update_one({"user_id": user_id}, {"$set": {"password_hash": hash_password(new_password), "updated_at": _now_iso()}})
+    keep = user.get("session_id")
+    query: Dict[str, Any] = {"user_id": user_id}
+    if keep:
+        query["session_id"] = {"$ne": keep}
+    db_manager.collection("sessions").update_many(query, {"$set": {"is_revoked": True, "revoked_at": _now_iso()}})
+    _invalidate_token_cache(user_id=user_id)
+    record_audit_log(user_id, user_doc.get("role", "trader"), "PASSWORD_CHANGED", f"users/{user_id}", ip_address)
+    return {"ok": True, "message": "Password changed. Your other devices were signed out."}
+
+
+def export_my_data(user_id: str) -> Dict[str, Any]:
+    """Everything we hold about this user that they can reasonably ask for (DPDP Act access right)."""
+    user_doc = db_manager.collection("users").find_one({"user_id": user_id})
+    if not user_doc:
+        raise AuthError("User not found", 404)
+    def rows(name: str, limit: int = 5000):
+        return list(db_manager.collection(name).find({"user_id": user_id}, {"_id": 0}).limit(limit))
+    return {
+        "ok": True,
+        "exported_at": _now_iso(),
+        "profile": _sanitize_user(user_doc),
+        "preferences": get_user_preferences(user_id),
+        "journal_entries": rows("trading_journals"),
+        "subscriptions": rows("subscriptions"),
+        "support_tickets": rows("support_tickets"),
+        "paper_accounts": rows("paper_accounts"),
+    }
+

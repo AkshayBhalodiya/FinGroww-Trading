@@ -1177,7 +1177,7 @@ td b{font-family:var(--font-mono)}
   <section id="backtest" class="panel tabpanel">
     <div class="panel-head">
       <h3>Verified Signal History & Trade Audit</h3>
-      <span class="panel-badge" style="background:rgba(213, 166, 74, .15);color:var(--green)">100% Verifiable</span>
+      <span class="panel-badge" style="background:rgba(213, 166, 74, .15);color:var(--green)">Rule-based</span>
     </div>
     <div class="metrics" id="backtestMetrics"></div>
     
@@ -1887,7 +1887,7 @@ function calc(){
   $("riskEntry").value=round(entry);$("riskSL").value=round(sl);
 
   // FinGroww Live Signal Alert System (Audio Chimes, Animated Floating Banner, Browser Push)
-  if (window.FinGrowwAlerts && (sig === "BUY" || sig === "SELL")) {
+  if (window.FinGrowwAlerts && !state.demo && (sig === "BUY" || sig === "SELL")) {
     window.FinGrowwAlerts.triggerSignal({
       symbol: state.symbol,
       sig: sig,
@@ -2884,7 +2884,7 @@ async function loadLive(){
     const statusText=(payload.source||"Live NSE")+" • "+sym+" • "+tf;
     setLiveStatus("","Live",statusText+" • ₹"+round(price));
     if(rows.length>=30){
-      state.series=rows;state.price=price;calc();
+      state.demo=false;state.series=rows;state.price=price;calc();
       if(payload.warning)$("signalText").textContent=payload.warning;
       if (activeTabId === "optionchain") fetchOptionChain(sym);
       return;
@@ -2910,8 +2910,10 @@ function randomize(){
   const sym=activeSymbol();
   state.symbol=sym;
   state.series=genSeries(baseFor(sym)*(1+rnd(-.015,.015)));
+  state.demo=true;
   calc();
-  setLiveStatus("","Practice","Demo candles — not live");
+  $("signalText").textContent="PRACTICE DATA, not a real signal. These candles are made up so you can see how the tool works. Press Scan for live data.";
+  setLiveStatus("warning","Practice","Demo candles, not live. Signals here are not real.");
   updateChipActive(sym);
   if (activeTabId === "optionchain") fetchOptionChain(sym);
   if (activeTabId === "skills11") fetch11SkillsSuite(sym);
@@ -3149,6 +3151,7 @@ function renderBrokerTickets(broker) {
 
 async function executePaperOrder() {
   const btn = $("btnExecutePaperOrder");
+  if (state.demo) { alert("These are practice candles, not live data. Press Scan to load live prices before placing an order."); return; }
   if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Executing…'; }
   const sym = activeSymbol();
   const entry = state.levels?.entry || state.price || 24800;
@@ -3156,20 +3159,30 @@ async function executePaperOrder() {
   const tp = state.levels?.t2 || (entry * 1.014);
   const qty = state.skills11?.budget?.calculated_qty || 25;
 
+  if (!localStorage.getItem("fg_access_token")) {
+    alert("Sign in first. The order is saved to your own paper account.");
+    if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-bolt"></i> Approve & Paper Execute'; }
+    return;
+  }
+
   try {
     const r = await fetchApi("/api/skills/paper-order", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + (localStorage.getItem("fg_access_token") || "") },
       body: JSON.stringify({ symbol: sym, entry_price: entry, stop_loss: sl, target_1: tp, quantity: qty })
     });
     const res = await r.json();
     if (res.ok) {
       const notif = $("paperExecNotification");
+      const o = res.order;
+      const moved = Math.abs(o.entry_price - o.ticket_price) >= 0.05 ? ` (ticket showed \u20b9${Number(o.ticket_price).toFixed(2)}, filled at the live price)` : "";
       if (notif) {
         notif.style.display = "flex";
-        $("paperExecText").textContent = `Order #${res.order.order_id} FILLED! BUY ${qty} ${sym} @ ₹${Number(entry).toFixed(2)} (SL: ₹${Number(sl).toFixed(2)}, Target: ₹${Number(tp).toFixed(2)})`;
-        setTimeout(() => { notif.style.display = "none"; }, 5000);
+        $("paperExecText").textContent = `Order #${o.order_id} FILLED! BUY ${o.quantity} ${sym} @ \u20b9${Number(o.entry_price).toFixed(2)}${moved}. SL \u20b9${Number(o.stop_loss).toFixed(2)}, Target \u20b9${Number(o.target_price).toFixed(2)}. It is now in My Desk.`;
+        setTimeout(() => { notif.style.display = "none"; }, 7000);
       }
+    } else {
+      alert(res.error || "Order was not placed.");
     }
   } catch (err) {
     alert("Execution error: " + err.message);

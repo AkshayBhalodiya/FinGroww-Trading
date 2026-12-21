@@ -90,6 +90,18 @@ class ResetPasswordRequest(BaseModel):
         return v
 
 
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(..., min_length=1, max_length=128)
+    new_password: str = Field(..., min_length=8, max_length=128)
+
+    @field_validator("new_password")
+    @classmethod
+    def validate_pw(cls, v: str) -> str:
+        if len(v) < 8 or not any(c.isalpha() for c in v) or not any(c.isdigit() for c in v):
+            raise ValueError("New password must be at least 8 characters with letters and numbers")
+        return v
+
+
 class RefreshTokenRequest(BaseModel):
     refresh_token: str = Field(..., min_length=10)
 

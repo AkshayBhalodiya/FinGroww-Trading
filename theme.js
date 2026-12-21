@@ -68,6 +68,10 @@
     'contact.html',
     'disclaimer',
     'disclaimer.html',
+    'terms',
+    'terms.html',
+    'privacy',
+    'privacy.html',
     'pricing',
     'pricing.html',
   ]);
@@ -703,7 +707,11 @@
   });
 
   // Global Toast Notification Helper
-  window.showToast = function(msg, duration = 4000) {
+  // showToast(msg, duration) or showToast(msg, "success" | "error" | "info", duration)
+  window.showToast = function(msg, kind, duration) {
+    if (typeof kind === 'number') { duration = kind; kind = 'success'; }
+    kind = ['success', 'error', 'info'].includes(kind) ? kind : 'success';
+    duration = Number(duration) || (kind === 'error' ? 6000 : 4000);
     let toast = document.getElementById('fingrowwToast');
     if (!toast) {
       toast = document.createElement('div');
@@ -711,7 +719,13 @@
       toast.className = 'global-toast';
       document.body.appendChild(toast);
     }
-    toast.innerHTML = `<span class="toast-check">✔</span> <span>${msg}</span>`;
+    toast.textContent = '';
+    const icon = document.createElement('span');
+    icon.className = 'toast-check';
+    icon.textContent = kind === 'error' ? '✖' : (kind === 'info' ? 'ℹ' : '✔');
+    const text = document.createElement('span');
+    text.textContent = String(msg == null ? '' : msg);
+    toast.append(icon, document.createTextNode(' '), text);
     toast.classList.add('show');
     clearTimeout(window.__toastTimer);
     window.__toastTimer = setTimeout(() => {
@@ -978,7 +992,7 @@
           <select id="selConfluence" class="form-control" style="width:130px;padding:6px 10px;font-size:12px;font-weight:700;">
             <option value="58">58%+ (Standard)</option>
             <option value="70">70%+ (High Confidence)</option>
-            <option value="80">80%+ (Tier A+ Sniper Only)</option>
+            <option value="80">Score 80+ (highest-ranked setups only)</option>
           </select>
         </div>
 
@@ -1202,6 +1216,20 @@
       }
     }
   }
+
+  // Legal links in every page footer (Terms, Privacy, Grievance contact)
+  (function addLegalFooterLinks() {
+    function run() {
+      const f = document.getElementById('mainFooter') || document.querySelector('.site-footer');
+      if (!f || f.querySelector('[data-fg-legal]')) return;
+      const bar = document.createElement('div');
+      bar.setAttribute('data-fg-legal', '1');
+      bar.style.cssText = 'text-align:center;font-size:12px;padding:10px 12px;display:flex;gap:14px;justify-content:center;flex-wrap:wrap;';
+      bar.innerHTML = '<a href="terms.html">Terms of Service</a><a href="privacy.html">Privacy Policy</a><a href="disclaimer.html">Risk Disclosure</a><a href="mailto:support@fingroww.tech?subject=Grievance">Grievance: support@fingroww.tech</a>';
+      f.appendChild(bar);
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run();
+  })();
 
   // Shared market-status helper: LIVE / DELAYED / CLOSED from the feed's own metadata + IST hours
   window.FGMarketStatus = window.FGMarketStatus || (function () {

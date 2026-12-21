@@ -2211,7 +2211,7 @@ function renderSetupsCurrentPage() {
     const regBadge = (sig.regime && sig.regime.adx) ? `<span class="fg-chip fg-chip-neutral" title="Market Regime ADX(14)">ADX ${sig.regime.adx} (${sig.regime.regime === 'TRENDING' ? 'Trend' : sig.regime.regime === 'SIDEWAYS_CHOP' ? 'Chop' : 'Mild'})</span>` : '';
     const htfBadge = (sig.htf_trend && sig.htf_trend !== 'NEUTRAL') ? `<span class="fg-chip ${sig.htf_trend === 'BULLISH' ? 'fg-chip-aligned' : 'fg-chip-exhausted'}" title="1H Higher-Timeframe Trend">1H ${sig.htf_trend}</span>` : '';
     const sweepBadge = (sig.orb_sweep && sig.orb_sweep.signal) ? `<span class="fg-chip fg-chip-priority" title="PDH/PDL or ORB Trigger">⚡ ${sig.orb_sweep.signal.replace(/_/g, ' ')}</span>` : '';
-    const statusBadge = m.is_exhausted ? `<span class="fg-chip fg-chip-exhausted">Exhausted</span>` : `<span class="fg-chip fg-chip-maxprofit">🔥 Max Profit</span>`;
+    const statusBadge = m.is_exhausted ? `<span class="fg-chip fg-chip-exhausted">Exhausted</span>` : `<span class="fg-chip fg-chip-maxprofit">Target reached</span>`;
     const priorityBadge = globalIdx === 0 ? `<span class="fg-chip fg-chip-priority">#1 Next Entry</span>` : `<span style="font-size:11px;color:var(--text-dim);font-weight:700;">#${globalIdx + 1}</span>`;
 
     return `

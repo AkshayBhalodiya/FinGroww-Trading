@@ -611,39 +611,48 @@ class IndianBrokerExecutor:
     def generate_ticket(cls, bracket_order, broker_format="zerodha"):
         qty = bracket_order.get("quantity", 50)
         sym = bracket_order.get("symbol", "NIFTY 50")
-        entry = bracket_order.get("limit_price", 24800.0)
-        sl = bracket_order.get("stop_loss_trigger", 24650.0)
-        tp = bracket_order.get("target_trigger", 25100.0)
-        
-        # Zerodha Kite Connect Order Payload Structure
+        tick = lambda v: round(round(float(v) / 0.05) * 0.05, 2)  # NSE tick size; also removes float noise
+        entry = tick(bracket_order.get("limit_price", 24800.0))
+        sl = tick(bracket_order.get("stop_loss_trigger", 24650.0))
+        tp = tick(bracket_order.get("target_trigger", 25100.0))
+        side = bracket_order.get("side", "BUY")
+
+        # An index (NIFTY, BANK NIFTY...) has no cash-market order: it can only be traded through its futures or options.
+        is_index = str(sym).strip().upper() in ("NIFTY 50", "NIFTY", "BANK NIFTY", "NIFTY BANK", "BANKNIFTY", "FINNIFTY", "MIDCPNIFTY", "SENSEX")
+        note = ("Index: cannot be bought in the cash market. Place this through a futures or options contract instead."
+                if is_index else "Check the trading symbol and the Angel One symbol token against your broker's instrument list before sending.")
+
+        # Zerodha Kite Connect Order Payload Structure (illustrative; not sent anywhere by FinGroww)
         kite_payload = {
             "tradingsymbol": sym.replace(" ", ""),
             "exchange": "NSE",
-            "transaction_type": bracket_order.get("side", "BUY"),
+            "transaction_type": side,
             "order_type": "LIMIT",
             "quantity": qty,
-            "product": "MIS", # Intraday Margin
+            "product": "MIS" if not is_index else "NRML",
             "price": entry,
             "stoploss": sl,
             "squareoff": tp,
             "validity": "DAY",
-            "tag": "FINGROWW_ALGO_V7"
+            "tag": "FINGROWW_ALGO_V7",
+            "_note": note,
         }
 
-        # Angel One SmartAPI Payload Structure
+        # Angel One SmartAPI Payload Structure (illustrative; symbol token must come from the broker's instrument master)
         angel_payload = {
-            "variety": "ROBO", # Bracket order in Angel One
-            "tradingsymbol": sym.replace(" ", "") + "-EQ",
-            "symboltoken": "3045",
-            "transactiontype": bracket_order.get("side", "BUY"),
+            "variety": "ROBO",
+            "tradingsymbol": sym.replace(" ", "") + ("" if is_index else "-EQ"),
+            "symboltoken": "",
+            "transactiontype": side,
             "exchange": "NSE",
             "ordertype": "LIMIT",
             "producttype": "INTRADAY",
             "duration": "DAY",
-            "price": str(entry),
-            "stoploss": str(abs(entry - sl)),
-            "squareoff": str(abs(tp - entry)),
-            "quantity": str(qty)
+            "price": f"{entry:.2f}",
+            "stoploss": f"{abs(entry - sl):.2f}",
+            "squareoff": f"{abs(tp - entry):.2f}",
+            "quantity": str(qty),
+            "_note": note,
         }
 
         return {

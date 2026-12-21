@@ -27,7 +27,7 @@
   function why(t) { return esc(t.strategy || 'Strategy') + (t.signal_rationale ? '<small>' + esc(String(t.signal_rationale).slice(0, 140)) + '</small>' : ''); }
 
   function hello() {
-    var h = new Date().getHours(), g = h < 12 ? 'Good morning' : (h < 17 ? 'Good afternoon' : 'Good evening');
+    var h = (new Date(Date.now() + (new Date().getTimezoneOffset() + 330) * 60000)).getHours(), g = h < 12 ? 'Good morning' : (h < 17 ? 'Good afternoon' : 'Good evening');
     var n = user ? String(user.full_name || user.trading_profile_name || user.username || '').trim().split(/\s+/)[0] : '';
     $('dkHello').textContent = g + (n ? ', ' + n : '');
   }

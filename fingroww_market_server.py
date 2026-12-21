@@ -967,6 +967,13 @@ def get_nse_market_status():
     ist = get_ist_now()
     market_minute = ist.hour * 60 + ist.minute
     regular_session = ist.weekday() < 5 and 555 <= market_minute < 930
+    if regular_session:
+        try:
+            from backend.services import trading_control_service as _tcs
+            if _tcs.is_market_holiday(ist.date()):
+                regular_session = False  # an admin marked today as a market holiday
+        except Exception:
+            pass
 
     # 1. Immediate 0ms Fast-Path when outside regular trading hours (market is definitely CLOSED)
     if not regular_session:

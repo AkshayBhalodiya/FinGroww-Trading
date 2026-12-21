@@ -448,7 +448,7 @@
         Institutional Quantitative <span>Strategy Backtester</span>
       </h1>
       <p class="bt-desc">
-        Audit, simulate, and stress-test FinGroww's high-win-rate algorithms across 1,200+ actual NSE trading sessions. See exact win-rates, profit factors, drawdowns, and year-by-year audits with realistic slippage, STT, and exchange taxes deducted.
+        Audit, simulate, and stress-test FinGroww's rule-based strategies across 1,200+ actual NSE trading sessions. See exact win-rates, profit factors, drawdowns, and year-by-year audits with realistic slippage, STT, and exchange taxes deducted.
       </p>
       <div style="display:flex;justify-content:center;gap:18px;flex-wrap:wrap;font-size:12.5px;color:var(--text-muted);font-weight:600;">
         <span><i class="fa-solid fa-check" style="color:var(--accent-green);margin-right:4px;"></i> Zero Lookahead Bias</span>
@@ -721,7 +721,7 @@
 
         <div class="edu-card">
           <div class="edu-num">3</div>
-          <div class="edu-title">Profit Lock Guarantee</div>
+          <div class="edu-title">Profit Lock Rule</div>
           <div class="edu-desc">
             At 75% target reach, Stop Loss automatically locks in <strong>+40% profit</strong>. You never let a winning trade turn into a painful scratch or loss.
           </div>
@@ -918,7 +918,10 @@
         const data = typeof _btRes.json === "function" ? await _btRes.json() : _btRes;
         lastBacktestResult = data;
         renderBacktestDashboard(data);
-        if (window.showToast) window.showToast(`5-Year Backtest for [${sym}] completed successfully!`, "success");
+        if (window.showToast) {
+          const rp = Number(data.return_pct);
+          window.showToast(`${currentYears}-year backtest for ${sym} finished. ` + (rp < 0 ? `The strategy lost ${Math.abs(rp).toFixed(1)}% in this period.` : `Return ${rp >= 0 ? '+' : ''}${rp.toFixed(1)}% in this period. Past results do not predict future results.`), rp < 0 ? "info" : "success");
+        }
       } catch (err) {
         console.error("Backtest error:", err);
         if (window.showToast) window.showToast((err && err.message && !/^HTTP/.test(err.message)) ? err.message : "Could not run the backtest. Check your connection and try again.", "error");
@@ -1125,7 +1128,7 @@
             ${y.net_profit >= 0 ? '+' : ''}${formatInr(y.net_profit)}
           </td>
           <td>
-            <span class="tag-badge tag-win"><i class="fa-solid fa-check"></i> PASSED AUDIT</span>
+            ${y.return_pct > 0 ? '<span class="tag-badge tag-win"><i class="fa-solid fa-check"></i> POSITIVE YEAR</span>' : '<span class="tag-badge tag-loss"><i class="fa-solid fa-xmark"></i> LOSING YEAR</span>'}
           </td>
         </tr>
       `).join("");

@@ -364,9 +364,14 @@ def list_audit_logs(action_filter: str = "", limit: int = 50, actor_filter: str 
     )
 
 
+AUDIT_RETENTION_DAYS = 365
+
+
 def purge_audit_logs(actor: Dict[str, Any], ip: str = "unknown") -> Dict[str, Any]:
+    """The audit trail is kept for a year. This only removes entries older than that; recent ones can never be erased."""
     col = db_manager.collection("audit_logs")
-    deleted = col.delete_many({}).deleted_count
+    cutoff = (datetime.now(timezone.utc) - timedelta(days=AUDIT_RETENTION_DAYS)).isoformat()
+    deleted = col.delete_many({"timestamp": {"$lt": cutoff}}).deleted_count
     record_audit_log(
         actor["user_id"],
         actor.get("role", "super_admin"),

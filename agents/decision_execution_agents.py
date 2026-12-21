@@ -145,7 +145,7 @@ class RiskManagerAgent(BaseTradingAgent):
         risk_per_share = abs(entry - sl)
 
         if entry <= 0 or risk_per_share <= 0:
-            reason = "Invalid entry_price or missing mandatory stop_loss."
+            reason = "No trade this run: the agents could not work out an entry price and stop-loss, usually because market data was unavailable. Try again in a minute."
             return self.build_output(
                 inp=inp,
                 status="VETOED",

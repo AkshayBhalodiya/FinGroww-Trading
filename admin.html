@@ -267,6 +267,7 @@
   <button type="button" class="dash-nav-btn" data-tab="broadcasts" onclick="AdminController.switchTab('broadcasts', this)">Broadcasts</button>
   <button type="button" class="dash-nav-btn" data-tab="tickets" onclick="AdminController.switchTab('tickets', this)">Tickets</button>
   <button type="button" class="dash-nav-btn" data-tab="access" onclick="AdminController.switchTab('access', this)">Access</button>
+  <button type="button" class="dash-nav-btn" data-tab="control" onclick="AdminController.switchTab('control', this)">Controls</button>
   <button type="button" class="dash-nav-btn" data-tab="roles" onclick="AdminController.switchTab('roles', this)">Roles</button>
   <button type="button" class="dash-nav-btn" data-tab="audit" onclick="AdminController.switchTab('audit', this)">Audit</button>
 </div>
@@ -299,6 +300,9 @@
     <button type="button" class="dash-nav-btn" data-tab="tickets" onclick="AdminController.switchTab('tickets', this)">
       <span class="dash-nav-left"><i class="fa-solid fa-headset" style="color:var(--accent-gold);"></i> Support Desk CRUD</span>
       <span class="dash-nav-badge" id="admBadgeTickets">0</span>
+    </button>
+    <button type="button" class="dash-nav-btn" data-tab="control" onclick="AdminController.switchTab('control', this)">
+      <span class="dash-nav-left"><i class="fa-solid fa-gauge-high" style="color:var(--accent-gold);"></i> Trading Controls</span>
     </button>
     <button type="button" class="dash-nav-btn" data-tab="access" onclick="AdminController.switchTab('access', this)">
       <span class="dash-nav-left"><i class="fa-solid fa-ticket" style="color:var(--accent-gold);"></i> Access &amp; Coupons</span>
@@ -691,6 +695,68 @@
     </section>
 
     <!-- TAB 8: AUDIT LOGS -->
+    <section class="dash-tab-panel" id="tab-control">
+      <div class="dash-topbar">
+        <div>
+          <h1 class="dash-title">Trading Controls</h1>
+          <div class="dash-subtitle">Pause automatic trading, set the limits no user can go above, mark market holidays and moderate the leaderboard. Every change is written to the audit log.</div>
+        </div>
+      </div>
+
+      <div class="dash-panel">
+        <div class="dash-panel-head">
+          <div class="dash-panel-title"><i class="fa-solid fa-power-off" style="color:var(--accent-red);"></i> AI kill switch</div>
+          <span class="dk-sub" id="admKillStatus"></span>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;">
+          <div class="adm-field" style="flex:1;min-width:220px;"><label for="admKillReason">Reason (required to turn on)</label><input type="text" id="admKillReason" maxlength="200" placeholder="e.g. Market data is wrong"></div>
+          <button type="button" class="btn btn-sm btn-launch" style="background:var(--accent-red);" onclick="AdminController.setKillSwitch(true)">Pause all automatic trading</button>
+          <button type="button" class="btn btn-sm btn-outline" onclick="AdminController.setKillSwitch(false)">Resume</button>
+        </div>
+        <div class="dk-sub" style="margin-top:8px;">Open positions keep running and manual trades still work. Only new automatic entries stop.</div>
+      </div>
+
+      <div class="dash-panel">
+        <div class="dash-panel-head">
+          <div class="dash-panel-title"><i class="fa-solid fa-sliders" style="color:var(--accent-gold);"></i> AI limits for every user</div>
+          <span class="dk-sub" id="admLimitNote"></span>
+        </div>
+        <form onsubmit="AdminController.saveAiLimits(event)" style="display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));align-items:end;">
+          <div class="adm-field"><label for="admLimScore">Minimum score (50-100)</label><input type="number" id="admLimScore" min="50" max="100"></div>
+          <div class="adm-field"><label for="admLimExp">Max total exposure % (5-100)</label><input type="number" id="admLimExp" min="5" max="100" step="0.5"></div>
+          <div class="adm-field"><label for="admLimPos">Max open positions (1-20)</label><input type="number" id="admLimPos" min="1" max="20"></div>
+          <button type="submit" class="btn btn-sm btn-launch" id="admLimBtn">Save limits</button>
+        </form>
+        <div class="dk-sub" style="margin-top:8px;">A user can set stricter limits for themselves, never looser ones. Admin changes wait for a Super Admin to approve.</div>
+      </div>
+
+      <div class="dash-panel">
+        <div class="dash-panel-head"><div class="dash-panel-title"><i class="fa-solid fa-stamp" style="color:var(--accent-blue);"></i> Approvals</div></div>
+        <div id="admApprovals" class="dk-sub">Loading…</div>
+      </div>
+
+      <div class="dash-panel">
+        <div class="dash-panel-head"><div class="dash-panel-title"><i class="fa-solid fa-calendar-xmark" style="color:var(--accent-gold);"></i> Market holidays</div></div>
+        <form onsubmit="AdminController.addHoliday(event)" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;">
+          <div class="adm-field"><label for="admHolDate">Date</label><input type="date" id="admHolDate" required></div>
+          <div class="adm-field" style="flex:1;min-width:180px;"><label for="admHolNote">Name</label><input type="text" id="admHolNote" maxlength="100" placeholder="e.g. Republic Day"></div>
+          <button type="submit" class="btn btn-sm btn-launch">Add holiday</button>
+        </form>
+        <div id="admHolidays" style="margin-top:10px;"></div>
+        <div class="dk-sub" style="margin-top:6px;">On these days every page shows the market as closed and no automatic trades are taken.</div>
+      </div>
+
+      <div class="dash-panel">
+        <div class="dash-panel-head"><div class="dash-panel-title"><i class="fa-solid fa-ranking-star" style="color:var(--accent-gold);"></i> Leaderboard moderation</div></div>
+        <form onsubmit="AdminController.hideFromLeaderboard(event)" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;">
+          <div class="adm-field"><label for="admLbName">Profile name</label><input type="text" id="admLbName" required placeholder="Trading profile name"></div>
+          <div class="adm-field" style="flex:1;min-width:180px;"><label for="admLbReason">Reason</label><input type="text" id="admLbReason" required maxlength="200" placeholder="e.g. Trades from a bug"></div>
+          <button type="submit" class="btn btn-sm btn-launch">Hide from leaderboard</button>
+        </form>
+        <div id="admHidden" style="margin-top:10px;"></div>
+      </div>
+    </section>
+
     <section class="dash-tab-panel" id="tab-access">
       <div class="dash-topbar">
         <div>
@@ -1028,6 +1094,6 @@
 <script src="theme.js"></script>
 <script src="js/components/api-client.js"></script>
 <script src="js/components/auth-client.js"></script>
-<script src="js/components/admin.js?v=11"></script>
+<script src="js/components/admin.js?v=12"></script>
 </body>
 </html>

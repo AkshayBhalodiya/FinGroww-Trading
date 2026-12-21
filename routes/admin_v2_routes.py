@@ -31,7 +31,7 @@ from backend.schemas import (
     SupportTicketReplyRequest,
 )
 from backend.security import has_permission
-from backend.services import admin_service, grants_service, role_service, site_config_service
+from backend.services import admin_service, grants_service, role_service, site_config_service, trading_control_service as tcs
 from routes.auth_v2_routes import _client_ip, _validation_error_response, require_jwt_auth
 
 admin_v2_bp = Blueprint("admin_v2_api", __name__)
@@ -685,3 +685,87 @@ def v2_admin_review_plan_request(user, request_id):
     except ValidationError as exc:
         return _validation_error_response(exc)
     return _grant_call(grants_service.review_request, user, request_id, payload.approve, payload.days, payload.note or "", _client_ip())
+
+
+# -------------------------------------------------------------------------
+# TRADING CONTROLS: AI limits, kill switch, approvals, holidays, leaderboard moderation
+# -------------------------------------------------------------------------
+def _ctl(fn):
+    try:
+        return fn()
+    except tcs.ControlError as exc:
+        return jsonify({"ok": False, "error": exc.message}), exc.status_code
+
+
+@admin_v2_bp.get("/api/v2/admin/ai/limits")
+@require_any_role("super_admin", "admin")
+def v2_admin_ai_limits(user):
+    return jsonify({"ok": True, "limits": tcs.get_ai_limits(fresh=True)})
+
+
+@admin_v2_bp.put("/api/v2/admin/ai/limits")
+@require_any_role("super_admin", "admin")
+def v2_admin_ai_limits_update(user):
+    return _ctl(lambda: jsonify(tcs.update_ai_limits(user, request.get_json(silent=True) or {}, _client_ip())))
+
+
+@admin_v2_bp.post("/api/v2/admin/ai/kill-switch")
+@require_any_role("super_admin", "admin")
+def v2_admin_kill_switch(user):
+    data = request.get_json(silent=True) or {}
+    return _ctl(lambda: jsonify(tcs.set_kill_switch(user, bool(data.get("on")), str(data.get("reason") or ""), _client_ip())))
+
+
+@admin_v2_bp.get("/api/v2/admin/approvals")
+@require_any_role("super_admin", "admin")
+def v2_admin_approvals(user):
+    return jsonify({"ok": True, "approvals": tcs.list_approvals(request.args.get("status", ""))})
+
+
+@admin_v2_bp.post("/api/v2/admin/approvals/<approval_id>/<decision>")
+@require_any_role("super_admin")
+def v2_admin_approval_review(user, approval_id, decision):
+    if decision not in ("approve", "reject"):
+        return jsonify({"ok": False, "error": "Decision must be approve or reject"}), 400
+    note = str((request.get_json(silent=True) or {}).get("note") or "")
+    return _ctl(lambda: jsonify(tcs.review_approval(user, approval_id, decision == "approve", note, _client_ip())))
+
+
+@admin_v2_bp.get("/api/v2/admin/holidays")
+@require_any_role("super_admin", "admin")
+def v2_admin_holidays(user):
+    return jsonify({"ok": True, "holidays": tcs.list_holidays()})
+
+
+@admin_v2_bp.post("/api/v2/admin/holidays")
+@require_any_role("super_admin", "admin")
+def v2_admin_holiday_add(user):
+    data = request.get_json(silent=True) or {}
+    return _ctl(lambda: jsonify(tcs.add_holiday(user, str(data.get("date") or ""), str(data.get("note") or ""), _client_ip())))
+
+
+@admin_v2_bp.delete("/api/v2/admin/holidays/<day>")
+@require_any_role("super_admin", "admin")
+def v2_admin_holiday_delete(user, day):
+    return _ctl(lambda: jsonify(tcs.delete_holiday(user, day, _client_ip())))
+
+
+@admin_v2_bp.get("/api/v2/admin/leaderboard/hidden")
+@require_any_role("super_admin", "admin")
+def v2_admin_lb_hidden(user):
+    return jsonify({"ok": True, "hidden": tcs.list_hidden()})
+
+
+@admin_v2_bp.post("/api/v2/admin/leaderboard/hide")
+@require_any_role("super_admin", "admin")
+def v2_admin_lb_hide(user):
+    data = request.get_json(silent=True) or {}
+    return _ctl(lambda: jsonify(tcs.hide_from_leaderboard(user, str(data.get("user_name") or ""), str(data.get("reason") or ""), _client_ip())))
+
+
+@admin_v2_bp.post("/api/v2/admin/leaderboard/unhide")
+@require_any_role("super_admin", "admin")
+def v2_admin_lb_unhide(user):
+    data = request.get_json(silent=True) or {}
+    return _ctl(lambda: jsonify(tcs.unhide_from_leaderboard(user, str(data.get("user_name") or ""), _client_ip())))
+

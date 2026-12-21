@@ -171,4 +171,4 @@ def v2_delete_journal(user, journal_id):
 @phase3_v2_bp.get("/api/v2/coach/insights")
 @require_jwt_auth
 def v2_coach_insights(user):
-    return jsonify(journal_service.get_ai_coach_insights(user["user_id"]))
+    return jsonify(journal_service.get_ai_coach_insights(user["user_id"], user.get("trading_profile_name") or user.get("full_name") or user.get("username") or ""))

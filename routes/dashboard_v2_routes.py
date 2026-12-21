@@ -20,7 +20,9 @@ dashboard_v2_bp = Blueprint("dashboard_v2_api", __name__)
 @dashboard_v2_bp.get("/api/v2/dashboard/overview")
 @require_jwt_auth
 def v2_dashboard_overview(user):
-    return jsonify(dashboard_service.get_dashboard_overview(user["user_id"], user["username"]))
+    # The paper engine keys sessions by the trading profile name, the same name every /api/paper route uses.
+    session_name = user.get("trading_profile_name") or user.get("full_name") or user.get("username") or user["user_id"]
+    return jsonify(dashboard_service.get_dashboard_overview(user["user_id"], session_name))
 
 
 @dashboard_v2_bp.get("/api/v2/watchlists")

@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#F4F1EA">
 <title>AI Multi-Agent Autonomous Trading Swarm & Pipeline — FinGroww</title>
-<meta name="description" content="India's 12-Agent Autonomous Trading Swarm. Scout, Quant Brain, Execution Sniper, Position Guardian, Risk Supervisor and seven more agents cooperating in real time for NSE stock and options markets.">
+<meta name="description" content="India's Multi-Agent Trading Swarm. Scout, Quant Brain, Execution Sniper, Position Guardian, Risk Supervisor and seven more agents cooperating in real time for NSE stock and options markets.">
 <meta name="keywords" content="ai multi agent trading swarm, autonomous algorithmic trading india, 15m fibonacci golden zone agents, trailing stop loss ai agent, options trading copilot, nse automated paper execution">
 <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1">
 <link rel="canonical" href="https://fingroww.tech/ai-agents.html">
@@ -195,7 +195,7 @@ if (typeof LightweightCharts === "undefined") {
       <li><a href="index.html"><i class="fa-solid fa-house" style="font-size:11px;"></i> Home</a></li>
       <li><a href="fingroww_trading_intelligence_NSE.html" title="Live NSE Trading Arena"><i class="fa-solid fa-chart-line" style="font-size:11px;"></i> Live Arena</a></li>
       <li><a href="ai-auto-paper-trading.html" title="Free AI Paper Trading"><i class="fa-solid fa-robot" style="font-size:11px;"></i> AI Paper <span class="nav-pill-free">₹1L FREE</span></a></li>
-      <li><a href="ai-agents.html" class="active" title="12-Agent AI Command Center"><i class="fa-solid fa-microchip" style="font-size:11px;"></i> AI Agents</a></li>
+      <li><a href="ai-agents.html" class="active" title="Multi-Agent AI Command Center"><i class="fa-solid fa-microchip" style="font-size:11px;"></i> AI Agents</a></li>
       <li><a href="market-pulse.html" title="Market Pulse"><i class="fa-solid fa-gauge-simple-high" style="font-size:11px;"></i> Pulse</a></li>
       <li><a href="today-options.html" title="Today's 15m Options Radar"><i class="fa-solid fa-bolt" style="font-size:11px;"></i> Today's Options</a></li>
       <!-- <li><a href="backtest.html" title="5-Year Backtest Engine"><i class="fa-solid fa-clock-rotate-left" style="font-size:11px;"></i> 5Y Backtest</a></li> -->
@@ -237,7 +237,7 @@ if (typeof LightweightCharts === "undefined") {
     <!-- <a href="backtest.html"><i class="fa-solid fa-clock-rotate-left"></i> 5Y Strategy Backtest</a> -->
     <a href="options.html"><i class="fa-solid fa-layer-group"></i> Options Chain &amp; Greeks</a>
     <a href="trades.html"><i class="fa-solid fa-crosshairs"></i> Stock Radar</a>
-    <a href="ai-agents.html" class="active"><i class="fa-solid fa-network-wired"></i> 12-Agent AI Swarm</a>
+    <a href="ai-agents.html" class="active"><i class="fa-solid fa-network-wired"></i> Multi-Agent AI Swarm</a>
     <a href="accuracy.html"><i class="fa-solid fa-bullseye"></i> Signal Methodology</a>
     <a href="dashboard.html"><i class="fa-solid fa-gauge-high"></i> Trader Dashboard</a>
     <a href="journal.html"><i class="fa-solid fa-book-open"></i> Journal &amp; AI Coach</a>
@@ -633,17 +633,17 @@ if (typeof LightweightCharts === "undefined") {
     </div>
   </section>
 
-  <!-- 12-Agent Autonomous Command Center & Consensus Panel -->
+  <!-- Multi-Agent Command Center & Consensus Panel -->
   <section id="commandCenter12" style="max-width:1360px; margin:24px auto 40px; padding:0 20px;">
     <div style="background:var(--bg-card); border:1px solid var(--border-subtle); border-radius:14px; padding:22px;">
       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:18px;">
         <div>
-          <h2 style="margin:0; font-size:18px; color:var(--text-main);"><i class="fa-solid fa-microchip" style="color:var(--accent-gold); margin-right:8px;"></i>12-Agent Autonomous Command Center &amp; 100-Pt Consensus</h2>
+          <h2 style="margin:0; font-size:18px; color:var(--text-main);"><i class="fa-solid fa-microchip" style="color:var(--accent-gold); margin-right:8px;"></i>Multi-Agent Command Center &amp; 100-Pt Consensus</h2>
           <p style="margin:4px 0 0; font-size:12px; color:var(--text-muted);">Live execution telemetry, 1H/15M/5M + Options OI scoring, and Risk Manager Final Veto + Kill Switch.</p>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
           <input id="ccSymbolInput" type="text" value="RELIANCE" placeholder="Symbol (e.g. TCS)" style="padding:7px 11px; border-radius:8px; border:1px solid var(--border-subtle); background:var(--bg-surface); color:var(--text-main); font-size:12px; width:130px; text-transform:uppercase;">
-          <button type="button" onclick="run12AgentCycle()" class="btn btn-sm" style="background:#D5A64A; color:#17243B; font-weight:800; padding:7px 14px; border-radius:8px; border:none; cursor:pointer;"><i class="fa-solid fa-play"></i> Run 12-Agent Cycle</button>
+          <button type="button" onclick="run12AgentCycle()" class="btn btn-sm" style="background:#D5A64A; color:#17243B; font-weight:800; padding:7px 14px; border-radius:8px; border:none; cursor:pointer;"><i class="fa-solid fa-play"></i> Run Agent Cycle</button>
           <button type="button" id="btnKillSwitchToggle" onclick="toggleGlobalKillSwitch()" class="btn btn-sm" style="background:rgba(239,68,68,0.15); color:#ef4444; border:1px solid rgba(239,68,68,0.45); font-weight:800; padding:7px 14px; border-radius:8px; cursor:pointer;"><i class="fa-solid fa-power-off"></i> Kill Switch: OFF</button>
         </div>
       </div>
@@ -655,15 +655,15 @@ if (typeof LightweightCharts === "undefined") {
         <a href="options.html" style="padding:5px 10px; border-radius:6px; background:var(--bg-surface); border:1px solid var(--border-subtle); color:var(--text-main); text-decoration:none;">Options Intelligence</a>
         <a href="journal.html" style="padding:5px 10px; border-radius:6px; background:var(--bg-surface); border:1px solid var(--border-subtle); color:var(--text-main); text-decoration:none;">AI Trade Journal</a>
         <a href="backtest.html" style="padding:5px 10px; border-radius:6px; background:var(--bg-surface); border:1px solid var(--border-subtle); color:var(--text-main); text-decoration:none;">Strategy Backtesting</a>
-        <a href="admin.html" style="padding:5px 10px; border-radius:6px; background:var(--bg-surface); border:1px solid var(--border-subtle); color:var(--text-main); text-decoration:none;">Admin &amp; Audit</a>
+        <a href="admin.html" id="agAdminLink" hidden style="padding:5px 10px; border-radius:6px; background:var(--bg-surface); border:1px solid var(--border-subtle); color:var(--text-main); text-decoration:none;">Admin &amp; Audit</a>
       </div>
 
       <!-- 100-Point Consensus & Risk Decision Summary -->
       <div id="ccConsensusBox" style="padding:14px; border-radius:10px; background:var(--bg-surface); border:1px solid var(--border-subtle); margin-bottom:16px; font-size:12.5px; color:var(--text-muted);">
-        Click <strong>Run 12-Agent Cycle</strong> to compute live 100-point MTF consensus and Risk Manager verification.
+        Click <strong>Run Agent Cycle</strong> to compute live 100-point MTF consensus and Risk Manager verification.
       </div>
 
-      <!-- 12-Agent Monitoring Grid -->
+      <!-- Agent Monitoring Grid -->
       <div id="ccAgentsGrid" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:10px;"></div>
     </div>
   </section>
@@ -699,7 +699,7 @@ if (typeof LightweightCharts === "undefined") {
       <div class="footer-col">
         <h5>Platform &amp; Support</h5>
         <ul>
-          <li><a href="ai-agents.html"><i class="fa-solid fa-network-wired" style="font-size:11px;color:var(--accent-purple);"></i> 12-Agent AI Swarm</a></li>
+          <li><a href="ai-agents.html"><i class="fa-solid fa-network-wired" style="font-size:11px;color:var(--accent-purple);"></i> Multi-Agent AI Swarm</a></li>
           <li><a href="accuracy.html"><i class="fa-solid fa-bullseye" style="font-size:11px;color:var(--accent-green);"></i> Signal Methodology</a></li>
           <li><a href="pricing.html"><i class="fa-solid fa-gem" style="font-size:11px;"></i> Subscriptions &amp; Plans</a></li>
           <li><a href="about.html"><i class="fa-solid fa-compass" style="font-size:11px;"></i> About FinGroww</a></li>
@@ -1477,5 +1477,9 @@ async function toggleGlobalKillSwitch() {
 })();
 </script>
 
+<script>
+(function(){try{var u=JSON.parse(localStorage.getItem("fg_auth_user")||"null");var r=u&&String(u.role||"").toLowerCase();
+if(["admin","super_admin","support","analyst","content_manager"].indexOf(r)>-1){var l=document.getElementById("agAdminLink");if(l)l.hidden=false;}}catch(e){}})();
+</script>
 </body>
 </html>

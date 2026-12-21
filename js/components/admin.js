@@ -59,6 +59,7 @@ const AdminController = (() => {
     audit: ["super_admin", "admin", "analyst"],
     roles: ["super_admin"],
     access: ["super_admin", "admin"],
+    control: ["super_admin", "admin"],
   };
   const STATS_ROLES = ["super_admin", "admin", "analyst"];
   const FLAG_ROLES = ["super_admin", "admin"];
@@ -295,6 +296,7 @@ const AdminController = (() => {
     if (tabId === "audit") loadAuditLogs();
     if (tabId === "roles") loadRoles();
     if (tabId === "access") { loadRequests(); loadCoupons(); }
+    if (tabId === "control") loadControls();
   }
 
   async function signOut() {
@@ -1623,7 +1625,7 @@ const AdminController = (() => {
   }
 
   async function purgeAuditLogs() {
-    if (!confirm("Super Admin Action: Clear existing audit entries? (A new purge log entry will be kept.)")) return;
+    if (!confirm("Remove audit entries older than 1 year? Newer entries are always kept.")) return;
     try {
       const res = await FinGrowwAuth.request("/api/v2/admin/audit-logs", { method: "DELETE" });
       toast(`Purged ${res.purged_count ?? 0} audit entries.`);
@@ -1716,6 +1718,108 @@ const AdminController = (() => {
     }
   }
 
+  // -------------------------------------------------------------------------
+  // TRADING CONTROLS: kill switch, AI limits, approvals, holidays, leaderboard
+  // -------------------------------------------------------------------------
+  async function loadControls() {
+    try {
+      const [lim, apr, hol, hid] = await Promise.all([
+        FinGrowwAuth.request("/api/v2/admin/ai/limits"),
+        FinGrowwAuth.request("/api/v2/admin/approvals"),
+        FinGrowwAuth.request("/api/v2/admin/holidays"),
+        FinGrowwAuth.request("/api/v2/admin/leaderboard/hidden"),
+      ]);
+      const l = lim.limits || {};
+      document.getElementById("admKillStatus").innerHTML = l.kill_switch
+        ? `<span class="adm-badge adm-badge-red">PAUSED</span> ${esc(l.kill_reason || "")}` : `<span class="adm-badge adm-badge-green">RUNNING</span>`;
+      document.getElementById("admLimScore").value = l.min_score;
+      document.getElementById("admLimExp").value = l.max_exposure_pct;
+      document.getElementById("admLimPos").value = l.max_positions;
+      document.getElementById("admLimBtn").textContent = isSuperAdmin() ? "Save limits" : "Send for approval";
+      renderApprovals(apr.approvals || []);
+      document.getElementById("admHolidays").innerHTML = (hol.holidays || []).length ? (hol.holidays || []).map(h => `
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--border-subtle);font-size:13px;">
+          <span><strong>${esc(h.date)}</strong> ${esc(h.note || "")}</span>
+          <button type="button" class="btn btn-sm btn-outline" style="padding:2px 8px;font-size:11px;" onclick="AdminController.deleteHoliday(${ja(h.date)})">Remove</button>
+        </div>`).join("") : `<div class="dk-sub">No holidays added yet.</div>`;
+      document.getElementById("admHidden").innerHTML = (hid.hidden || []).length ? (hid.hidden || []).map(h => `
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--border-subtle);font-size:13px;">
+          <span><strong>${esc(h.user_name)}</strong> <span class="dk-sub">${esc(h.reason || "")}</span></span>
+          <button type="button" class="btn btn-sm btn-outline" style="padding:2px 8px;font-size:11px;" onclick="AdminController.unhideFromLeaderboard(${ja(h.user_name)})">Show again</button>
+        </div>`).join("") : `<div class="dk-sub">Nobody is hidden.</div>`;
+    } catch (err) { toast(err.message, "error"); }
+  }
+
+  function renderApprovals(rows) {
+    const box = document.getElementById("admApprovals");
+    if (!rows.length) { box.textContent = "No requests yet."; return; }
+    box.innerHTML = rows.slice(0, 20).map(r => `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--border-subtle);font-size:13px;">
+        <span><strong>${esc(r.summary)}</strong><br><span class="dk-sub">${esc(r.requested_by_email || r.requested_by)} • ${esc((r.requested_at || "").slice(0, 16).replace("T", " "))}</span></span>
+        ${r.status === "pending" && isSuperAdmin()
+          ? `<span style="display:flex;gap:6px;"><button type="button" class="btn btn-sm btn-launch" style="padding:3px 10px;font-size:11px;" onclick="AdminController.reviewApproval(${ja(r.approval_id)}, true)">Approve</button><button type="button" class="btn btn-sm btn-outline" style="padding:3px 10px;font-size:11px;" onclick="AdminController.reviewApproval(${ja(r.approval_id)}, false)">Reject</button></span>`
+          : `<span class="adm-badge ${r.status === "approved" ? "adm-badge-green" : r.status === "rejected" ? "adm-badge-red" : "adm-badge-staff"}">${esc(r.status.toUpperCase())}</span>`}
+      </div>`).join("");
+  }
+
+  async function setKillSwitch(on) {
+    const reason = document.getElementById("admKillReason").value.trim();
+    if (on && !confirm("Pause ALL automatic trading for every user?")) return;
+    try {
+      await FinGrowwAuth.request("/api/v2/admin/ai/kill-switch", { method: "POST", body: JSON.stringify({ on, reason }) });
+      toast(on ? "Automatic trading paused." : "Automatic trading resumed.", "success");
+      loadControls();
+    } catch (err) { toast(err.message, "error"); }
+  }
+
+  async function saveAiLimits(e) {
+    e.preventDefault();
+    try {
+      const res = await FinGrowwAuth.request("/api/v2/admin/ai/limits", { method: "PUT", body: JSON.stringify({
+        min_score: Number(document.getElementById("admLimScore").value),
+        max_exposure_pct: Number(document.getElementById("admLimExp").value),
+        max_positions: Number(document.getElementById("admLimPos").value) }) });
+      toast(res.applied ? "Limits saved." : "Sent for Super Admin approval.", "success");
+      loadControls();
+    } catch (err) { toast(err.message, "error"); }
+  }
+
+  async function reviewApproval(id, approve) {
+    try {
+      await FinGrowwAuth.request(`/api/v2/admin/approvals/${encodeURIComponent(id)}/${approve ? "approve" : "reject"}`, { method: "POST", body: "{}" });
+      toast(approve ? "Approved and applied." : "Rejected.", "success");
+      loadControls();
+    } catch (err) { toast(err.message, "error"); }
+  }
+
+  async function addHoliday(e) {
+    e.preventDefault();
+    try {
+      await FinGrowwAuth.request("/api/v2/admin/holidays", { method: "POST", body: JSON.stringify({ date: document.getElementById("admHolDate").value, note: document.getElementById("admHolNote").value }) });
+      document.getElementById("admHolNote").value = "";
+      loadControls();
+    } catch (err) { toast(err.message, "error"); }
+  }
+
+  async function deleteHoliday(day) {
+    try { await FinGrowwAuth.request(`/api/v2/admin/holidays/${encodeURIComponent(day)}`, { method: "DELETE" }); loadControls(); }
+    catch (err) { toast(err.message, "error"); }
+  }
+
+  async function hideFromLeaderboard(e) {
+    e.preventDefault();
+    try {
+      await FinGrowwAuth.request("/api/v2/admin/leaderboard/hide", { method: "POST", body: JSON.stringify({ user_name: document.getElementById("admLbName").value, reason: document.getElementById("admLbReason").value }) });
+      document.getElementById("admLbName").value = ""; document.getElementById("admLbReason").value = "";
+      loadControls();
+    } catch (err) { toast(err.message, "error"); }
+  }
+
+  async function unhideFromLeaderboard(name) {
+    try { await FinGrowwAuth.request("/api/v2/admin/leaderboard/unhide", { method: "POST", body: JSON.stringify({ user_name: name }) }); loadControls(); }
+    catch (err) { toast(err.message, "error"); }
+  }
+
   return {
     testEmail,
     init,
@@ -1727,6 +1831,7 @@ const AdminController = (() => {
     loadSessions,
     loadEngineDiagnostics,
     resetAllPaperProfiles,
+    setKillSwitch, saveAiLimits, reviewApproval, addHoliday, deleteHoliday, hideFromLeaderboard, unhideFromLeaderboard,
     revokeSession,
     revokeAllUserSessions,
     resetMfa,

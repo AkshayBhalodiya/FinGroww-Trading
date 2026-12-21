@@ -16,6 +16,12 @@ from datetime import timedelta
 import fingroww_paper_engine as _core
 
 
+
+def _tick05(value):
+    """Round a price to the NSE 0.05 tick so orders never carry values like 76.72000000000116."""
+    return round(round(float(value) / 0.05) * 0.05, 2)
+
+
 class PaperTradingSession:
     """Manages virtual capital, open positions, closed trade history, and execution state for a user."""
 
@@ -39,7 +45,7 @@ class PaperTradingSession:
         # Configuration defaults
         self.config = {
             "initial_capital": 100000.0,
-            "instruments": ["EQUITY", "INDEX_FUTURES", "INDEX_OPTIONS", "STOCK_OPTIONS"],
+            "instruments": ["EQUITY"],  # cash equity only by default; options and futures are opt-in
             "market_caps": ["LARGE_CAP", "MID_CAP", "SMALL_CAP"],
             "market": "NSE",
             "trading_style": "HIGH_WINRATE", # HIGH_WINRATE, INTRADAY, SCALPING, SWING, POSITIONAL, LONG_TERM
@@ -51,7 +57,9 @@ class PaperTradingSession:
             "circuit_breaker_action": "HALT_NEW", # HALT_NEW or CLOSE_ALL
             "tsl_mode": "TIERED", # TIERED (Breakeven/Lock) or DYNAMIC (continuous trail)
             "tsl_trail_pct": 1.5,
-            "max_open_positions": 10,
+            "max_open_positions": 5,
+            "min_confidence_score": 75,
+            "max_total_exposure_pct": 30.0,
             "auto_square_off_time": "15:15",
             "auto_stop_on_exit": False, # If True, engine automatically stops after all positions exit
             "telegram_alerts_enabled": False,
@@ -249,6 +257,16 @@ class PaperTradingSession:
         # 1. Circuit Breaker Check
         if getattr(self, "is_circuit_breaker_triggered", False):
             return False, f"CIRCUIT_BREAKER_ACTIVE: {getattr(self, 'circuit_breaker_reason', 'Daily Max Drawdown breached.')}"
+
+        # 1b. Admin kill switch: stops automatic entries for everyone. Manual trades stay allowed.
+        if not is_manual:
+            try:
+                from backend.services import trading_control_service as _tcs
+                _lim = _tcs.get_ai_limits()
+                if _lim.get("kill_switch"):
+                    return False, f"KILL_SWITCH_ACTIVE: automatic trading is paused by an administrator ({_lim.get('kill_reason') or 'no reason given'})."
+            except Exception:
+                pass
 
         # 2. Daily Max Drawdown Check
         max_dd_limit = float(self.config.get("max_daily_drawdown_pct") or _core.DEFAULT_MAX_DAILY_DD_PCT)
@@ -1013,7 +1031,7 @@ class PaperTradingSession:
             time_val = spot_price * 0.015 * max(0.2, 1.0 - abs(dist_pct) * 5)
             raw_entry = max(1.0, round(intrinsic + time_val, 2))
 
-        exec_price = _core.PaperTradeCostModel.apply_slippage(raw_entry, "BUY", inst_type)
+        exec_price = _tick05(_core.PaperTradeCostModel.apply_slippage(raw_entry, "BUY", inst_type))
         slippage_amt = round(abs(exec_price - raw_entry), 2)
 
         # MANDATORY STOP LOSS VALIDATION
@@ -1025,9 +1043,9 @@ class PaperTradingSession:
         sl_pct_val = 0.0
         if has_sl_pct:
             sl_pct_val = float(stop_loss_pct if stop_loss_pct is not None else 0)
-            sl = max(0.05, round(exec_price * (1.0 - (sl_pct_val / 100.0)), 2))
+            sl = max(0.05, _tick05(exec_price * (1.0 - (sl_pct_val / 100.0))))
         else:
-            sl = round(float(stop_loss if stop_loss is not None else 0), 2)
+            sl = _tick05(float(stop_loss if stop_loss is not None else 0))
 
         if sl >= exec_price:
             return None, f"Stop-Loss (₹{sl:,.2f}) must be strictly less than the entry price (₹{exec_price:,.2f})."
@@ -1040,11 +1058,11 @@ class PaperTradingSession:
         has_custom_tp = (target_price is not None and str(target_price).strip() != "" and float(target_price) > 0)
         if algo_target or not has_custom_tp:
             min_rr = float(self.config.get("min_rr", 1.8))
-            tp = round(exec_price + (risk_distance * min_rr), 2)
+            tp = _tick05(exec_price + (risk_distance * min_rr))
             strat_name = "🎯 Manual (FinGroww 1.8R Algo Target)"
             is_algo_tp = True
         else:
-            tp = round(float(target_price if target_price is not None else 0), 2)
+            tp = _tick05(float(target_price if target_price is not None else 0))
             if tp <= exec_price:
                 return None, f"Target Price (₹{tp:,.2f}) must be strictly greater than the entry price (₹{exec_price:,.2f})."
             strat_name = "👤 Manual Trade (Custom Target)"

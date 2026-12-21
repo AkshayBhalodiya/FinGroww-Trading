@@ -888,9 +888,15 @@ class PaperTradingEngine:
                 if m.get("is_stopped_out"):
                     continue
                 key = (s.get("symbol"), s.get("instrument_type"))
-                if key in seen_keys:
+                contract = (
+                    str(s.get("base_symbol") or s.get("symbol") or "").upper(),
+                    str(s.get("strike") or ""), str(s.get("option_type") or ""),
+                    str(s.get("side") or ""), str(s.get("instrument_type") or ""),
+                )  # same contract written two ways (e.g. spacing) is still one setup
+                if key in seen_keys or contract in seen_keys:
                     continue
                 seen_keys.add(key)
+                seen_keys.add(contract)
                 setups.append(s)
 
             # Strictly rank by maximum profit potential, margin ROI %, remaining R:R and style fit
@@ -1061,7 +1067,12 @@ class PaperTradingEngine:
                                 sector_counts[psec] = sector_counts.get(psec, 0) + 1
                             pside = str(p.get("side") or "BUY").upper()
                             side_counts[pside] = side_counts.get(pside, 0) + 1
-                        max_pos_cfg = int(self.session.config.get("max_open_positions", 10))
+                        try:
+                            from backend.services import trading_control_service as _tcs
+                            _glim = _tcs.get_ai_limits()
+                        except Exception:
+                            _glim = {}
+                        max_pos_cfg = min(int(self.session.config.get("max_open_positions", 10)), int(_glim.get("max_positions") or 999))
                         max_same_side = max(2, int(max_pos_cfg * 0.7)) if max_pos_cfg >= 4 else max_pos_cfg
 
                         viable_setups = []
@@ -1095,6 +1106,24 @@ class PaperTradingEngine:
                             if len(self.session.positions) >= 3 and side_counts.get(c_side, 0) >= max_same_side:
                                 _reject("same-side cap")
                                 continue
+                            # Safety limits: minimum score, total exposure, and one index trade per direction
+                            min_score = max(float(self.session.config.get("min_confidence_score", 75)), float(_glim.get("min_score") or 0))
+                            if float(s.get("confidence_score") or 0) < min_score:
+                                _reject(f"score below {min_score:.0f}")
+                                continue
+                            cap_ref = max(float(getattr(self.session, "initial_capital", 0) or 0), 1.0)
+                            if float(getattr(self.session, "allocated_margin", 0) or 0) / cap_ref * 100.0 >= min(float(self.session.config.get("max_total_exposure_pct", 30.0)), float(_glim.get("max_exposure_pct") or 100.0)):
+                                _reject("total exposure cap")
+                                continue
+                            if c_base in ("NIFTY 50", "NIFTY", "BANK NIFTY", "FINNIFTY", "MIDCPNIFTY", "SENSEX"):
+                                same_dir_idx = sum(
+                                    1 for p in self.session.positions
+                                    if str(p.get("base_symbol") or "").upper() in ("NIFTY 50", "NIFTY", "BANK NIFTY", "FINNIFTY", "MIDCPNIFTY", "SENSEX")
+                                    and str(p.get("option_type") or p.get("side") or "") == str(s.get("option_type") or s.get("side") or "")
+                                )
+                                if same_dir_idx >= 1:
+                                    _reject("correlated index position")
+                                    continue
                             viable_setups.append(s)
                         self.last_rejection_counts = rejected
                         if can_trade and not viable_setups and market_is_open:

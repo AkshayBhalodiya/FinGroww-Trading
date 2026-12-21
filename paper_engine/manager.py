@@ -396,6 +396,12 @@ class MultiUserPaperSessionManager:
         and 4 time windows (period): 'today', 'week', 'month', 'all' (lifetime, default).
         """
         profiles = [dict(p) for p in self.list_profiles() if not _core._is_test_profile(p.get("user_name"))]
+        try:
+            from backend.services import trading_control_service as _tcs
+            _hidden = _tcs.hidden_leaderboard_names()
+            profiles = [p for p in profiles if p.get("user_name") not in _hidden]
+        except Exception:
+            pass
         if only_active:
             profiles = [p for p in profiles if p.get("status") in ("RUNNING", "STOPPED_NEW_TRADES")]
 

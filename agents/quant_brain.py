@@ -26,7 +26,7 @@ class QuantBrainAgent:
         self.option_quote_resolver = option_quote_resolver
         self.name = "Agent 2 (Quant Brain)"
         self.is_active = True
-        self.mode = "FULL_AUTO"  # "FULL_AUTO" or "COPILOT"
+        self.mode = "COPILOT"  # safe default: a human approves each signal; "FULL_AUTO" or "COPILOT"
         self.risk_profile = "BALANCED"  # CONSERVATIVE / BALANCED / AGGRESSIVE
         self.evaluations_count = 0
         self.approved_count = 0

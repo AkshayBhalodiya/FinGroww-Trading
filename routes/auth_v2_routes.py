@@ -10,6 +10,7 @@ from pydantic import ValidationError
 
 from backend.database import db_manager
 from backend.schemas import (
+    ChangePasswordRequest,
     DeleteAccountRequest,
     EmailVerifyRequest,
     ForgotPasswordRequest,
@@ -225,6 +226,27 @@ def v2_delete_account(user):
         )
     except ValidationError as exc:
         return _validation_error_response(exc)
+    except auth_service.AuthError as exc:
+        return jsonify({"ok": False, "error": exc.message}), exc.status_code
+
+
+@auth_v2_bp.put("/api/v2/users/me/password")
+@require_jwt_auth
+def v2_change_password(user):
+    try:
+        payload = ChangePasswordRequest.model_validate(request.get_json(silent=True) or {})
+        return jsonify(auth_service.change_password(user, payload.current_password, payload.new_password, _client_ip()))
+    except ValidationError as exc:
+        return _validation_error_response(exc)
+    except auth_service.AuthError as exc:
+        return jsonify({"ok": False, "error": exc.message}), exc.status_code
+
+
+@auth_v2_bp.get("/api/v2/users/me/export")
+@require_jwt_auth
+def v2_export_my_data(user):
+    try:
+        return jsonify(auth_service.export_my_data(user["user_id"]))
     except auth_service.AuthError as exc:
         return jsonify({"ok": False, "error": exc.message}), exc.status_code
 

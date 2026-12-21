@@ -7,6 +7,7 @@ from flask import Blueprint, request, jsonify
 import fingroww_market_server as srv
 import uuid
 from datetime import datetime, timezone
+from cache_manager import session_stream_hub
 
 skills_bp = Blueprint("skills_api", __name__)
 
@@ -111,38 +112,80 @@ def skills_risk_check():
         return jsonify({"error": str(exc)}), 500
 
 
+def _tick(v: float) -> float:
+    """Round a price to the NSE 0.05 tick."""
+    return round(round(float(v) / 0.05) * 0.05, 2)
+
+
 @skills_bp.post("/api/skills/paper-order")
 def skills_paper_order():
-    """Skill 8: Executes paper trade order or produces broker ticket."""
+    """Skill 8: places the Arena order in the signed-in user's paper account (live price, margin checked)."""
     data = request.get_json(silent=True) or {}
+    u_sess, _eng = srv.get_user_session_and_engine(request)
+    if not u_sess:
+        return jsonify({"ok": False, "error": "Paper account not found. Sign in again."}), 404
+
     sym = srv.normalize_symbol(data.get("symbol", "NIFTY 50"))
-    entry = float(data.get("entry_price") or data.get("limit_price") or 24800.0)
-    sl = float(data.get("stop_loss") or data.get("stop_loss_trigger") or 24650.0)
-    tp = float(data.get("target_1") or data.get("target_trigger") or 25100.0)
-    qty = int(data.get("quantity", 25))
+    side = str(data.get("side", "BUY")).upper()
+    try:
+        ticket_entry = float(data.get("entry_price") or data.get("limit_price") or 0)
+        sl = float(data.get("stop_loss") or data.get("stop_loss_trigger") or 0)
+        tp = float(data.get("target_1") or data.get("target_trigger") or 0)
+        qty = int(data.get("quantity") or 0)
+    except (TypeError, ValueError):
+        return jsonify({"ok": False, "error": "Entry, stop-loss, target and quantity must be numbers."}), 400
+    if qty < 1 or ticket_entry <= 0 or sl <= 0 or tp <= 0:
+        return jsonify({"ok": False, "error": "Entry, stop-loss, target and quantity are required."}), 400
+
+    # Fill at the live price when we have one, and tell the user if it moved from the ticket.
+    entry = ticket_entry
+    price_source = "ticket"
+    try:
+        q = srv.resolve_paper_quote(sym) or {}
+        live = float(q.get("lastPrice") or 0)
+        if live > 0:
+            entry, price_source = live, "live"
+    except Exception:
+        pass
+    shift = entry - ticket_entry
+    entry, sl, tp = _tick(entry), _tick(sl + shift), _tick(tp + shift)  # keep the ticket's risk and reward distances
+
+    # Margin check: the order cannot cost more than the account holds.
+    cost = entry * qty
+    available = float(getattr(u_sess, "available_balance", 0.0) or 0.0)
+    if cost > available:
+        max_qty = int(available // entry) if entry else 0
+        return jsonify({
+            "ok": False,
+            "error": f"Not enough cash: {qty} x \u20b9{entry:,.2f} = \u20b9{cost:,.0f}, but only \u20b9{available:,.0f} is available."
+                     + (f" You can buy up to {max_qty}." if max_qty else ""),
+            "max_quantity": max_qty,
+        }), 400
+
+    setup = {
+        "symbol": sym, "base_symbol": sym, "name": sym, "instrument_type": "EQUITY", "side": side,
+        "entry_price": entry, "stop_loss": sl, "target_price": tp, "quantity": qty, "lot_size": 1,
+        "risk_distance": abs(entry - sl), "reward_risk": round(abs(tp - entry) / max(0.05, abs(entry - sl)), 2),
+        "strategy": "Arena", "is_manual": True, "allow_offline": True,
+        "rationale": "Approved from the Arena ticket",
+    }
+    market_open = srv.get_nse_market_status()["is_trading_hours"]
+    pos, err = u_sess.execute_trade(setup, quote_resolver=None, market_is_open=market_open,
+                                    option_quote_resolver=None, is_manual=True)
+    if not pos:
+        return jsonify({"ok": False, "error": err or "Order was rejected."}), 400
+    u_sess.save_to_db()
+    st = u_sess.get_state()
+    session_stream_hub.broadcast(u_sess.user_name, st)
 
     order_doc = {
-        "order_id": f"ORD-PAPER-{uuid.uuid4().hex[:8].upper()}",
-        "symbol": sym,
-        "side": data.get("side", "BUY"),
-        "quantity": qty,
-        "entry_price": entry,
-        "stop_loss": sl,
-        "target_price": tp,
-        "status": "FILLED (PAPER)",
+        "order_id": f"ORD-PAPER-{uuid.uuid4().hex[:8].upper()}", "symbol": sym, "side": side, "quantity": qty,
+        "entry_price": entry, "ticket_price": ticket_entry, "price_source": price_source,
+        "stop_loss": sl, "target_price": tp, "status": "FILLED (PAPER)",
         "filled_at": datetime.now(timezone.utc).isoformat(),
-        "execution_engine": "FinGroww Paper Trading v7"
+        "available_balance": u_sess.available_balance,
     }
-
-    # Save to datastore
-    srv.local_datastore["trade_outcomes"].append(order_doc)
-    if srv.mongo_db is not None:
-        try:
-            srv.mongo_db["trade_outcomes"].insert_one(dict(order_doc))
-        except Exception:
-            pass
-
-    return jsonify({"ok": True, "order": order_doc}), 201
+    return jsonify({"ok": True, "order": order_doc, "position": pos}), 201
 
 
 @skills_bp.get("/api/skills/institutional")

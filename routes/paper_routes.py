@@ -948,6 +948,27 @@ def paper_get_leaderboard():
     mode = request.args.get("mode") or request.args.get("filter_mode") or "mix"
     period = (request.args.get("period") or "all").strip().lower()
     leaderboard = srv.paper_manager.get_leaderboard(only_active=only_active, mode=mode, period=period)
+
+    # Privacy: other traders appear under an anonymous handle. Only the signed-in user's own row keeps its name.
+    me = None
+    try:
+        u_sess, _ = srv.get_user_session_and_engine(request)
+        me = u_sess.user_name if u_sess else None
+    except Exception:
+        me = None
+    import hashlib
+    safe = []
+    for row in leaderboard:
+        row = dict(row)
+        mine = bool(me) and row.get("user_name") == me
+        handle = "Trader-" + hashlib.sha1(str(row.get("user_name", "")).encode("utf-8")).hexdigest()[:4].upper()
+        for k in ("email", "username", "full_name", "user_id", "phone"):
+            row.pop(k, None)
+        if not mine:
+            row["user_name"] = handle
+        row["is_you"] = mine
+        safe.append(row)
+    leaderboard = safe
     return jsonify({
         "ok": True,
         "leaderboard": leaderboard,

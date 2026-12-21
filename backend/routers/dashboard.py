@@ -20,7 +20,7 @@ router = APIRouter(prefix="/api/v2", tags=["User Dashboard v2"])
 
 @router.get("/dashboard/overview")
 def get_dashboard_overview(user: Dict[str, Any] = Depends(get_current_user)) -> Dict[str, Any]:
-    return dashboard_service.get_dashboard_overview(user["user_id"], user["username"])
+    return dashboard_service.get_dashboard_overview(user["user_id"], user.get("trading_profile_name") or user.get("full_name") or user["username"])
 
 
 @router.get("/watchlists")

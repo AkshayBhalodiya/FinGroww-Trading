@@ -119,10 +119,20 @@ def delete_journal_entry(user_id: str, journal_id: str) -> bool:
     return res.deleted_count > 0
 
 
-def get_ai_coach_insights(user_id: str) -> Dict[str, Any]:
+def get_ai_coach_insights(user_id: str, session_name: str = "") -> Dict[str, Any]:
     """Computes verifiable, data-backed AI Trading Coach diagnostics from journal + closed trades."""
     journals = list(db_manager.collection("trading_journals").find({"user_id": user_id}, {"_id": 0}))
     trades = list(db_manager.collection("paper_trades").find({"user_id": user_id}, {"_id": 0}))
+    # The paper engine keeps its closed trades in the live session, so read them from there too.
+    if session_name:
+        try:
+            import fingroww_market_server as srv
+            sess, _ = srv.paper_manager.get_session(session_name)
+            engine_trades = list((sess.get_state() or {}).get("closed_trades") or [])
+            if len(engine_trades) >= len(trades):
+                trades = engine_trades
+        except Exception:
+            pass
 
     j_count = len(journals)
     t_count = len(trades)
@@ -161,7 +171,8 @@ def get_ai_coach_insights(user_id: str) -> Dict[str, Any]:
     win_rate = round((wins / t_count) * 100.0, 1) if t_count > 0 else None
 
     # Compute discipline score strictly from logged compliance minus penalty for high mistake density
-    discipline_score = round(max(0.0, min(100.0, rule_compliance_pct - (emotional_trades / max(1, j_count)) * 15.0)), 1) if j_count > 0 else None
+    # A score from one or two entries says nothing, so wait for 5 before showing one.
+    discipline_score = round(max(0.0, min(100.0, rule_compliance_pct - (emotional_trades / max(1, j_count)) * 15.0)), 1) if j_count >= 5 else None
 
     recs: List[str] = []
     if j_count > 0 and rule_compliance_pct < 75.0:
