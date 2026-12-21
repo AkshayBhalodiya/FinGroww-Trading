@@ -60,3 +60,15 @@ def test_last_super_admin_is_protected_everywhere():
             svc.admin_update_user(other, only["user_id"], {"role": "trader"})
     finally:
         _rm(only, other)
+
+
+def test_admin_reason_is_saved_in_audit_log():
+    from flask import Flask
+    from backend.services import auth_service
+    app = Flask(__name__)
+    marker = "RES-" + uuid.uuid4().hex[:6]
+    with app.test_request_context("/x?admin_reason=" + marker + "+cleanup+of+test+account"):
+        auth_service.record_audit_log("U1", "admin", "ADMIN_USER_DELETE", "users/U1", "1.1.1.1", {"deleted_email": "a@b.c"})
+    rows = list(db_manager.collection("audit_logs").find({"action": "ADMIN_USER_DELETE", "resource": "users/U1"}))
+    assert any(r["details"].get("reason", "").startswith(marker) and r["details"].get("deleted_email") == "a@b.c" for r in rows)
+    db_manager.collection("audit_logs").delete_many({"resource": "users/U1"})

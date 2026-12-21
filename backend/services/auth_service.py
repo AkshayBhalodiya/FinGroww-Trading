@@ -91,6 +91,15 @@ def record_audit_log(
     details: Optional[Dict[str, Any]] = None,
 ):
     try:
+        details = dict(details or {})
+        try:
+            from flask import has_request_context, request as _rq
+            if has_request_context():
+                why = (_rq.args.get("admin_reason") or "").strip()[:300]
+                if why:
+                    details["reason"] = why
+        except Exception:
+            pass
         db_manager.collection("audit_logs").insert_one({
             "audit_id": f"AUD-{uuid.uuid4().hex[:10].upper()}",
             "actor_user_id": actor_user_id,
@@ -98,7 +107,7 @@ def record_audit_log(
             "action": action,
             "resource": resource,
             "ip_address": ip_address,
-            "details": details or {},
+            "details": details,
             "timestamp": _now_iso(),
         })
     except Exception as exc:

@@ -9,8 +9,12 @@ function typedConfirm(message, required) {
   const typed = window.prompt(message + "\n\nType  " + required + "  to confirm:");
   if (typed === null) return false;
   if (typed.trim() !== required) { alert("Text did not match. Nothing was changed."); return false; }
+  const reason = window.prompt("Reason for this action (saved in the audit log):");
+  if (reason === null || !reason.trim()) { alert("A reason is required. Nothing was changed."); return false; }
+  window.__lastAdminReason = reason.trim().slice(0, 300);
   return true;
 }
+function reasonQS() { return "?admin_reason=" + encodeURIComponent(window.__lastAdminReason || ""); }
 
 const AdminController = (() => {
   let currentActor = null;
@@ -1021,7 +1025,7 @@ const AdminController = (() => {
   async function deleteUser(uid, email) {
     if (!typedConfirm(`PERMANENTLY DELETE user ${email} (${uid}) and all their paper accounts and sessions. This cannot be undone.`, String(email || uid))) return;
     try {
-      await FinGrowwAuth.request(`/api/v2/admin/users/${encodeURIComponent(uid)}`, { method: "DELETE" });
+      await FinGrowwAuth.request(`/api/v2/admin/users/${encodeURIComponent(uid)}${reasonQS()}`, { method: "DELETE" });
       toast(`Deleted user ${email}.`);
       await Promise.all([loadUsers(currentPage), loadSessions(), loadStats(), loadAuditLogs()]);
     } catch (err) {
@@ -1387,7 +1391,7 @@ const AdminController = (() => {
   async function deletePlan(code) {
     if (!typedConfirm(`Delete subscription plan '${code}'. Users on this plan keep their access until it ends.`, String(code))) return;
     try {
-      await FinGrowwAuth.request(`/api/v2/admin/plans/${encodeURIComponent(code)}`, { method: "DELETE" });
+      await FinGrowwAuth.request(`/api/v2/admin/plans/${encodeURIComponent(code)}${reasonQS()}`, { method: "DELETE" });
       toast(`Plan '${code}' removed.`);
       await Promise.all([loadPlans(), loadAuditLogs()]);
     } catch (err) {
