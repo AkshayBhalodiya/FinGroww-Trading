@@ -3,6 +3,15 @@
  * Complete CRUD across Users/Admins, Sessions, Paper Accounts, Signals,
  * Feature Flags, Subscription Plans, Broadcasts, Support Tickets, & Audit Trail.
  */
+
+/* Dangerous actions: the admin must type the record name (or a keyword) to continue. */
+function typedConfirm(message, required) {
+  const typed = window.prompt(message + "\n\nType  " + required + "  to confirm:");
+  if (typed === null) return false;
+  if (typed.trim() !== required) { alert("Text did not match. Nothing was changed."); return false; }
+  return true;
+}
+
 const AdminController = (() => {
   let currentActor = null;
   let currentPage = 1;
@@ -856,7 +865,7 @@ const AdminController = (() => {
       if (reason.trim().length < 5) { toast("A reason of at least 5 characters is required.", "error"); return; }
     }
     const label = { suspend: "Suspend", activate: "Activate", set_role: `Set role '${value}' for`, set_plan: `Set plan '${value}' for`, delete: "PERMANENTLY DELETE" }[action];
-    if (!confirm(`${label} ${ids.length} user(s)?` + (action === "delete" ? " This cannot be undone." : ""))) return;
+    if (action === "delete" ? !typedConfirm(`Delete ${ids.length} user(s). This cannot be undone.`, "DELETE") : !confirm(`${label} ${ids.length} user(s)?`)) return;
     try {
       const res = await FinGrowwAuth.request("/api/v2/admin/users/bulk", { method: "POST", body: JSON.stringify({ user_ids: ids, action, value, reason }) });
       const failed = (res.results || []).filter(r => !r.ok);
@@ -1010,7 +1019,7 @@ const AdminController = (() => {
   }
 
   async function deleteUser(uid, email) {
-    if (!confirm(`PERMANENTLY DELETE user ${email} (${uid}) and all associated paper accounts & sessions? This cannot be undone.`)) return;
+    if (!typedConfirm(`PERMANENTLY DELETE user ${email} (${uid}) and all their paper accounts and sessions. This cannot be undone.`, String(email || uid))) return;
     try {
       await FinGrowwAuth.request(`/api/v2/admin/users/${encodeURIComponent(uid)}`, { method: "DELETE" });
       toast(`Deleted user ${email}.`);
@@ -1376,7 +1385,7 @@ const AdminController = (() => {
   }
 
   async function deletePlan(code) {
-    if (!confirm(`Delete subscription plan '${code}'?`)) return;
+    if (!typedConfirm(`Delete subscription plan '${code}'. Users on this plan keep their access until it ends.`, String(code))) return;
     try {
       await FinGrowwAuth.request(`/api/v2/admin/plans/${encodeURIComponent(code)}`, { method: "DELETE" });
       toast(`Plan '${code}' removed.`);
@@ -1764,7 +1773,7 @@ const AdminController = (() => {
 
   async function setKillSwitch(on) {
     const reason = document.getElementById("admKillReason").value.trim();
-    if (on && !confirm("Pause ALL automatic trading for every user?")) return;
+    if (on && !typedConfirm("Pause ALL automatic trading for every user.", "PAUSE")) return;
     try {
       await FinGrowwAuth.request("/api/v2/admin/ai/kill-switch", { method: "POST", body: JSON.stringify({ on, reason }) });
       toast(on ? "Automatic trading paused." : "Automatic trading resumed.", "success");
