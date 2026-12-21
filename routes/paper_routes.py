@@ -44,8 +44,11 @@ def paper_market_status():
 @paper_bp.get("/api/paper/session/state")
 def paper_session_state():
     """Returns full real-time session state, account metrics, active positions, and logs for a user."""
-    u_sess, _ = srv.get_user_session_and_engine(request)
-    return jsonify(u_sess.get_state())
+    u_sess, u_eng = srv.get_user_session_and_engine(request)
+    state = u_sess.get_state()
+    # Why the engine is not entering trades right now (shown to the user, never raw errors)
+    state["last_skip_reason"] = getattr(u_eng, "last_skip_reason", None) if u_eng else None
+    return jsonify(state)
 
 
 @paper_bp.post("/api/paper/session/config")

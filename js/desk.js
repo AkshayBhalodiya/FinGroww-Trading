@@ -126,7 +126,7 @@
     ];
     var done = steps.filter(function (x) { return x.d; }).length, welcome = /welcome=1/.test(location.search);
     $('dkNext').innerHTML = '<div class="dk-next"><div class="dk-act"><div class="l">' + act.l + '</div><h2>' + esc(act.h) + '</h2><p>' + esc(act.p) + '</p><a class="dk-btn" href="' + act.u + '">' + esc(act.b) + '</a>' +
-      '<div class="dk-engine"><i class="fa-solid fa-microchip" aria-hidden="true"></i> <b>' + esc(STATUS[st] || st) + '</b> \u00B7 market ' + (market ? (open ? 'open' : 'closed') : '\u2026') + '</div></div>' +
+      '<div class="dk-engine"><i class="fa-solid fa-microchip" aria-hidden="true"></i> <b>' + esc(STATUS[st] || st) + '</b> \u00B7 market ' + (market ? (open ? 'open' : 'closed') : '\u2026') + '</div>' + (st === 'RUNNING' && s.last_skip_reason ? '<div class="dk-engine" style="margin-top:6px">No new trade right now: ' + esc(String(s.last_skip_reason).slice(0, 140)) + '</div>' : '') + '</div>' +
       (done < steps.length ? '<div class="dk-card"><div class="l">' + (welcome ? 'Welcome to FinGroww' : 'Getting started') + ' \u00B7 ' + done + ' of ' + steps.length + ' done</div><ul class="dk-check">' + steps.map(function (x) {
         return '<li class="' + (x.d ? 'done' : '') + '"><i class="fa-solid ' + (x.d ? 'fa-circle-check' : 'fa-circle') + '" aria-hidden="true"></i><span><a href="' + x.u + '">' + esc(x.t) + '</a></span></li>';
       }).join('') + '</ul></div>' : '<div class="dk-card"><div class="l">All set</div><div class="v">' + steps.length + '/' + steps.length + '</div><div class="e">You have tried every part of the practice flow. Keep reviewing your trades in the Journal.</div></div>') + '</div>';
