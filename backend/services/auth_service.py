@@ -75,6 +75,7 @@ def _sanitize_user(user_doc: Dict[str, Any]) -> Dict[str, Any]:
         "preferred_timeframe": user_doc.get("preferred_timeframe", "15m"),
         "risk_profile": user_doc.get("risk_profile", "moderate"),
         "subscription_plan": user_doc.get("subscription_plan", "free"),
+        "subscription_expires_at": user_doc.get("subscription_expires_at"),
         "registered_at": user_doc.get("registered_at") or user_doc.get("created_at") or _now_iso(),
         "last_login_at": user_doc.get("last_login_at"),
         "mfa_enabled": bool(user_doc.get("mfa_enabled")),

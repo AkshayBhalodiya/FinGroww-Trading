@@ -3,15 +3,20 @@ FinGroww SaaS Platform — Flask Parity Blueprint for Phase 4 Admin Control Cent
 """
 
 from functools import wraps
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, Response, jsonify, request
 from pydantic import ValidationError
 
 from backend.schemas import (
     AdminBroadcastCreateRequest,
+    AdminBulkUserRequest,
+    AdminCouponRequest,
+    PlanRequestReview,
     AdminCreateUserRequest,
     AdminPaperAccountUpdateRequest,
     AdminPlanCreateRequest,
     AdminPlanUpdateRequest,
+    AdminRoleCreateRequest,
+    AdminRoleUpdateRequest,
     AdminSignalCreateRequest,
     AdminSignalUpdateRequest,
     AdminSubscriptionUpdateRequest,
@@ -26,10 +31,11 @@ from backend.schemas import (
     SupportTicketReplyRequest,
 )
 from backend.security import has_permission
-from backend.services import admin_service
+from backend.services import admin_service, grants_service, role_service, site_config_service
 from routes.auth_v2_routes import _client_ip, _validation_error_response, require_jwt_auth
 
 admin_v2_bp = Blueprint("admin_v2_api", __name__)
+role_service.install()  # registers the loader only; reads the database lazily on first permission check
 
 
 def require_perm(perm: str):
@@ -75,8 +81,37 @@ def v2_admin_list_users(user):
             status=request.args.get("status", ""),
             page=max(1, int(request.args.get("page", 1))),
             page_size=min(100, max(1, int(request.args.get("page_size", 20)))),
+            sort=request.args.get("sort", "registered_at"),
+            direction="asc" if request.args.get("dir") == "asc" else "desc",
         )
     )
+
+
+@admin_v2_bp.get("/api/v2/admin/users/export.csv")
+@require_perm("users:read")
+def v2_admin_export_users(user):
+    body = admin_service.export_users_csv(
+        search=request.args.get("search", ""), role=request.args.get("role", ""), status=request.args.get("status", ""),
+        sort=request.args.get("sort", "registered_at"), direction="asc" if request.args.get("dir") == "asc" else "desc",
+    )
+    from backend.services.auth_service import record_audit_log
+    record_audit_log(user["user_id"], user.get("role", "admin"), "ADMIN_USERS_EXPORT", "users/export", _client_ip(), {"rows": body.count("\r\n") - 1})
+    return Response(body, mimetype="text/csv", headers={"Content-Disposition": "attachment; filename=fingroww-users.csv"})
+
+
+@admin_v2_bp.post("/api/v2/admin/users/bulk")
+@require_jwt_auth
+def v2_admin_bulk_users(user):
+    try:
+        payload = AdminBulkUserRequest.model_validate(request.get_json(silent=True) or {})
+        perm = admin_service.bulk_permission(payload.action)
+        if not has_permission(user.get("role", "trader"), perm):
+            return jsonify({"ok": False, "error": f"Insufficient permissions: {perm} required"}), 403
+        return jsonify(admin_service.bulk_user_action(user, payload.user_ids, payload.action, payload.value or "", payload.reason or "", _client_ip()))
+    except ValidationError as exc:
+        return _validation_error_response(exc)
+    except admin_service.AdminServiceError as exc:
+        return jsonify({"ok": False, "error": exc.message}), exc.status_code
 
 
 @admin_v2_bp.get("/api/v2/admin/users/<target_user_id>")
@@ -211,7 +246,7 @@ def v2_admin_override_sub(user, target_user_id):
         payload = AdminSubscriptionUpdateRequest.model_validate(request.get_json(silent=True) or {})
         return jsonify(
             admin_service.admin_update_subscription(
-                user, target_user_id, payload.plan_code, payload.reason, _client_ip()
+                user, target_user_id, payload.plan_code, payload.reason, _client_ip(), payload.days
             )
         )
     except ValidationError as exc:
@@ -467,7 +502,65 @@ def v2_admin_delete_broadcast(user, broadcast_id):
 @admin_v2_bp.get("/api/v2/admin/rbac-matrix")
 @require_any_role("super_admin", "admin", "support", "analyst", "content_manager")
 def v2_admin_rbac_matrix(user):
-    return jsonify({"ok": True, "actor_role": user.get("role", "trader"), "matrix": admin_service.get_rbac_matrix()})
+    from backend.security import get_role_permissions
+    return jsonify({"ok": True, "actor_role": user.get("role", "trader"),
+                    "actor_permissions": sorted(get_role_permissions(user.get("role", "trader"))),
+                    "matrix": admin_service.get_rbac_matrix()})
+
+
+@admin_v2_bp.get("/api/v2/admin/me")
+@require_jwt_auth
+def v2_admin_me(user):
+    """What the signed-in account may do. Any role can ask; it only reports its own permissions."""
+    from backend.security import get_role_permissions
+    role = (user.get("role") or "trader").lower()
+    return jsonify({"ok": True, "role": role, "permissions": sorted(get_role_permissions(role))})
+
+
+def _role_call(fn, *args):
+    try:
+        return jsonify(fn(*args))
+    except role_service.RoleError as exc:
+        return jsonify({"ok": False, "error": exc.message}), exc.status_code
+
+
+@admin_v2_bp.get("/api/v2/admin/roles")
+@require_any_role("super_admin", "admin")
+def v2_admin_list_roles(user):
+    return jsonify(role_service.list_roles())
+
+
+@admin_v2_bp.post("/api/v2/admin/roles")
+@require_any_role("super_admin")
+def v2_admin_create_role(user):
+    try:
+        payload = AdminRoleCreateRequest.model_validate(request.get_json(silent=True) or {})
+    except ValidationError as exc:
+        return _validation_error_response(exc)
+    res = _role_call(role_service.create_role, user, payload.model_dump(), _client_ip())
+    return (res, 201) if not isinstance(res, tuple) else res
+
+
+@admin_v2_bp.put("/api/v2/admin/roles/<role>")
+@require_any_role("super_admin")
+def v2_admin_update_role_def(user, role):
+    try:
+        payload = AdminRoleUpdateRequest.model_validate(request.get_json(silent=True) or {})
+    except ValidationError as exc:
+        return _validation_error_response(exc)
+    return _role_call(role_service.update_role, user, role, payload.model_dump(exclude_none=True), _client_ip())
+
+
+@admin_v2_bp.post("/api/v2/admin/roles/<role>/reset")
+@require_any_role("super_admin")
+def v2_admin_reset_role(user, role):
+    return _role_call(role_service.reset_role, user, role, _client_ip())
+
+
+@admin_v2_bp.delete("/api/v2/admin/roles/<role>")
+@require_any_role("super_admin")
+def v2_admin_delete_role(user, role):
+    return _role_call(role_service.delete_role, user, role, _client_ip())
 
 
 @admin_v2_bp.get("/api/v2/admin/engine-diagnostics")
@@ -510,3 +603,85 @@ def v2_user_create_ticket(user):
         return jsonify(res), 201
     except ValidationError as exc:
         return _validation_error_response(exc)
+
+
+# --- Site configuration: launch offer, displayed prices, announcement banner --------------------
+@admin_v2_bp.get("/api/v2/public/site-config")
+def v2_public_site_config():
+    resp = jsonify(site_config_service.public_config())
+    resp.headers["Cache-Control"] = "public, max-age=60"
+    return resp
+
+
+@admin_v2_bp.get("/api/v2/admin/site-config")
+@require_any_role("super_admin", "admin")
+def v2_admin_get_site_config(user):
+    return jsonify({"ok": True, "config": site_config_service.get_config(), "public": site_config_service.public_config()})
+
+
+@admin_v2_bp.put("/api/v2/admin/site-config")
+@require_any_role("super_admin", "admin")
+def v2_admin_update_site_config(user):
+    try:
+        return jsonify(site_config_service.update_config(user, request.get_json(silent=True) or {}, _client_ip()))
+    except site_config_service.SiteConfigError as exc:
+        return jsonify({"ok": False, "error": exc.message}), exc.status_code
+
+
+# --- Coupons and the plan-request inbox ---------------------------------------------------------
+def _grant_call(fn, *args):
+    try:
+        return jsonify(fn(*args))
+    except grants_service.GrantError as exc:
+        return jsonify({"ok": False, "error": exc.message}), exc.status_code
+
+
+@admin_v2_bp.get("/api/v2/admin/coupons")
+@require_any_role("super_admin", "admin")
+def v2_admin_list_coupons(user):
+    return jsonify({"ok": True, "coupons": grants_service.list_coupons()})
+
+
+@admin_v2_bp.post("/api/v2/admin/coupons")
+@require_any_role("super_admin", "admin")
+def v2_admin_create_coupon(user):
+    try:
+        payload = AdminCouponRequest.model_validate(request.get_json(silent=True) or {})
+    except ValidationError as exc:
+        return _validation_error_response(exc)
+    res = _grant_call(grants_service.create_coupon, user, payload.model_dump(exclude_none=True), _client_ip())
+    return res if isinstance(res, tuple) else (res, 201)
+
+
+@admin_v2_bp.put("/api/v2/admin/coupons/<code>")
+@require_any_role("super_admin", "admin")
+def v2_admin_update_coupon(user, code):
+    try:
+        payload = AdminCouponRequest.model_validate(request.get_json(silent=True) or {})
+    except ValidationError as exc:
+        return _validation_error_response(exc)
+    data = payload.model_dump(exclude_none=True)
+    data.pop("code", None)
+    return _grant_call(grants_service.update_coupon, user, code, data, _client_ip())
+
+
+@admin_v2_bp.delete("/api/v2/admin/coupons/<code>")
+@require_any_role("super_admin", "admin")
+def v2_admin_delete_coupon(user, code):
+    return _grant_call(grants_service.delete_coupon, user, code, _client_ip())
+
+
+@admin_v2_bp.get("/api/v2/admin/plan-requests")
+@require_any_role("super_admin", "admin")
+def v2_admin_list_plan_requests(user):
+    return jsonify({"ok": True, "requests": grants_service.list_requests(request.args.get("status", ""))})
+
+
+@admin_v2_bp.post("/api/v2/admin/plan-requests/<request_id>/review")
+@require_any_role("super_admin", "admin")
+def v2_admin_review_plan_request(user, request_id):
+    try:
+        payload = PlanRequestReview.model_validate(request.get_json(silent=True) or {})
+    except ValidationError as exc:
+        return _validation_error_response(exc)
+    return _grant_call(grants_service.review_request, user, request_id, payload.approve, payload.days, payload.note or "", _client_ip())

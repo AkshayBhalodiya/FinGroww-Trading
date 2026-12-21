@@ -232,6 +232,11 @@ def v2_delete_account(user):
 @auth_v2_bp.get("/api/v2/users/me")
 @require_jwt_auth
 def v2_get_me(user):
+    try:
+        from backend.services import grants_service
+        grants_service.expire_due()
+    except Exception:
+        pass
     prefs = auth_service.get_user_preferences(user["user_id"])
     return jsonify({"ok": True, "user": user, "preferences": prefs})
 

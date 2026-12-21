@@ -57,6 +57,8 @@ const AdminController = (() => {
     broadcasts: ["super_admin", "admin"],
     tickets: ["super_admin", "admin", "support"],
     audit: ["super_admin", "admin", "analyst"],
+    roles: ["super_admin"],
+    access: ["super_admin", "admin"],
   };
   const STATS_ROLES = ["super_admin", "admin", "analyst"];
   const FLAG_ROLES = ["super_admin", "admin"];
@@ -70,7 +72,14 @@ const AdminController = (() => {
   let refreshTimer = null;
   let lastRefreshAt = null;
 
-  function can(tab) { return (TAB_ROLES[tab] || []).includes(actorRole()); }
+  // Tabs a custom role can open because of a permission it holds (the server enforces the same permission).
+  const TAB_PERMS = { users: "users:read", sessions: "users:read", tickets: "tickets:manage", audit: "audit:read" };
+  const CONSOLE_PERMS = Object.values(TAB_PERMS);
+  let actorPerms = [];
+  function can(tab) {
+    if ((TAB_ROLES[tab] || []).includes(actorRole())) return true;
+    return !!TAB_PERMS[tab] && actorPerms.includes(TAB_PERMS[tab]);
+  }
   function canStats() { return STATS_ROLES.includes(actorRole()); }
 
   function applyRoleUI() {
@@ -85,7 +94,8 @@ const AdminController = (() => {
     if (kpi) kpi.style.display = canStats() ? "" : "none";
     const flags = document.getElementById("admFlagsList");
     if (flags && flags.closest(".dash-panel")) flags.closest(".dash-panel").style.display = FLAG_ROLES.includes(actorRole()) ? "" : "none";
-    const info = ROLE_INFO[actorRole()] || { label: actorRole(), can: "", first: "overview" };
+    const first = ["users", "tickets", "audit", "sessions"].find(t => can(t)) || "overview";
+    const info = ROLE_INFO[actorRole()] || { label: actorRole().replace(/_/g, " "), can: "Access is limited to the permissions a Super Admin gave this role.", first };
     const grp = document.querySelector("#adminWorkspace .dash-nav-group-title");
     if (grp) grp.textContent = info.label + " console";
     const card = document.getElementById("admRoleCard");
@@ -209,8 +219,10 @@ const AdminController = (() => {
       currentActor = me.user;
       FinGrowwAuth.saveSession({ user: currentActor });
       const role = actorRole();
+      try { actorPerms = (await FinGrowwAuth.request("/api/v2/admin/me")).permissions || []; } catch (_) { actorPerms = []; }
       const allowed = ["super_admin", "admin", "support", "analyst", "content_manager"];
-      if (!allowed.includes(role)) {
+      const hasConsolePerm = actorPerms.some(p => CONSOLE_PERMS.includes(p) || p === "admin:*");
+      if (!allowed.includes(role) && !hasConsolePerm) {
         showAccessDenied(`Access Denied: Your role '${role}' does not have administrative permissions.`);
         return;
       }
@@ -234,13 +246,14 @@ const AdminController = (() => {
 
       const firstTab = applyRoleUI();
       const loads = [loadRbacMatrix()];
+      if (["super_admin", "admin"].includes(role)) { loads.push(loadRoles()); loads.push(loadRequests()); }
       if (canStats()) loads.push(loadStats());
       if (FLAG_ROLES.includes(role)) loads.push(loadFeatureFlags());
       if (can("users")) loads.push(loadUsers(1));
       if (can("sessions")) { loads.push(loadSessions()); }
       if (STATS_ROLES.includes(role)) loads.push(loadEngineDiagnostics());
       if (can("signals")) loads.push(loadSignals());
-      if (can("plans")) { loads.push(loadPlans()); loads.push(loadPayments()); }
+      if (can("plans")) { loads.push(loadPlans()); loads.push(loadPayments()); loads.push(loadSiteConfig()); }
       if (can("broadcasts")) loads.push(loadBroadcasts());
       if (can("tickets")) loads.push(loadTickets());
       if (can("audit")) loads.push(loadAuditLogs());
@@ -276,10 +289,12 @@ const AdminController = (() => {
     if (tabId === "sessions") { loadSessions(); loadEngineDiagnostics(); }
     if (tabId === "users") loadUsers(currentPage);
     if (tabId === "signals") loadSignals();
-    if (tabId === "plans") Promise.all([loadPlans(), loadPayments()]);
+    if (tabId === "plans") Promise.all([loadPlans(), loadPayments(), loadSiteConfig()]);
     if (tabId === "broadcasts") loadBroadcasts();
     if (tabId === "tickets") loadTickets();
     if (tabId === "audit") loadAuditLogs();
+    if (tabId === "roles") loadRoles();
+    if (tabId === "access") { loadRequests(); loadCoupons(); }
   }
 
   async function signOut() {
@@ -324,6 +339,267 @@ const AdminController = (() => {
     } catch (_) {
       box.innerHTML = `<div style="color:var(--text-dim);">RBAC matrix unavailable for this role.</div>`;
     }
+  }
+
+  // -------------------------------------------------------------------------
+  // SITE CONFIG: launch offer, displayed prices, banner
+  // -------------------------------------------------------------------------
+  async function loadSiteConfig() {
+    const panel = document.getElementById("admSitePanel");
+    if (!panel) return;
+    try {
+      const res = await FinGrowwAuth.request("/api/v2/admin/site-config");
+      const c = res.config, set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v ?? ""; };
+      document.getElementById("admOfferOn").checked = !!c.launch_offer.enabled;
+      set("admOfferLabel", c.launch_offer.label); set("admOfferEnds", c.launch_offer.ends_on);
+      set("admPxProM", c.prices.pro_monthly); set("admPxProA", c.prices.pro_annual);
+      set("admPxEliteM", c.prices.elite_monthly); set("admPxEliteA", c.prices.elite_annual);
+      document.getElementById("admBannerOn").checked = !!c.banner.enabled;
+      set("admBannerText", c.banner.text); set("admBannerLink", c.banner.link);
+      document.getElementById("admSiteStatus").textContent = res.public.offer_active ? "Visitors see: free during launch" : "Visitors see the prices below";
+      panel.style.display = "";
+    } catch (_) { panel.style.display = "none"; }
+  }
+
+  async function saveSiteConfig(e) {
+    e.preventDefault();
+    const n = (id) => Number(document.getElementById(id).value || 0);
+    const body = {
+      launch_offer: { enabled: document.getElementById("admOfferOn").checked, label: document.getElementById("admOfferLabel").value, ends_on: document.getElementById("admOfferEnds").value },
+      prices: { pro_monthly: n("admPxProM"), pro_annual: n("admPxProA"), elite_monthly: n("admPxEliteM"), elite_annual: n("admPxEliteA") },
+      banner: { enabled: document.getElementById("admBannerOn").checked, text: document.getElementById("admBannerText").value, link: document.getElementById("admBannerLink").value },
+    };
+    try {
+      await FinGrowwAuth.request("/api/v2/admin/site-config", { method: "PUT", body: JSON.stringify(body) });
+      try { sessionStorage.removeItem("fg_site_config_v1"); } catch (_) {}
+      toast("Saved. The public pages update within about a minute.", "success");
+      loadSiteConfig();
+    } catch (err) { toast(err.message, "error"); }
+  }
+
+  // -------------------------------------------------------------------------
+  // ACCESS: PLAN REQUESTS, COUPONS, PLAN GRANTS
+  // -------------------------------------------------------------------------
+  let cachedCoupons = [];
+
+  async function loadRequests() {
+    const body = document.getElementById("admRequestsBody");
+    if (!body) return;
+    try {
+      const status = document.getElementById("admReqFilter")?.value ?? "pending";
+      const res = await FinGrowwAuth.request("/api/v2/admin/plan-requests?status=" + encodeURIComponent(status));
+      const rows = res.requests || [];
+      const badge = document.getElementById("admBadgeRequests");
+      if (badge && status === "pending") badge.textContent = rows.length;
+      body.innerHTML = rows.map(r => `<tr>
+        <td class="mono" style="font-size:11px;">${r.created_at ? new Date(r.created_at).toLocaleString() : "-"}</td>
+        <td><strong>${esc(r.full_name || r.email)}</strong><div class="dk-sub">${esc(r.email)} • <span class="mono">${esc(r.user_id)}</span></div></td>
+        <td class="mono">${esc(r.plan_code)}</td>
+        <td style="max-width:240px;">${esc(r.note || "")}${r.review_note ? `<div class="dk-sub">Reply: ${esc(r.review_note)}</div>` : ""}</td>
+        <td class="td-center"><span class="adm-badge ${r.status === "approved" ? "adm-badge-green" : r.status === "rejected" ? "adm-badge-red" : "adm-badge-staff"}">${esc(r.status)}</span></td>
+        <td class="td-center">${r.status === "pending" ? `<button type="button" class="btn btn-sm btn-outline" style="padding:3px 9px;font-size:11px;color:var(--accent-green);" onclick="AdminController.reviewRequest(${ja(r.request_id)}, true)">Approve</button>
+          <button type="button" class="btn btn-sm btn-outline" style="padding:3px 9px;font-size:11px;color:var(--accent-red);" onclick="AdminController.reviewRequest(${ja(r.request_id)}, false)">Reject</button>` : ""}</td>
+      </tr>`).join("") || `<tr><td colspan="6" style="text-align:center;padding:20px;color:var(--text-dim);">Nothing here.</td></tr>`;
+    } catch (_) { body.innerHTML = `<tr><td colspan="6" style="padding:16px;color:var(--text-dim);">Requests are visible to Admin and Super Admin.</td></tr>`; }
+  }
+
+  async function reviewRequest(id, approve) {
+    let days = null, note = "";
+    if (approve) {
+      const d = prompt("How many days of access? (leave empty for no end date)", "30");
+      if (d === null) return;
+      if (d.trim()) { days = Number(d); if (!(days >= 1 && days <= 3650)) { toast("Days must be between 1 and 3650.", "error"); return; } }
+    } else {
+      note = prompt("Reason shown to the user (optional):") || "";
+    }
+    try {
+      await FinGrowwAuth.request(`/api/v2/admin/plan-requests/${encodeURIComponent(id)}/review`, { method: "POST", body: JSON.stringify({ approve, days, note }) });
+      toast(approve ? "Request approved. The plan is active." : "Request rejected.", "success");
+      loadRequests();
+    } catch (err) { toast(err.message, "error"); }
+  }
+
+  async function loadCoupons() {
+    const body = document.getElementById("admCouponsBody");
+    if (!body) return;
+    try {
+      cachedCoupons = (await FinGrowwAuth.request("/api/v2/admin/coupons")).coupons || [];
+      body.innerHTML = cachedCoupons.map(c => `<tr>
+        <td class="mono"><strong>${esc(c.code)}</strong>${c.note ? `<div class="dk-sub">${esc(c.note)}</div>` : ""}</td>
+        <td>${esc(c.plan_code)} • ${c.days} day${c.days === 1 ? "" : "s"}</td>
+        <td class="td-center mono">${c.used_count || 0}${c.max_uses ? ` / ${c.max_uses}` : " / ∞"}</td>
+        <td class="mono" style="font-size:11px;">${esc(c.valid_until || "no end")}</td>
+        <td class="td-center"><span class="adm-badge ${c.is_active === false ? "adm-badge-red" : "adm-badge-green"}">${c.is_active === false ? "OFF" : "ON"}</span></td>
+        <td class="td-center"><div class="adm-action-row">
+          <button type="button" class="btn btn-sm btn-outline" style="padding:3px 9px;font-size:11px;" onclick="AdminController.toggleCoupon(${ja(c.code)}, ${c.is_active === false})">${c.is_active === false ? "Turn on" : "Turn off"}</button>
+          <button type="button" class="btn btn-sm btn-outline" style="padding:3px 9px;font-size:11px;" onclick="AdminController.openCouponModal(${ja(c.code)})"><i class="fa-solid fa-pen"></i></button>
+          <button type="button" class="btn btn-sm btn-outline" style="padding:3px 9px;font-size:11px;color:var(--accent-red);" onclick="AdminController.deleteCoupon(${ja(c.code)})"><i class="fa-solid fa-trash"></i></button>
+        </div></td></tr>`).join("") || `<tr><td colspan="6" style="text-align:center;padding:20px;color:var(--text-dim);">No coupons yet. Create one to give people time-limited access.</td></tr>`;
+    } catch (_) { body.innerHTML = `<tr><td colspan="6" style="padding:16px;color:var(--text-dim);">Coupons are visible to Admin and Super Admin.</td></tr>`; }
+  }
+
+  async function openCouponModal(code = "") {
+    if (!cachedPlans.length) { try { await loadPlans(); } catch (_) {} }
+    const c = cachedCoupons.find(x => x.code === code);
+    document.getElementById("admCouponTitle").textContent = c ? `Edit ${c.code}` : "New Coupon";
+    document.getElementById("admCouponEdit").value = c ? c.code : "";
+    const codeEl = document.getElementById("admCouponCode"); codeEl.value = c ? c.code : ""; codeEl.disabled = !!c;
+    document.getElementById("admCouponPlan").innerHTML = cachedPlans.filter(p => p.plan_code !== "free" && p.is_active !== false).map(p => `<option value="${esc(p.plan_code)}">${esc(p.name)}</option>`).join("");
+    if (c) document.getElementById("admCouponPlan").value = c.plan_code;
+    document.getElementById("admCouponDays").value = c ? c.days : 30;
+    document.getElementById("admCouponMax").value = c ? (c.max_uses || 0) : 0;
+    document.getElementById("admCouponUntil").value = c ? (c.valid_until || "") : "";
+    document.getElementById("admCouponNote").value = c ? (c.note || "") : "";
+    document.getElementById("admCouponModal").classList.add("open");
+  }
+
+  async function submitCouponForm(e) {
+    e.preventDefault();
+    const edit = document.getElementById("admCouponEdit").value;
+    const body = {
+      plan_code: document.getElementById("admCouponPlan").value, days: Number(document.getElementById("admCouponDays").value),
+      max_uses: Number(document.getElementById("admCouponMax").value || 0), valid_until: document.getElementById("admCouponUntil").value, note: document.getElementById("admCouponNote").value,
+    };
+    try {
+      if (edit) await FinGrowwAuth.request("/api/v2/admin/coupons/" + encodeURIComponent(edit), { method: "PUT", body: JSON.stringify(body) });
+      else await FinGrowwAuth.request("/api/v2/admin/coupons", { method: "POST", body: JSON.stringify({ ...body, code: document.getElementById("admCouponCode").value.trim() }) });
+      toast("Coupon saved.", "success"); closeModal("admCouponModal"); loadCoupons();
+    } catch (err) { toast(err.message, "error"); }
+  }
+
+  async function toggleCoupon(code, on) {
+    try { await FinGrowwAuth.request("/api/v2/admin/coupons/" + encodeURIComponent(code), { method: "PUT", body: JSON.stringify({ is_active: on }) }); loadCoupons(); }
+    catch (err) { toast(err.message, "error"); }
+  }
+
+  async function deleteCoupon(code) {
+    if (!confirm(`Delete coupon ${code}? People who already used it keep their access.`)) return;
+    try { await FinGrowwAuth.request("/api/v2/admin/coupons/" + encodeURIComponent(code), { method: "DELETE" }); loadCoupons(); }
+    catch (err) { toast(err.message, "error"); }
+  }
+
+  async function grantPlan(uid) {
+    const plan = document.getElementById("admGrantPlan").value;
+    const daysRaw = document.getElementById("admGrantDays").value.trim();
+    const reason = document.getElementById("admGrantReason").value.trim();
+    if (reason.length < 3) { toast("Add a short reason for the audit trail.", "error"); return; }
+    try {
+      await FinGrowwAuth.request(`/api/v2/admin/users/${encodeURIComponent(uid)}/subscription`, { method: "PUT", body: JSON.stringify({ plan_code: plan, reason, days: daysRaw ? Number(daysRaw) : null }) });
+      toast(daysRaw ? `Plan set for ${daysRaw} days.` : "Plan set with no end date.", "success");
+      inspectUser(uid); loadUsers(currentPage);
+    } catch (err) { toast(err.message, "error"); }
+  }
+
+  // -------------------------------------------------------------------------
+  // ROLES & PERMISSIONS (Super Admin)
+  // -------------------------------------------------------------------------
+  let cachedRoles = [];
+  let permCatalog = {};
+
+  async function loadRoles() {
+    const grid = document.getElementById("admRolesGrid");
+    try {
+      const res = await FinGrowwAuth.request("/api/v2/admin/roles");
+      cachedRoles = res.roles || [];
+      permCatalog = res.catalog || {};
+      fillRoleSelect();
+      if (!grid) return;
+      const superUser = isSuperAdmin();
+      grid.innerHTML = cachedRoles.map(r => `
+        <div class="adm-plan-card">
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+              <strong style="color:var(--text-main);font-size:14.5px;">${esc(r.label)}</strong>
+              <span class="adm-badge ${r.is_locked ? 'adm-badge-super' : r.is_custom ? 'adm-badge-green' : 'adm-badge-staff'}">${r.is_locked ? 'LOCKED' : r.is_custom ? 'CUSTOM' : r.customized ? 'EDITED' : 'BUILT-IN'}</span>
+            </div>
+            <div class="mono" style="font-size:11px;color:var(--text-dim);margin-bottom:6px;">${esc(r.role)} • ${r.user_count} user${r.user_count === 1 ? '' : 's'}</div>
+            ${r.description ? `<div style="font-size:12px;color:var(--text-muted);margin-bottom:8px;">${esc(r.description)}</div>` : ''}
+            <div style="display:flex;gap:5px;flex-wrap:wrap;">
+              ${r.permissions.map(p => `<span class="mono" style="font-size:10.5px;padding:2px 6px;border-radius:6px;background:var(--bg-surface);border:1px solid var(--border-subtle);color:var(--text-muted);" title="${esc(permCatalog[p] || 'Full access')}">${esc(p)}</span>`).join("")}
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
+            ${superUser && !r.is_locked ? `<button type="button" class="btn btn-sm btn-outline" style="padding:4px 10px;font-size:11px;" onclick="AdminController.openRoleModal(${ja(r.role)})"><i class="fa-solid fa-pen"></i> Edit</button>` : ''}
+            ${superUser && !r.is_locked && !r.is_custom && r.customized ? `<button type="button" class="btn btn-sm btn-outline" style="padding:4px 10px;font-size:11px;" onclick="AdminController.resetRole(${ja(r.role)})">Reset</button>` : ''}
+            ${superUser && r.is_custom ? `<button type="button" class="btn btn-sm btn-outline" style="padding:4px 10px;font-size:11px;color:var(--accent-red);" onclick="AdminController.deleteRole(${ja(r.role)})"><i class="fa-solid fa-trash"></i></button>` : ''}
+          </div>
+        </div>`).join("");
+    } catch (_) {
+      if (grid) grid.innerHTML = `<div style="color:var(--text-dim);font-size:12px;">Roles are visible to Admin and Super Admin only.</div>`;
+    }
+  }
+
+  // The role dropdown in the user form follows the real role list, so a new role is assignable straight away.
+  function fillRoleSelect() {
+    const sel = document.getElementById("admInpRole");
+    if (!sel || !cachedRoles.length) return;
+    const keep = sel.value;
+    const superUser = isSuperAdmin();
+    sel.innerHTML = cachedRoles.map(r => {
+      const heavy = r.role === "super_admin" || r.role === "admin";
+      return `<option value="${esc(r.role)}"${heavy && !superUser ? " disabled" : ""}>${esc(r.label)}${heavy && !superUser ? " (Super Admin only)" : ""}</option>`;
+    }).join("");
+    if (keep && cachedRoles.some(r => r.role === keep)) sel.value = keep;
+  }
+
+  function openRoleModal(key = "") {
+    const r = cachedRoles.find(x => x.role === key);
+    document.getElementById("admRoleModalTitle").textContent = r ? `Edit Role: ${r.label}` : "Create Role";
+    document.getElementById("admRoleEditKey").value = r ? r.role : "";
+    const keyEl = document.getElementById("admRoleKey");
+    keyEl.value = r ? r.role : "";
+    keyEl.disabled = !!r;
+    document.getElementById("admRoleLabel").value = r ? r.label : "";
+    document.getElementById("admRoleDesc").value = r ? (r.description || "") : "";
+    const have = new Set(r ? r.permissions : []);
+    document.getElementById("admRolePerms").innerHTML = Object.entries(permCatalog).map(([p, d]) => `
+      <label class="adm-check-row"><input type="checkbox" value="${esc(p)}" ${have.has(p) ? "checked" : ""}>
+        <span><span class="mono">${esc(p)}</span> <span style="color:var(--text-dim);font-size:11.5px;">${esc(d)}</span></span></label>`).join("");
+    document.getElementById("admRoleModal").classList.add("open");
+  }
+
+  async function submitRoleForm(e) {
+    e.preventDefault();
+    const editKey = document.getElementById("admRoleEditKey").value;
+    const perms = [...document.querySelectorAll("#admRolePerms input:checked")].map(i => i.value);
+    const body = {
+      label: document.getElementById("admRoleLabel").value.trim() || null,
+      description: document.getElementById("admRoleDesc").value.trim() || null,
+      permissions: perms,
+    };
+    try {
+      if (editKey) {
+        await FinGrowwAuth.request("/api/v2/admin/roles/" + encodeURIComponent(editKey), { method: "PUT", body: JSON.stringify(body) });
+        toast("Role updated. It takes effect within about 15 seconds.", "success");
+      } else {
+        body.role = document.getElementById("admRoleKey").value.trim().toLowerCase();
+        await FinGrowwAuth.request("/api/v2/admin/roles", { method: "POST", body: JSON.stringify(body) });
+        toast("Role created.", "success");
+      }
+      closeModal("admRoleModal");
+      await loadRoles();
+      loadRbacMatrix();
+    } catch (err) { toast(err.message, "error"); }
+  }
+
+  async function deleteRole(key) {
+    if (!confirm(`Delete the role '${key}'? This cannot be undone.`)) return;
+    try {
+      await FinGrowwAuth.request("/api/v2/admin/roles/" + encodeURIComponent(key), { method: "DELETE" });
+      toast("Role deleted.", "success");
+      await loadRoles();
+      loadRbacMatrix();
+    } catch (err) { toast(err.message, "error"); }
+  }
+
+  async function resetRole(key) {
+    if (!confirm(`Reset '${key}' to its built-in permissions?`)) return;
+    try {
+      await FinGrowwAuth.request("/api/v2/admin/roles/" + encodeURIComponent(key) + "/reset", { method: "POST" });
+      toast("Role reset to built-in permissions.", "success");
+      await loadRoles();
+      loadRbacMatrix();
+    } catch (err) { toast(err.message, "error"); }
   }
 
   // -------------------------------------------------------------------------
@@ -433,7 +709,7 @@ const AdminController = (() => {
     const role = encodeURIComponent(document.getElementById("admRoleFilter")?.value || "");
     const status = encodeURIComponent(document.getElementById("admStatusFilter")?.value || "");
     try {
-      const res = await FinGrowwAuth.request(`/api/v2/admin/users?search=${search}&role=${role}&status=${status}&page=${currentPage}&page_size=${pageSize}`);
+      const res = await FinGrowwAuth.request(`/api/v2/admin/users?search=${search}&role=${role}&status=${status}&page=${currentPage}&page_size=${pageSize}&sort=${usersSort.key}&dir=${usersSort.dir}`);
       const tbody = document.getElementById("admUsersTableBody");
       if (!tbody) return;
       cachedUsers = res.users || [];
@@ -456,7 +732,7 @@ const AdminController = (() => {
       if (nextBtn) nextBtn.disabled = currentPage >= totalPages;
 
       if (!cachedUsers.length) {
-        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text-dim);">No users match your filters.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;padding:24px;color:var(--text-dim);">No users match your filters.</td></tr>`;
         return;
       }
 
@@ -478,6 +754,7 @@ const AdminController = (() => {
 
         return `
           <tr>
+            <td><input type="checkbox" class="adm-rowsel" value="${esc(u.user_id)}" aria-label="Select ${esc(u.email)}" ${selectedUsers.has(u.user_id) ? "checked" : ""} ${isSelf ? "disabled" : ""} onchange="AdminController.toggleSelect(this.value, this.checked)"></td>
             <td>
               <strong style="color:var(--text-main);">${esc(u.full_name)}</strong>
               ${isSelf ? '<span class="adm-badge adm-badge-staff" style="margin-left:6px;">YOU</span>' : ''}
@@ -511,9 +788,86 @@ const AdminController = (() => {
           </tr>
         `;
       }).join("");
+      refreshBulkBar();
     } catch (err) {
       console.error("Admin users error:", err);
     }
+  }
+
+  // -------------------------------------------------------------------------
+  // SORTING, BULK ACTIONS AND CSV EXPORT (users)
+  // -------------------------------------------------------------------------
+  const selectedUsers = new Set();
+  const usersSort = { key: "registered_at", dir: "desc" };
+
+  function sortUsers(key) {
+    usersSort.dir = usersSort.key === key && usersSort.dir === "asc" ? "desc" : "asc";
+    usersSort.key = key;
+    document.querySelectorAll(".adm-sort").forEach(b => { if (b.dataset.sort === key) b.dataset.dir = usersSort.dir; else delete b.dataset.dir; });
+    loadUsers(1);
+  }
+
+  function refreshBulkBar() {
+    const bar = document.getElementById("admBulkBar");
+    if (!bar) return;
+    const n = selectedUsers.size;
+    bar.style.display = n ? "flex" : "none";
+    document.getElementById("admBulkCount").textContent = `${n} selected`;
+    const all = document.getElementById("admSelectAll");
+    const boxes = [...document.querySelectorAll(".adm-rowsel:not(:disabled)")];
+    if (all) all.checked = boxes.length > 0 && boxes.every(b => b.checked);
+    const roleSel = document.getElementById("admBulkRole");
+    if (roleSel && !roleSel.options.length) {
+      roleSel.innerHTML = (cachedRoles.length ? cachedRoles : [{ role: "trader", label: "Trader" }]).map(r => `<option value="${esc(r.role)}">${esc(r.label)}</option>`).join("");
+    }
+    const planSel = document.getElementById("admBulkPlan");
+    if (planSel && !planSel.options.length) {
+      planSel.innerHTML = (cachedPlans.length ? cachedPlans : [{ plan_code: "free", name: "Free" }]).map(p => `<option value="${esc(p.plan_code)}">${esc(p.name)}</option>`).join("");
+    }
+    const delBtn = document.getElementById("admBulkDelete");
+    if (delBtn) delBtn.style.display = ["super_admin", "admin"].includes(actorRole()) ? "" : "none";
+    const roleBtn = document.getElementById("admBulkRoleBtn");
+    if (roleBtn) { roleBtn.style.display = isSuperAdmin() ? "" : "none"; roleSel.style.display = isSuperAdmin() ? "" : "none"; }
+  }
+
+  function toggleSelect(uid, on) { if (on) selectedUsers.add(uid); else selectedUsers.delete(uid); refreshBulkBar(); }
+  function toggleSelectAll(on) {
+    document.querySelectorAll(".adm-rowsel:not(:disabled)").forEach(b => { b.checked = on; if (on) selectedUsers.add(b.value); else selectedUsers.delete(b.value); });
+    refreshBulkBar();
+  }
+  function clearSelection() { selectedUsers.clear(); document.querySelectorAll(".adm-rowsel").forEach(b => { b.checked = false; }); refreshBulkBar(); }
+
+  async function bulkAction(action) {
+    const ids = [...selectedUsers];
+    if (!ids.length) return;
+    let value = "", reason = "";
+    if (action === "set_role") value = document.getElementById("admBulkRole").value;
+    if (action === "set_plan") value = document.getElementById("admBulkPlan").value;
+    if (action === "suspend") {
+      reason = prompt(`Reason for suspending ${ids.length} user(s) (at least 5 characters):`) || "";
+      if (reason.trim().length < 5) { toast("A reason of at least 5 characters is required.", "error"); return; }
+    }
+    const label = { suspend: "Suspend", activate: "Activate", set_role: `Set role '${value}' for`, set_plan: `Set plan '${value}' for`, delete: "PERMANENTLY DELETE" }[action];
+    if (!confirm(`${label} ${ids.length} user(s)?` + (action === "delete" ? " This cannot be undone." : ""))) return;
+    try {
+      const res = await FinGrowwAuth.request("/api/v2/admin/users/bulk", { method: "POST", body: JSON.stringify({ user_ids: ids, action, value, reason }) });
+      const failed = (res.results || []).filter(r => !r.ok);
+      toast(`${res.succeeded} of ${res.requested} done.` + (failed.length ? ` ${failed.length} skipped: ${failed.slice(0, 3).map(f => `${f.user_id} (${f.error})`).join("; ")}` : ""), failed.length ? "error" : "success");
+      selectedUsers.clear();
+      await loadUsers(currentPage);
+    } catch (err) { toast(err.message, "error"); }
+  }
+
+  async function exportUsersCsv() {
+    const q = (id) => encodeURIComponent(document.getElementById(id)?.value || "");
+    try {
+      const resp = await fetch(`${FinGrowwAuth.getApiBase ? FinGrowwAuth.getApiBase() : ""}/api/v2/admin/users/export.csv?search=${q("admUserSearch")}&role=${q("admRoleFilter")}&status=${q("admStatusFilter")}&sort=${usersSort.key}&dir=${usersSort.dir}`,
+        { headers: { Authorization: `Bearer ${FinGrowwAuth.getAccessToken()}` } });
+      if (!resp.ok) throw new Error(`Export failed (${resp.status})`);
+      const url = URL.createObjectURL(await resp.blob());
+      const a = Object.assign(document.createElement("a"), { href: url, download: "fingroww-users.csv" });
+      document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+    } catch (err) { toast(err.message, "error"); }
   }
 
   function changeUsersPage(delta) {
@@ -684,6 +1038,14 @@ const AdminController = (() => {
             ${(res.active_sessions ?? 0) > 0 ? `<button type="button" class="btn btn-sm btn-outline" style="padding:2px 8px;font-size:10.5px;margin-left:6px;color:var(--accent-red);" onclick="AdminController.revokeAllUserSessions(${ja(u.user_id)})">Revoke All</button>` : ''}
           </div>
         </div>
+        ${["super_admin", "admin"].includes(actorRole()) ? `
+        <h4 style="color:var(--text-main);font-size:13px;margin:10px 0 6px;">Give plan access${u.subscription_expires_at ? ` <span class="dk-sub">(current plan ends ${esc(new Date(u.subscription_expires_at).toLocaleDateString())})</span>` : ""}</h4>
+        <div style="display:grid;grid-template-columns:1.2fr .7fr 1.6fr auto;gap:8px;align-items:center;margin-bottom:12px;">
+          <select id="admGrantPlan" aria-label="Plan to give">${cachedPlans.map(p => `<option value="${esc(p.plan_code)}"${p.plan_code === u.subscription_plan ? " selected" : ""}>${esc(p.name)}</option>`).join("")}</select>
+          <input type="number" id="admGrantDays" min="1" max="3650" placeholder="Days" aria-label="Days of access, empty for no end">
+          <input type="text" id="admGrantReason" maxlength="300" placeholder="Reason (audit trail)" aria-label="Reason">
+          <button type="button" class="btn btn-sm btn-launch" onclick="AdminController.grantPlan(${ja(u.user_id)})">Apply</button>
+        </div>` : ""}
         <h4 style="color:var(--text-main);font-size:13px;margin:10px 0 6px;">Paper Trading Accounts (${pas.length})</h4>
         ${pas.map(pa => `
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;background:var(--bg-surface);border:1px solid var(--border-subtle);border-radius:8px;margin-bottom:6px;flex-wrap:wrap;">
@@ -1392,6 +1754,27 @@ const AdminController = (() => {
     updateTicketMeta,
     replyTicket,
     deleteTicket,
+    sortUsers,
+    toggleSelect,
+    toggleSelectAll,
+    clearSelection,
+    bulkAction,
+    exportUsersCsv,
+    loadRequests,
+    reviewRequest,
+    loadCoupons,
+    openCouponModal,
+    submitCouponForm,
+    toggleCoupon,
+    deleteCoupon,
+    grantPlan,
+    loadSiteConfig,
+    saveSiteConfig,
+    loadRoles,
+    openRoleModal,
+    submitRoleForm,
+    deleteRole,
+    resetRole,
     loadAuditLogs,
     exportAuditCsv,
     purgeAuditLogs,

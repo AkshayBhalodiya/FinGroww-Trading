@@ -105,6 +105,9 @@
     border: 1px solid transparent;
     white-space: nowrap;
   }
+  .adm-sort { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-transform: inherit; letter-spacing: inherit; }
+  .adm-sort[data-dir="asc"]::after { content: " \25B2"; font-size: 9px; }
+  .adm-sort[data-dir="desc"]::after { content: " \25BC"; font-size: 9px; }
   .adm-badge-super { background: rgba(124, 58, 237, 0.14); color: #5B21B6; border-color: rgba(124, 58, 237, 0.35); }
   .adm-badge-admin { background: rgba(213, 166, 74, 0.20); color: #92400E; border-color: rgba(213, 166, 74, 0.45); }
   .adm-badge-staff { background: rgba(2, 132, 199, 0.14); color: #0369A1; border-color: rgba(2, 132, 199, 0.35); }
@@ -263,6 +266,8 @@
   <button type="button" class="dash-nav-btn" data-tab="plans" onclick="AdminController.switchTab('plans', this)">Plans &amp; Billing</button>
   <button type="button" class="dash-nav-btn" data-tab="broadcasts" onclick="AdminController.switchTab('broadcasts', this)">Broadcasts</button>
   <button type="button" class="dash-nav-btn" data-tab="tickets" onclick="AdminController.switchTab('tickets', this)">Tickets</button>
+  <button type="button" class="dash-nav-btn" data-tab="access" onclick="AdminController.switchTab('access', this)">Access</button>
+  <button type="button" class="dash-nav-btn" data-tab="roles" onclick="AdminController.switchTab('roles', this)">Roles</button>
   <button type="button" class="dash-nav-btn" data-tab="audit" onclick="AdminController.switchTab('audit', this)">Audit</button>
 </div>
 
@@ -294,6 +299,13 @@
     <button type="button" class="dash-nav-btn" data-tab="tickets" onclick="AdminController.switchTab('tickets', this)">
       <span class="dash-nav-left"><i class="fa-solid fa-headset" style="color:var(--accent-gold);"></i> Support Desk CRUD</span>
       <span class="dash-nav-badge" id="admBadgeTickets">0</span>
+    </button>
+    <button type="button" class="dash-nav-btn" data-tab="access" onclick="AdminController.switchTab('access', this)">
+      <span class="dash-nav-left"><i class="fa-solid fa-ticket" style="color:var(--accent-gold);"></i> Access &amp; Coupons</span>
+      <span class="dash-nav-badge" id="admBadgeRequests">0</span>
+    </button>
+    <button type="button" class="dash-nav-btn" data-tab="roles" onclick="AdminController.switchTab('roles', this)">
+      <span class="dash-nav-left"><i class="fa-solid fa-user-shield" style="color:var(--accent-green);"></i> Roles &amp; Permissions</span>
     </button>
     <button type="button" class="dash-nav-btn" data-tab="audit" onclick="AdminController.switchTab('audit', this)">
       <span class="dash-nav-left"><i class="fa-solid fa-clipboard-list" style="color:var(--accent-purple);"></i> Audit Trail</span>
@@ -389,15 +401,30 @@
           </select>
         </div>
 
+        <div id="admBulkBar" style="display:none;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 14px;margin:0 0 10px;border:1px solid var(--accent-gold);border-radius:10px;background:var(--accent-gold-dim);">
+          <strong id="admBulkCount" style="font-size:13px;">0 selected</strong>
+          <button type="button" class="btn btn-sm btn-outline" onclick="AdminController.bulkAction('suspend')">Suspend</button>
+          <button type="button" class="btn btn-sm btn-outline" onclick="AdminController.bulkAction('activate')">Activate</button>
+          <select id="admBulkRole" aria-label="Role for selected users" style="padding:5px 8px;border-radius:8px;border:1px solid var(--border-card);background:var(--bg-input);color:var(--text-main);font-size:12px;"></select>
+          <button type="button" class="btn btn-sm btn-outline" id="admBulkRoleBtn" onclick="AdminController.bulkAction('set_role')">Set role</button>
+          <select id="admBulkPlan" aria-label="Plan for selected users" style="padding:5px 8px;border-radius:8px;border:1px solid var(--border-card);background:var(--bg-input);color:var(--text-main);font-size:12px;"></select>
+          <button type="button" class="btn btn-sm btn-outline" onclick="AdminController.bulkAction('set_plan')">Set plan</button>
+          <button type="button" class="btn btn-sm btn-outline" id="admBulkDelete" style="color:var(--accent-red);" onclick="AdminController.bulkAction('delete')"><i class="fa-solid fa-trash"></i> Delete</button>
+          <button type="button" class="btn btn-sm btn-outline" onclick="AdminController.clearSelection()">Clear</button>
+        </div>
+        <div style="display:flex;justify-content:flex-end;margin:0 0 8px;">
+          <button type="button" class="btn btn-sm btn-outline" onclick="AdminController.exportUsersCsv()"><i class="fa-solid fa-file-csv"></i> Export CSV (current filters)</button>
+        </div>
         <div class="table-responsive">
           <table class="paper-table">
             <thead>
               <tr>
-                <th>User &amp; Unified Trading Profile</th>
-                <th class="th-center">Role</th>
+                <th style="width:34px;"><input type="checkbox" id="admSelectAll" aria-label="Select all users on this page" onchange="AdminController.toggleSelectAll(this.checked)"></th>
+                <th><button type="button" class="adm-sort" data-sort="name" onclick="AdminController.sortUsers('name')">User &amp; Unified Trading Profile</button></th>
+                <th class="th-center"><button type="button" class="adm-sort" data-sort="role" onclick="AdminController.sortUsers('role')">Role</button></th>
                 <th class="th-center">Session</th>
-                <th class="th-center">Plan / Capital</th>
-                <th class="th-center">Status</th>
+                <th class="th-center"><button type="button" class="adm-sort" data-sort="plan" onclick="AdminController.sortUsers('plan')">Plan / Capital</button></th>
+                <th class="th-center"><button type="button" class="adm-sort" data-sort="status" onclick="AdminController.sortUsers('status')">Status</button></th>
                 <th class="th-center">CRUD Actions</th>
               </tr>
             </thead>
@@ -532,6 +559,33 @@
         </button>
       </div>
 
+      <div class="dash-panel" id="admSitePanel">
+        <div class="dash-panel-head">
+          <div class="dash-panel-title"><i class="fa-solid fa-sliders" style="color:var(--accent-green);"></i> Site Offer, Prices &amp; Banner</div>
+          <span class="dk-sub" id="admSiteStatus"></span>
+        </div>
+        <form onsubmit="AdminController.saveSiteConfig(event)" style="display:grid;gap:14px;padding-top:6px;">
+          <div style="display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));align-items:end;">
+            <label class="adm-check-row"><input type="checkbox" id="admOfferOn"><span><strong>Launch offer on</strong><br><span class="dk-sub">When on, every paid plan shows ₹0 on the home and pricing pages.</span></span></label>
+            <div class="adm-field"><label for="admOfferLabel">Offer label</label><input type="text" id="admOfferLabel" maxlength="60" placeholder="Free during launch"></div>
+            <div class="adm-field"><label for="admOfferEnds">Ends on (optional)</label><input type="date" id="admOfferEnds"></div>
+          </div>
+          <div class="dk-sub" style="margin-bottom:-6px;">Prices shown once the offer is off or has ended (₹)</div>
+          <div style="display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));">
+            <div class="adm-field"><label for="admPxProM">Pro monthly</label><input type="number" min="0" id="admPxProM"></div>
+            <div class="adm-field"><label for="admPxProA">Pro yearly</label><input type="number" min="0" id="admPxProA"></div>
+            <div class="adm-field"><label for="admPxEliteM">Elite monthly</label><input type="number" min="0" id="admPxEliteM"></div>
+            <div class="adm-field"><label for="admPxEliteA">Elite yearly</label><input type="number" min="0" id="admPxEliteA"></div>
+          </div>
+          <div style="display:grid;gap:10px;grid-template-columns:auto 1fr 1fr;align-items:end;">
+            <label class="adm-check-row"><input type="checkbox" id="admBannerOn"><span><strong>Banner on</strong></span></label>
+            <div class="adm-field"><label for="admBannerText">Banner text</label><input type="text" id="admBannerText" maxlength="200" placeholder="e.g. Markets are closed on Monday"></div>
+            <div class="adm-field"><label for="admBannerLink">Banner link (optional)</label><input type="text" id="admBannerLink" placeholder="/pricing.html or https://..."></div>
+          </div>
+          <div style="display:flex;justify-content:flex-end;"><button type="submit" class="btn btn-sm btn-launch">Save site settings</button></div>
+        </form>
+      </div>
+
       <div class="adm-plans-grid" id="admPlansGrid"></div>
 
       <div class="dash-panel">
@@ -637,6 +691,40 @@
     </section>
 
     <!-- TAB 8: AUDIT LOGS -->
+    <section class="dash-tab-panel" id="tab-access">
+      <div class="dash-topbar">
+        <div>
+          <h1 class="dash-title">Access Requests &amp; Coupons</h1>
+          <div class="dash-subtitle">Approve plan requests, or give out coupon codes that switch a plan on for a set number of days. When the days run out, the user goes back to Free automatically.</div>
+        </div>
+        <button type="button" class="btn btn-sm btn-launch" onclick="AdminController.openCouponModal()"><i class="fa-solid fa-plus"></i> New Coupon</button>
+      </div>
+      <div class="dash-panel">
+        <div class="dash-panel-head">
+          <div class="dash-panel-title"><i class="fa-solid fa-inbox" style="color:var(--accent-blue);"></i> Plan Requests</div>
+          <select id="admReqFilter" onchange="AdminController.loadRequests()" aria-label="Filter requests" style="padding:5px 10px;border-radius:8px;border:1px solid var(--border-card);background:var(--bg-input);color:var(--text-main);font-size:12px;">
+            <option value="pending">Pending</option><option value="">All</option><option value="approved">Approved</option><option value="rejected">Rejected</option>
+          </select>
+        </div>
+        <div class="table-responsive"><table class="paper-table"><thead><tr><th>Requested</th><th>User</th><th>Plan</th><th>Note</th><th class="th-center">Status</th><th class="th-center">Actions</th></tr></thead><tbody id="admRequestsBody"></tbody></table></div>
+      </div>
+      <div class="dash-panel">
+        <div class="dash-panel-head"><div class="dash-panel-title"><i class="fa-solid fa-ticket" style="color:var(--accent-gold);"></i> Coupons</div></div>
+        <div class="table-responsive"><table class="paper-table"><thead><tr><th>Code</th><th>Plan &amp; days</th><th class="th-center">Used</th><th>Valid until</th><th class="th-center">Status</th><th class="th-center">Actions</th></tr></thead><tbody id="admCouponsBody"></tbody></table></div>
+      </div>
+    </section>
+
+    <section class="dash-tab-panel" id="tab-roles">
+      <div class="dash-topbar">
+        <div>
+          <h1 class="dash-title">Roles &amp; Permissions</h1>
+          <div class="dash-subtitle">Decide exactly what each role can do. Changes apply within about 15 seconds. Built-in roles can be edited or reset; the Super Admin role is locked.</div>
+        </div>
+        <button type="button" class="btn btn-sm btn-launch" id="admBtnNewRole" onclick="AdminController.openRoleModal()"><i class="fa-solid fa-plus"></i> Create Role</button>
+      </div>
+      <div class="adm-plans-grid" id="admRolesGrid"></div>
+    </section>
+
     <section class="dash-tab-panel" id="tab-audit">
       <div class="dash-topbar">
         <div>
@@ -772,6 +860,55 @@
 </div>
 
 <!-- Create / Edit Feature Flag Modal -->
+<div class="adm-modal-overlay" id="admCouponModal" role="dialog" aria-modal="true" aria-labelledby="admCouponTitle">
+  <div class="adm-modal-card" style="max-width:480px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+      <h2 id="admCouponTitle" style="font-size:1.15rem;font-weight:800;color:var(--text-main);">New Coupon</h2>
+      <button type="button" class="btn btn-sm btn-outline" onclick="AdminController.closeModal('admCouponModal')" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <form onsubmit="AdminController.submitCouponForm(event)" style="display:grid;gap:12px;">
+      <input type="hidden" id="admCouponEdit" value="">
+      <div class="adm-field"><label for="admCouponCode">Code *</label><input type="text" id="admCouponCode" required maxlength="24" placeholder="e.g. LAUNCH30" style="text-transform:uppercase;"></div>
+      <div class="adm-field"><label for="admCouponPlan">Plan *</label><select id="admCouponPlan"></select></div>
+      <div class="adm-field"><label for="admCouponDays">Days of access *</label><input type="number" id="admCouponDays" min="1" max="3650" value="30" required></div>
+      <div class="adm-field"><label for="admCouponMax">Total uses (0 = unlimited)</label><input type="number" id="admCouponMax" min="0" value="0"></div>
+      <div class="adm-field"><label for="admCouponUntil">Code works until (optional)</label><input type="date" id="admCouponUntil"></div>
+      <div class="adm-field"><label for="admCouponNote">Note (only you see this)</label><input type="text" id="admCouponNote" maxlength="200"></div>
+      <div style="display:flex;justify-content:flex-end;gap:10px;"><button type="button" class="btn btn-sm btn-outline" onclick="AdminController.closeModal('admCouponModal')">Cancel</button><button type="submit" class="btn btn-sm btn-launch">Save coupon</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="adm-modal-overlay" id="admRoleModal" role="dialog" aria-modal="true" aria-labelledby="admRoleModalTitle">
+  <div class="adm-modal-card" style="max-width:560px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+      <h2 id="admRoleModalTitle" style="font-size:1.15rem;font-weight:800;color:var(--text-main);">Create Role</h2>
+      <button type="button" class="btn btn-sm btn-outline" onclick="AdminController.closeModal('admRoleModal')" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <form onsubmit="AdminController.submitRoleForm(event)">
+      <input type="hidden" id="admRoleEditKey" value="">
+      <div class="adm-field" style="margin-bottom:12px;">
+        <label for="admRoleKey">Role key (lowercase, digits, underscore) *</label>
+        <input type="text" id="admRoleKey" required maxlength="30" placeholder="e.g. billing_desk">
+      </div>
+      <div class="adm-field" style="margin-bottom:12px;">
+        <label for="admRoleLabel">Display name</label>
+        <input type="text" id="admRoleLabel" maxlength="60" placeholder="Billing Desk">
+      </div>
+      <div class="adm-field" style="margin-bottom:12px;">
+        <label for="admRoleDesc">What is this role for?</label>
+        <input type="text" id="admRoleDesc" maxlength="200">
+      </div>
+      <div style="font-size:12px;font-weight:700;color:var(--text-muted);margin-bottom:6px;">Permissions</div>
+      <div id="admRolePerms" style="display:grid;gap:6px;max-height:260px;overflow:auto;margin-bottom:16px;"></div>
+      <div style="display:flex;justify-content:flex-end;gap:10px;">
+        <button type="button" class="btn btn-sm btn-outline" onclick="AdminController.closeModal('admRoleModal')">Cancel</button>
+        <button type="submit" class="btn btn-sm btn-launch">Save Role</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <div class="adm-modal-overlay" id="admFlagModal" role="dialog" aria-modal="true">
   <div class="adm-modal-card" style="max-width:480px;">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
@@ -891,6 +1028,6 @@
 <script src="theme.js"></script>
 <script src="js/components/api-client.js"></script>
 <script src="js/components/auth-client.js"></script>
-<script src="js/components/admin.js?v=5"></script>
+<script src="js/components/admin.js?v=9"></script>
 </body>
 </html>

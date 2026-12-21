@@ -1079,10 +1079,18 @@
         <input type="email" id="mEmail" required placeholder="trader@gmail.com">
       </div>
 
-      <button type="submit" class="btn btn-primary" style="width:100%;">
-        <i class="fa-solid fa-lock"></i> Send Activation Request on WhatsApp
+      <button type="submit" class="btn btn-primary" style="width:100%;" id="mSubmit">
+        <i class="fa-solid fa-lock"></i> Send Activation Request
       </button>
+      <p id="mStatus" role="status" style="margin:10px 0 0;font-size:12.5px;color:var(--text-muted);min-height:1.2em;"></p>
     </form>
+    <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border-subtle,rgba(128,128,128,.25));">
+      <label for="mCoupon" style="font-size:11px;font-weight:800;letter-spacing:.05em;color:var(--text-muted);">HAVE A CODE?</label>
+      <div style="display:flex;gap:8px;margin-top:6px;">
+        <input type="text" id="mCoupon" maxlength="24" placeholder="Enter code" style="flex:1;text-transform:uppercase;">
+        <button type="button" class="btn btn-outline" onclick="redeemCoupon()">Apply</button>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -1149,6 +1157,7 @@
 
 <!-- Scripts -->
 <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
+<script src="js/site-config.js?v=1"></script>
 <script>
 // Initialize AOS Animations
 AOS.init({
@@ -1171,44 +1180,59 @@ function setBillingMode(annual) {
   const proStrike = document.getElementById('proStrikeRow');
   const eliteStrike = document.getElementById('eliteStrikeRow');
 
-  if (isAnnual) {
-    if (toggle) toggle.classList.add('annual');
-    if (lblM) lblM.classList.remove('active');
-    if (lblA) lblA.classList.add('active');
-    if (proA) proA.textContent = '0';
-    if (proP) proP.textContent = '/ year';
-    if (eliteA) eliteA.textContent = '0';
-    if (eliteP) eliteP.textContent = '/ year';
-    if (proStrike) proStrike.innerHTML = '<span class="price-save-tag">Free during launch</span>';
-    if (eliteStrike) eliteStrike.innerHTML = '<span class="price-save-tag" style="color:var(--accent-gold);">Free during launch</span>';
-  } else {
-    if (toggle) toggle.classList.remove('annual');
-    if (lblM) lblM.classList.add('active');
-    if (lblA) lblA.classList.remove('active');
-    if (proA) proA.textContent = '0';
-    if (proP) proP.textContent = '/ month';
-    if (eliteA) eliteA.textContent = '0';
-    if (eliteP) eliteP.textContent = '/ month';
-    if (proStrike) proStrike.innerHTML = '<span class="price-save-tag">Free during launch</span>';
-    if (eliteStrike) eliteStrike.innerHTML = '<span class="price-save-tag" style="color:var(--accent-gold);">Free during launch</span>';
-  }
+  const P = priceTable();
+  if (toggle) toggle.classList.toggle('annual', isAnnual);
+  if (lblM) lblM.classList.toggle('active', !isAnnual);
+  if (lblA) lblA.classList.toggle('active', isAnnual);
+  const per = isAnnual ? '/ year' : '/ month';
+  const fmt = (n) => Number(n).toLocaleString('en-IN');
+  if (proA) proA.textContent = fmt(isAnnual ? P.pro_annual : P.pro_monthly);
+  if (eliteA) eliteA.textContent = fmt(isAnnual ? P.elite_annual : P.elite_monthly);
+  if (proP) proP.textContent = per;
+  if (eliteP) eliteP.textContent = per;
+  const note = (plan, color) => {
+    if (!SITE || SITE.offer_active) return `<span class="price-save-tag"${color ? ` style="color:${color};"` : ''}>${(SITE && SITE.offer_label) || 'Free during launch'}</span>`;
+    if (isAnnual) {
+      const save = 12 * P[plan + '_monthly'] - P[plan + '_annual'];
+      return save > 0 ? `<span class="price-save-tag"${color ? ` style="color:${color};"` : ''}>Save ₹${fmt(save)} a year</span>` : '';
+    }
+    return '';
+  };
+  if (proStrike) proStrike.innerHTML = note('pro', '');
+  if (eliteStrike) eliteStrike.innerHTML = note('elite', 'var(--accent-gold)');
 }
 
+// Prices follow the admin-managed site config. Until it loads (or if it cannot load), the launch offer in the HTML applies.
+let SITE = null;
+function priceTable() {
+  const base = { pro_monthly: 0, pro_annual: 0, elite_monthly: 0, elite_annual: 0 };
+  return SITE && SITE.prices ? Object.assign(base, SITE.prices) : base;
+}
+function priceLabel(plan) {
+  const P = priceTable();
+  const n = P[plan + (isAnnual ? '_annual' : '_monthly')];
+  if (!SITE || SITE.offer_active) return '₹0 (' + ((SITE && SITE.offer_label) || 'free during launch').toLowerCase() + ')';
+  return '₹' + Number(n).toLocaleString('en-IN') + (isAnnual ? '/year' : '/mo');
+}
+if (window.FGSiteConfig) window.FGSiteConfig.get().then((cfg) => { if (cfg) { SITE = cfg; setBillingMode(isAnnual); } });
+
 function openCheckout(planKeyOrName, explicitPrice) {
+  activePlanCode = planKeyOrName === 'elite' ? 'elite_master' : 'pro_algo_swarm';
+  setStatus('', false);
   let planName = planKeyOrName;
   let priceStr = explicitPrice;
   if (planKeyOrName === 'pro') {
     planName = 'Pro Trader Algo';
-    priceStr = '₹0 (free during launch)';
+    priceStr = priceLabel('pro');
   } else if (planKeyOrName === 'elite') {
     planName = 'Elite Master';
-    priceStr = '₹0 (free during launch)';
+    priceStr = priceLabel('elite');
   }
   document.getElementById('modalPlanName').textContent = `${planName} — ${priceStr}`;
   const priceTag = document.getElementById('modalPriceTag');
   const noteEl = document.getElementById('modalBillingNote');
   if (priceTag) priceTag.textContent = priceStr;
-  if (noteEl) noteEl.textContent = 'Free during launch • No card needed';
+  if (noteEl) noteEl.textContent = (SITE && !SITE.offer_active) ? (isAnnual ? 'Billed annually' : 'Billed monthly') : 'Free during launch • No card needed';
 
   try {
     const raw = localStorage.getItem('fg_auth_user');
@@ -1230,15 +1254,45 @@ window.addEventListener('keydown', function(e) {
   if (e.key === 'Escape') closeCheckout();
 });
 
-function handleModalSubmit(e) {
+let activePlanCode = 'pro_algo_swarm';
+function apiCall(path, body) {
+  const token = localStorage.getItem('fg_access_token');
+  if (!token || !window.FGSiteConfig) return Promise.reject(new Error('signin'));
+  const bases = window.FGSiteConfig.bases();
+  const go = (i) => fetch(bases[i] + path, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(body) })
+    .then((r) => r.json().then((j) => ({ status: r.status, json: j })))
+    .catch((err) => { if (i + 1 < bases.length) return go(i + 1); throw err; });
+  return go(0);
+}
+function setStatus(msg, ok) {
+  const el = document.getElementById('mStatus');
+  if (el) { el.textContent = msg; el.style.color = ok ? 'var(--accent-green)' : 'var(--text-muted)'; }
+}
+async function redeemCoupon() {
+  const code = (document.getElementById('mCoupon').value || '').trim();
+  if (!code) { setStatus('Enter your code first.', false); return; }
+  try {
+    const { status, json } = await apiCall('/api/v2/subscriptions/redeem-coupon', { code });
+    if (status === 200 && json.ok) { setStatus('Code applied. Your plan is active until ' + new Date(json.expires_at).toLocaleDateString() + '.', true); }
+    else setStatus(json.error || 'This code is not valid.', false);
+  } catch (err) { setStatus(err.message === 'signin' ? 'Sign in first, then apply your code.' : 'Could not reach the server. Try again.', false); }
+}
+async function handleModalSubmit(e) {
   e.preventDefault();
   const name = document.getElementById('mName').value;
   const phone = document.getElementById('mPhone').value;
   const plan = document.getElementById('modalPlanName').textContent;
-
-  const text = encodeURIComponent(`Hi FinGroww! I want to activate ${plan}. My name is ${name} and phone is ${phone}. Please activate my free access and send my account details.`);
-  closeCheckout();
-  window.open(`https://wa.me/917984116859?text=${text}`, '_blank');
+  const viaWhatsApp = () => {
+    const text = encodeURIComponent(`Hi FinGroww! I want to activate ${plan}. My name is ${name} and phone is ${phone}. Please activate my access and send my account details.`);
+    closeCheckout();
+    window.open(`https://wa.me/917984116859?text=${text}`, '_blank');
+  };
+  try {
+    const { status, json } = await apiCall('/api/v2/subscriptions/requests', { plan_code: activePlanCode, note: `${name} • ${phone}` });
+    if (status === 201 || json.ok) { setStatus('Request sent. We will switch it on and you will see it in your account.', true); return; }
+    if (status === 409) { setStatus(json.error || 'You already have a pending request.', false); return; }
+    viaWhatsApp();           // plan not available online yet: fall back to WhatsApp
+  } catch (_) { viaWhatsApp(); }  // not signed in or offline
 }
 </script>
 

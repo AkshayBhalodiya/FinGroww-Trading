@@ -229,3 +229,24 @@
   }
   load();
 })();
+
+
+/* ---------- Plan prices come from the admin-managed site config; the HTML keeps a safe default ---------- */
+(function () {
+  "use strict";
+  if (!window.FGSiteConfig) return;
+  window.FGSiteConfig.get().then(function (cfg) {
+    if (!cfg) return;
+    document.querySelectorAll("[data-plan-price]").forEach(function (el) {
+      var price = cfg.prices && cfg.prices[el.getAttribute("data-plan-price")];
+      if (price === undefined) return;
+      el.textContent = "";
+      el.appendChild(document.createTextNode(window.FGSiteConfig.inr(price) + " "));
+      var small = document.createElement("small");
+      small.textContent = cfg.offer_active ? (cfg.offer_label || "free during launch").toLowerCase() : "per month";
+      el.appendChild(small);
+    });
+    var lead = document.querySelector("#plans .hm-lead");
+    if (lead && !cfg.offer_active) lead.textContent = "The paper account and the live arena cost nothing. Pro and Elite add real-time signals, alerts and broker connections.";
+  });
+})();

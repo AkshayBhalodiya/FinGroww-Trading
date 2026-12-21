@@ -7,10 +7,12 @@ from pydantic import ValidationError
 
 from backend.schemas import (
     AcademyProgressUpdateRequest,
+    PlanRequestCreate,
+    RedeemCouponRequest,
     PaymentWebhookPayload,
     SubscriptionCheckoutRequest,
 )
-from backend.services import academy_service, billing_service
+from backend.services import academy_service, billing_service, grants_service
 from backend.services.auth_service import get_user_from_access_token
 from routes.auth_v2_routes import _client_ip, _validation_error_response, require_jwt_auth
 
@@ -25,6 +27,7 @@ def v2_list_plans():
 @phase5_v2_bp.get("/api/v2/subscriptions/me")
 @require_jwt_auth
 def v2_get_my_billing(user):
+    grants_service.expire_due()
     return jsonify(billing_service.get_my_billing_overview(user["user_id"]))
 
 
@@ -104,4 +107,34 @@ def v2_academy_progress(user):
     except ValidationError as exc:
         return _validation_error_response(exc)
     except academy_service.AcademyError as exc:
+        return jsonify({"ok": False, "error": exc.message}), exc.status_code
+
+
+@phase5_v2_bp.post("/api/v2/subscriptions/redeem-coupon")
+@require_jwt_auth
+def v2_redeem_coupon(user):
+    try:
+        payload = RedeemCouponRequest.model_validate(request.get_json(silent=True) or {})
+        return jsonify(grants_service.redeem_coupon(user, payload.code, _client_ip()))
+    except ValidationError as exc:
+        return _validation_error_response(exc)
+    except grants_service.GrantError as exc:
+        return jsonify({"ok": False, "error": exc.message}), exc.status_code
+
+
+@phase5_v2_bp.get("/api/v2/subscriptions/requests")
+@require_jwt_auth
+def v2_my_plan_requests(user):
+    return jsonify({"ok": True, "requests": grants_service.my_requests(user["user_id"])})
+
+
+@phase5_v2_bp.post("/api/v2/subscriptions/requests")
+@require_jwt_auth
+def v2_create_plan_request(user):
+    try:
+        payload = PlanRequestCreate.model_validate(request.get_json(silent=True) or {})
+        return jsonify(grants_service.create_request(user, payload.plan_code, payload.note or "")), 201
+    except ValidationError as exc:
+        return _validation_error_response(exc)
+    except grants_service.GrantError as exc:
         return jsonify({"ok": False, "error": exc.message}), exc.status_code

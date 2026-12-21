@@ -34,6 +34,22 @@ def _now_iso() -> str:
     return _now_utc().isoformat()
 
 
+def _check_assignable_role(actor: Dict[str, Any], new_role: str) -> None:
+    """The role must exist, and nobody can hand out more power than they hold themselves."""
+    from backend import security
+    from backend.services import role_service
+    if not role_service.role_exists(new_role):
+        raise AdminServiceError(f"Unknown role '{new_role}'", 400)
+    actor_role = (actor.get("role") or "trader").lower()
+    if actor_role == "super_admin":
+        return
+    if new_role in ("super_admin", "admin"):
+        raise AdminServiceError("Only Super Admin can assign Admin or Super Admin role", 403)
+    extra = security.get_role_permissions(new_role) - security.get_role_permissions(actor_role)
+    if extra and "admin:*" not in security.get_role_permissions(actor_role):
+        raise AdminServiceError("You cannot assign a role with permissions you do not have yourself", 403)
+
+
 def _parse_iso(ts: Optional[str]) -> Optional[datetime]:
     if not ts:
         return None
@@ -50,6 +66,8 @@ def _parse_iso(ts: Optional[str]) -> Optional[datetime]:
 # PLATFORM ANALYTICS & HEALTH
 # -------------------------------------------------------------------------
 def get_platform_stats() -> Dict[str, Any]:
+    from backend.services import grants_service
+    grants_service.expire_due()
     now = _now_utc()
     cutoff_24h = now - timedelta(hours=24)
     cutoff_7d = now - timedelta(days=7)
@@ -141,7 +159,11 @@ def list_users_directory(
     status: str = "",
     page: int = 1,
     page_size: int = 20,
+    sort: str = "registered_at",
+    direction: str = "desc",
 ) -> Dict[str, Any]:
+    from backend.services import grants_service
+    grants_service.expire_due()
     users = list(db_manager.collection("users").find({}, {"_id": 0, "password_hash": 0}).sort("registered_at", -1))
     active_sessions = list(db_manager.collection("sessions").find({"is_revoked": False}, {"_id": 0, "user_id": 1, "last_used_at": 1}))
     sessions_by_uid: Dict[str, int] = {}
@@ -187,6 +209,10 @@ def list_users_directory(
         clean["paper_balance"] = float(pa.get("available_balance", 100000.0))
         filtered.append(clean)
 
+    sort_keys = {"registered_at": "registered_at", "email": "email", "name": "full_name", "role": "role",
+                 "status": "account_status", "plan": "subscription_plan", "last_login": "last_login_at"}
+    field = sort_keys.get(sort, "registered_at")
+    filtered.sort(key=lambda r: str(r.get(field) or "").lower(), reverse=(direction != "asc"))
     total = len(filtered)
     start = (page - 1) * page_size
     end = start + page_size
@@ -267,7 +293,16 @@ def update_user_role(actor: Dict[str, Any], target_user_id: str, new_role: str, 
         raise AdminServiceError("Target user not found", 404)
 
     old_role = target.get("role", "trader")
+    new_role = str(new_role).lower()
+    _check_assignable_role(actor, new_role)
+    if actor["user_id"] == target_user_id and new_role != old_role:
+        raise AdminServiceError("You cannot change your own role", 400)
+    if old_role == "super_admin" and new_role != "super_admin":
+        if col.count_documents({"role": "super_admin", "account_status": {"$ne": "deleted"}}) <= 1:
+            raise AdminServiceError("Cannot demote the last remaining Super Admin", 400)
     col.update_one({"user_id": target_user_id}, {"$set": {"role": new_role, "role_updated_at": _now_iso()}})
+    if new_role != old_role:
+        db_manager.collection("sessions").update_many({"user_id": target_user_id}, {"$set": {"is_revoked": True, "revoked_at": _now_iso()}})
 
     record_audit_log(
         actor["user_id"],
@@ -281,37 +316,13 @@ def update_user_role(actor: Dict[str, Any], target_user_id: str, new_role: str, 
     return {"ok": True, "user": _sanitize_user(updated)}
 
 
-def admin_update_subscription(actor: Dict[str, Any], target_user_id: str, plan_code: str, reason: str, ip: str = "unknown") -> Dict[str, Any]:
-    col = db_manager.collection("users")
-    target = col.find_one({"user_id": target_user_id})
-    if not target:
-        raise AdminServiceError("Target user not found", 404)
-
-    now_iso = _now_iso()
-    col.update_one({"user_id": target_user_id}, {"$set": {"subscription_plan": plan_code, "plan_updated_at": now_iso}})
-    db_manager.collection("subscriptions").update_many(
-        {"user_id": target_user_id, "status": "active"},
-        {"$set": {"status": "replaced", "ended_at": now_iso}},
-    )
-    db_manager.collection("subscriptions").insert_one({
-        "subscription_id": f"SUB-{uuid.uuid4().hex[:8].upper()}",
-        "user_id": target_user_id,
-        "plan_code": plan_code,
-        "status": "active",
-        "granted_by_admin": actor["user_id"],
-        "reason": reason,
-        "started_at": now_iso,
-    })
-
-    record_audit_log(
-        actor["user_id"],
-        actor.get("role", "admin"),
-        "ADMIN_SUBSCRIPTION_OVERRIDE",
-        f"users/{target_user_id}",
-        ip,
-        {"plan_code": plan_code, "reason": reason},
-    )
-    updated = col.find_one({"user_id": target_user_id}, {"_id": 0, "password_hash": 0})
+def admin_update_subscription(actor: Dict[str, Any], target_user_id: str, plan_code: str, reason: str, ip: str = "unknown", days: Optional[int] = None) -> Dict[str, Any]:
+    from backend.services import grants_service
+    try:
+        grants_service.grant_plan(actor, target_user_id, plan_code, days, reason, source="admin", ip=ip)
+    except grants_service.GrantError as exc:
+        raise AdminServiceError(exc.message, exc.status_code)
+    updated = db_manager.collection("users").find_one({"user_id": target_user_id}, {"_id": 0, "password_hash": 0})
     return {"ok": True, "user": _sanitize_user(updated)}
 
 
@@ -489,8 +500,7 @@ def admin_create_user(actor: Dict[str, Any], data: Dict[str, Any], ip: str = "un
     """Creates a new Trader or Admin user directly from the Super Admin / Admin Control Centre."""
     target_role = (data.get("role") or "trader").lower()
     actor_role = (actor.get("role") or "trader").lower()
-    if target_role in ("super_admin", "admin") and actor_role != "super_admin":
-        raise AdminServiceError("Only Super Admin can create Admin or Super Admin accounts", 403)
+    _check_assignable_role(actor, target_role)
 
     try:
         reg_res = auth_service.register_user(
@@ -575,8 +585,7 @@ def admin_update_user(actor: Dict[str, Any], target_user_id: str, data: Dict[str
     if data.get("role") is not None:
         new_role = str(data["role"]).lower()
         if new_role != target_current_role:
-            if new_role in ("super_admin", "admin") and actor_role != "super_admin":
-                raise AdminServiceError("Only Super Admin can assign Admin or Super Admin role", 403)
+            _check_assignable_role(actor, new_role)
             if actor["user_id"] == target_user_id and actor_role == "super_admin" and new_role != "super_admin":
                 raise AdminServiceError("Super Admin cannot demote their own active account", 400)
             updates["role"] = new_role
@@ -1170,5 +1179,87 @@ def delete_admin_broadcast(actor: Dict[str, Any], broadcast_id: str, ip: str = "
 
 
 def get_rbac_matrix() -> Dict[str, List[str]]:
-    from backend.security import ROLE_PERMISSIONS
-    return {role: sorted(list(perms)) for role, perms in ROLE_PERMISSIONS.items()}
+    from backend import security
+    from backend.services import role_service
+    return {role: sorted(security.get_role_permissions(role)) for role in role_service.known_roles()}
+
+
+
+# -------------------------------------------------------------------------
+# BULK ACTIONS AND CSV EXPORT
+# -------------------------------------------------------------------------
+BULK_ACTIONS = {
+    "suspend": "users:suspend",
+    "activate": "users:suspend",
+    "set_role": "roles:assign",
+    "set_plan": "users:write",
+    "delete": "users:delete",
+}
+BULK_MAX = 200
+
+
+def bulk_permission(action: str) -> str:
+    perm = BULK_ACTIONS.get(action)
+    if not perm:
+        raise AdminServiceError(f"Unknown bulk action '{action}'", 400)
+    return perm
+
+
+def bulk_user_action(actor: Dict[str, Any], user_ids: List[str], action: str, value: str = "", reason: str = "", ip: str = "unknown") -> Dict[str, Any]:
+    """Runs one action over many users through the same single-user functions, so every guard still applies.
+    A user that fails a guard is reported and skipped; the rest still go through."""
+    bulk_permission(action)
+    ids = []
+    for uid in user_ids or []:
+        uid = str(uid).strip()
+        if uid and uid not in ids:
+            ids.append(uid)
+    if not ids:
+        raise AdminServiceError("Select at least one user", 400)
+    if len(ids) > BULK_MAX:
+        raise AdminServiceError(f"At most {BULK_MAX} users per bulk action", 400)
+    if action == "suspend" and len(reason.strip()) < 5:
+        raise AdminServiceError("Give a reason of at least 5 characters", 400)
+    if action in ("set_role", "set_plan") and not value:
+        raise AdminServiceError("A value (role or plan code) is required", 400)
+
+    results = []
+    for uid in ids:
+        try:
+            if action == "suspend":
+                update_user_status(actor, uid, "suspended", reason.strip(), ip)
+            elif action == "activate":
+                update_user_status(actor, uid, "active", reason.strip() or "Bulk reactivation", ip)
+            elif action == "set_role":
+                update_user_role(actor, uid, value, ip)
+            elif action == "set_plan":
+                admin_update_subscription(actor, uid, value, reason.strip() or "Bulk plan change", ip)
+            elif action == "delete":
+                admin_delete_user(actor, uid, ip)
+            results.append({"user_id": uid, "ok": True})
+        except AdminServiceError as exc:
+            results.append({"user_id": uid, "ok": False, "error": exc.message})
+        except Exception as exc:  # a role_service / unexpected failure must not abort the batch
+            results.append({"user_id": uid, "ok": False, "error": str(exc)})
+    done = sum(1 for r in results if r["ok"])
+    record_audit_log(actor["user_id"], actor.get("role", "admin"), f"ADMIN_BULK_{action.upper()}", "users/bulk", ip,
+                     {"requested": len(ids), "succeeded": done, "value": value, "reason": reason.strip()[:200]})
+    return {"ok": True, "action": action, "requested": len(ids), "succeeded": done, "failed": len(ids) - done, "results": results}
+
+
+_CSV_COLUMNS = ["user_id", "full_name", "email", "username", "role", "account_status", "subscription_plan", "registered_at", "last_login_at", "mobile_number"]
+
+
+def _csv_cell(value: Any) -> str:
+    text = "" if value is None else str(value)
+    if text[:1] in ("=", "+", "-", "@", "\t", "\r"):
+        text = "'" + text  # stops a spreadsheet from running a cell as a formula
+    return '"' + text.replace('"', '""') + '"'
+
+
+def export_users_csv(search: str = "", role: str = "", status: str = "", sort: str = "registered_at", direction: str = "desc") -> str:
+    data = list_users_directory(search=search, role=role, status=status, page=1, page_size=1_000_000, sort=sort, direction=direction)
+    lines = [",".join(_CSV_COLUMNS)]
+    for u in data["users"]:
+        lines.append(",".join(_csv_cell(u.get(c)) for c in _CSV_COLUMNS))
+    return "\r\n".join(lines) + "\r\n"

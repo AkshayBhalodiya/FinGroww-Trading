@@ -83,8 +83,48 @@ ROLE_PERMISSIONS: Dict[str, Set[str]] = {
 }
 
 
+# Roles edited by a Super Admin live in the database. The loader below is registered by the
+# role service (security.py cannot import the database without a circular import). The static
+# table above stays as the seed and as the fallback if the database cannot be read.
+_ROLE_CACHE: Dict[str, Set[str]] = {}
+_ROLE_CACHE_AT = 0.0
+_ROLE_CACHE_TTL_S = 15.0
+_role_loader = None
+_LOCKED_ROLES = {"super_admin"}
+
+
+def register_role_loader(fn) -> None:
+    global _role_loader
+    _role_loader = fn
+    invalidate_role_cache()
+
+
+def invalidate_role_cache() -> None:
+    global _ROLE_CACHE_AT
+    _ROLE_CACHE_AT = 0.0
+
+
+def _refresh_roles() -> None:
+    global _ROLE_CACHE, _ROLE_CACHE_AT
+    import time as _time
+    if _role_loader is None or (_time.monotonic() - _ROLE_CACHE_AT) < _ROLE_CACHE_TTL_S:
+        return
+    try:
+        loaded = _role_loader() or {}
+        _ROLE_CACHE = {str(k).lower(): set(v) for k, v in loaded.items()}
+    except Exception:
+        pass  # keep the previous cache, or the static table when there is none
+    _ROLE_CACHE_AT = _time.monotonic()
+
+
 def get_role_permissions(role: str) -> Set[str]:
-    return ROLE_PERMISSIONS.get((role or "trader").lower(), ROLE_PERMISSIONS["trader"])
+    key = (role or "trader").lower()
+    if key in _LOCKED_ROLES:
+        return ROLE_PERMISSIONS[key]
+    _refresh_roles()
+    if key in _ROLE_CACHE:
+        return _ROLE_CACHE[key]
+    return ROLE_PERMISSIONS.get(key, ROLE_PERMISSIONS["trader"])
 
 
 def has_permission(role: str, required_perm: str) -> bool:

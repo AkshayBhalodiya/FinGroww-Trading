@@ -261,7 +261,7 @@ class AdminUserStatusUpdateRequest(BaseModel):
 
 
 class AdminUserRoleUpdateRequest(BaseModel):
-    role: Literal["super_admin", "admin", "support", "analyst", "content_manager", "pro_trader", "trader"]
+    role: str = Field(..., min_length=3, max_length=30, pattern=r"^[a-z][a-z0-9_]*$")
 
 
 class AdminCreateUserRequest(BaseModel):
@@ -271,7 +271,7 @@ class AdminCreateUserRequest(BaseModel):
     username: Optional[str] = Field(default=None, min_length=3, max_length=32)
     trading_profile_name: Optional[str] = Field(default=None, min_length=2, max_length=60)
     mobile_number: Optional[str] = Field(default=None, max_length=20)
-    role: Literal["super_admin", "admin", "support", "analyst", "content_manager", "pro_trader", "trader"] = "trader"
+    role: str = Field(default="trader", min_length=3, max_length=30, pattern=r"^[a-z][a-z0-9_]*$")
     subscription_plan: str = Field(default="free", min_length=2, max_length=40)
     virtual_capital: float = Field(default=100000.0, ge=1000.0, le=100000000.0)
     is_email_verified: bool = True
@@ -297,7 +297,7 @@ class AdminUserUpdateRequest(BaseModel):
     username: Optional[str] = Field(default=None, min_length=3, max_length=32)
     trading_profile_name: Optional[str] = Field(default=None, min_length=2, max_length=60)
     mobile_number: Optional[str] = Field(default=None, max_length=20)
-    role: Optional[Literal["super_admin", "admin", "support", "analyst", "content_manager", "pro_trader", "trader"]] = None
+    role: Optional[str] = Field(default=None, min_length=3, max_length=30, pattern=r"^[a-z][a-z0-9_]*$")
     account_status: Optional[Literal["active", "suspended", "banned"]] = None
     subscription_plan: Optional[str] = Field(default=None, min_length=2, max_length=40)
     virtual_capital: Optional[float] = Field(default=None, ge=1000.0, le=100000000.0)
@@ -317,6 +317,7 @@ class AdminUserUpdateRequest(BaseModel):
 class AdminSubscriptionUpdateRequest(BaseModel):
     plan_code: str = Field(..., min_length=2, max_length=40)
     reason: str = Field(default="Admin override", max_length=300)
+    days: Optional[int] = Field(default=None, ge=1, le=3650)
 
 
 class FeatureFlagCreateRequest(BaseModel):
@@ -460,3 +461,48 @@ class AcademyProgressUpdateRequest(BaseModel):
 
 
 
+
+
+class AdminRoleCreateRequest(BaseModel):
+    role: str = Field(..., min_length=3, max_length=30)
+    label: Optional[str] = Field(default=None, max_length=60)
+    description: Optional[str] = Field(default=None, max_length=200)
+    permissions: List[str] = Field(default_factory=list)
+
+
+class AdminRoleUpdateRequest(BaseModel):
+    label: Optional[str] = Field(default=None, max_length=60)
+    description: Optional[str] = Field(default=None, max_length=200)
+    permissions: Optional[List[str]] = None
+
+
+class AdminBulkUserRequest(BaseModel):
+    user_ids: List[str] = Field(..., min_length=1, max_length=200)
+    action: Literal["suspend", "activate", "set_role", "set_plan", "delete"]
+    value: Optional[str] = Field(default="", max_length=60)
+    reason: Optional[str] = Field(default="", max_length=300)
+
+
+class AdminCouponRequest(BaseModel):
+    code: Optional[str] = Field(default=None, max_length=24)
+    plan_code: Optional[str] = Field(default=None, max_length=40)
+    days: Optional[int] = Field(default=None, ge=1, le=3650)
+    max_uses: Optional[int] = Field(default=None, ge=0, le=1000000)
+    valid_until: Optional[str] = Field(default=None, max_length=10)
+    is_active: Optional[bool] = None
+    note: Optional[str] = Field(default=None, max_length=200)
+
+
+class RedeemCouponRequest(BaseModel):
+    code: str = Field(..., min_length=3, max_length=24)
+
+
+class PlanRequestCreate(BaseModel):
+    plan_code: str = Field(..., min_length=2, max_length=40)
+    note: Optional[str] = Field(default="", max_length=300)
+
+
+class PlanRequestReview(BaseModel):
+    approve: bool
+    days: Optional[int] = Field(default=None, ge=1, le=3650)
+    note: Optional[str] = Field(default="", max_length=300)
