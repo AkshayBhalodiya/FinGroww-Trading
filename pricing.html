@@ -60,6 +60,8 @@
 <link rel="stylesheet" href="https://unpkg.com/aos@2.3.1/dist/aos.css">
 <link rel="stylesheet" href="theme.css">
 <style>
+.offer-on .paid-only{display:none !important;}
+
 /* Pricing Hero */
 .pricing-hero {
   text-align: center;
@@ -801,7 +803,7 @@
           <div class="pts-sub">100% Free Paper Engine on every tier</div>
         </div>
       </div>
-      <div class="pts-item">
+      <div class="pts-item paid-only">
         <div class="pts-icon" style="background:var(--accent-blue-dim);color:var(--accent-blue);"><i class="fa-solid fa-shield-halved"></i></div>
         <div>
           <div class="pts-title">7-Day Refund Promise</div>
@@ -885,7 +887,7 @@
         <li><span class="feat-badge yes-blue"><i class="fa-solid fa-check"></i></span> Stop-Loss, Targets &amp; Position-Size Calculator</li>
         <li><span class="feat-badge yes-blue"><i class="fa-solid fa-check"></i></span> Telegram Alert Pushes</li>
         <li><span class="feat-badge yes-blue"><i class="fa-solid fa-check"></i></span> 5-Year Strategy Backtest &amp; Audit Logs</li>
-        <li><span class="feat-badge yes-blue"><i class="fa-solid fa-check"></i></span> 7-Day Unconditional Refund Guarantee</li>
+        <li class="paid-only"><span class="feat-badge yes-blue"><i class="fa-solid fa-check"></i></span> 7-Day Unconditional Refund Guarantee</li>
       </ul>
 
       <button type="button" class="btn btn-primary" style="width:100%;" onclick="openCheckout('pro')">
@@ -933,7 +935,7 @@
   </section>
 
   <!-- 7-Day Money Back Guarantee -->
-  <section class="guarantee-box">
+  <section class="guarantee-box paid-only">
     <div class="g-left">
       <div class="g-icon"><i class="fa-solid fa-shield-halved"></i></div>
       <div class="g-text">
@@ -1033,7 +1035,7 @@
         <button type="button" class="faq-q">Is AI Paper Trading completely free forever? <i class="fa-solid fa-chevron-down"></i></button>
         <div class="faq-a">Yes. Every registered FinGroww trader account gets ₹1,00,000 virtual capital inside our isolated Paper Trading Terminal at ₹0 monthly cost, with zero card details required.</div>
       </div>
-      <div class="faq-item">
+      <div class="faq-item paid-only">
         <button type="button" class="faq-q">How does the 7-day refund guarantee work? <i class="fa-solid fa-chevron-down"></i></button>
         <div class="faq-a">If you upgrade to Pro Trader Algo and aren't satisfied within the first 7 calendar days, reach out via WhatsApp or Contact Support for a full refund.</div>
       </div>
@@ -1061,7 +1063,7 @@
     <h3 style="font-size:1.35rem;font-weight: 800;margin-bottom:10px;color:var(--text-main);" id="modalPlanName">Pro Trader Algo</h3>
 
     <div class="checkout-plan-summary">
-      <span style="font-size:12.5px;color:var(--text-muted);font-weight:600;" id="modalBillingNote">Billed Monthly • 7-Day Refund Eligible</span>
+      <span style="font-size:12.5px;color:var(--text-muted);font-weight:600;" id="modalBillingNote">Free during launch • No card needed</span>
       <span style="font-family:var(--font-mono);font-size:14px;font-weight: 800;color:var(--accent-green);" id="modalPriceTag">₹0</span>
     </div>
 
@@ -1214,7 +1216,8 @@ function priceLabel(plan) {
   if (!SITE || SITE.offer_active) return '₹0 (' + ((SITE && SITE.offer_label) || 'free during launch').toLowerCase() + ')';
   return '₹' + Number(n).toLocaleString('en-IN') + (isAnnual ? '/year' : '/mo');
 }
-if (window.FGSiteConfig) window.FGSiteConfig.get().then((cfg) => { if (cfg) { SITE = cfg; setBillingMode(isAnnual); } });
+document.documentElement.classList.add('offer-on');
+if (window.FGSiteConfig) window.FGSiteConfig.get().then((cfg) => { if (cfg) { SITE = cfg; document.documentElement.classList.toggle('offer-on', !!cfg.offer_active); setBillingMode(isAnnual); } });
 
 function openCheckout(planKeyOrName, explicitPrice) {
   activePlanCode = planKeyOrName === 'elite' ? 'elite_master' : 'pro_algo_swarm';
