@@ -690,7 +690,9 @@ def evaluate_trade_outcomes():
     live_quotes = srv.get_scanner_live_quotes()
     for s in signals:
         sym = s.get("symbol", "NIFTY 50")
-        quote_item = live_quotes.get(sym) or srv.DEFAULT_SPOTS.get(sym)
+        quote_item = live_quotes.get(sym)
+        if isinstance(quote_item, dict) and quote_item.get("synthetic"):
+            continue  # never settle a setup against a reference price
         if isinstance(quote_item, dict):
             curr_price = float(quote_item.get("lastPrice") or 0.0)
         elif isinstance(quote_item, (int, float)):

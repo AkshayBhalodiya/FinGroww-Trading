@@ -567,7 +567,7 @@ def paper_manual_order():
 @paper_bp.get("/api/paper/option-quote")
 def paper_option_quote():
     """Returns live quote, lot size, accurate upcoming expiry, and margin details for a specific strike and CE/PE contract."""
-    from fingroww_paper_engine import DEFAULT_SPOTS, get_next_option_expiry
+    from fingroww_paper_engine import get_next_option_expiry
     sym = request.args.get("symbol") or "NIFTY 50"
     strike = request.args.get("strike")
     opt_type = request.args.get("option_type") or "CE"
@@ -575,7 +575,9 @@ def paper_option_quote():
     base_sym = srv.normalize_symbol(sym)
     quote = srv.resolve_paper_quote(base_sym) or {}
 
-    spot_price = float(quote.get("lastPrice") or DEFAULT_SPOTS.get(base_sym, DEFAULT_SPOTS.get(base_sym.upper(), 25350.0)))
+    if quote.get("synthetic") or not float(quote.get("lastPrice") or 0):
+        return jsonify({"error": f"No live price for {base_sym} right now. Try again shortly."}), 503
+    spot_price = float(quote.get("lastPrice"))
 
     # Standard F&O Strike Intervals
     if "BANK" in base_sym:

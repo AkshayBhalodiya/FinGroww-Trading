@@ -1015,12 +1015,15 @@ class PaperTradingSession:
             if quote_resolver:
                 try:
                     q = quote_resolver(base_sym)
-                    if q and q.get("lastPrice"):
+                    if q and q.get("lastPrice") and not q.get("synthetic"):
                         spot_price = float(q["lastPrice"])
                 except Exception:
                     pass
-            if not spot_price or spot_price <= 0:
+            if (not spot_price or spot_price <= 0) and quote_resolver is None:
+                # Offline engine (no quote feed wired in): reference spot, used only by tests/standalone runs
                 spot_price = _core.DEFAULT_SPOTS.get(base_sym, 24500.0 if "NIFTY" in base_sym else 1000.0)
+            if not spot_price or spot_price <= 0:
+                return None, f"No live price available for {base_sym} right now, so the option cannot be priced. Try again shortly."
 
             # Synthetic option pricing based on moneyness
             dist_pct = (strike_val - spot_price) / max(spot_price, 1.0)
