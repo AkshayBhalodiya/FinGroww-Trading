@@ -532,14 +532,20 @@ const AdminController = (() => {
   // The role dropdown in the user form follows the real role list, so a new role is assignable straight away.
   function fillRoleSelect() {
     const sel = document.getElementById("admInpRole");
-    if (!sel || !cachedRoles.length) return;
-    const keep = sel.value;
+    if (!cachedRoles.length) return;
+    const keep = sel ? sel.value : "";
     const superUser = isSuperAdmin();
-    sel.innerHTML = cachedRoles.map(r => {
+    if (sel) sel.innerHTML = cachedRoles.map(r => {
       const heavy = r.role === "super_admin" || r.role === "admin";
       return `<option value="${esc(r.role)}"${heavy && !superUser ? " disabled" : ""}>${esc(r.label)}${heavy && !superUser ? " (Super Admin only)" : ""}</option>`;
     }).join("");
-    if (keep && cachedRoles.some(r => r.role === keep)) sel.value = keep;
+    if (sel && keep && cachedRoles.some(r => r.role === keep)) sel.value = keep;
+    const flt = document.getElementById("admRoleFilter");
+    if (flt) {
+      const cur = flt.value;
+      flt.innerHTML = `<option value="">All Roles</option>` + cachedRoles.map(r => `<option value="${esc(r.role)}">${esc(r.label)}</option>`).join("");
+      flt.value = cachedRoles.some(r => r.role === cur) ? cur : "";
+    }
   }
 
   function openRoleModal(key = "") {
