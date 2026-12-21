@@ -1225,7 +1225,7 @@
       const bar = document.createElement('div');
       bar.setAttribute('data-fg-legal', '1');
       bar.style.cssText = 'text-align:center;font-size:12px;padding:10px 12px;display:flex;gap:14px;justify-content:center;flex-wrap:wrap;';
-      bar.innerHTML = '<a href="terms.html">Terms of Service</a><a href="privacy.html">Privacy Policy</a><a href="disclaimer.html">Risk Disclosure</a><a href="mailto:support@fingroww.tech?subject=Grievance">Grievance: support@fingroww.tech</a>';
+      bar.innerHTML = '<a href="terms.html">Terms of Service</a><a href="privacy.html">Privacy Policy</a><a href="disclaimer.html">Risk Disclosure</a><a href="mailto:support@fingroww.tech?subject=Grievance">Grievance: support@fingroww.tech</a><a href="https://wa.me/917984116859?text=Hi%2C%20I%20have%20a%20question%20about%20FinGroww" target="_blank" rel="noopener">Help on WhatsApp</a>';
       f.appendChild(bar);
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run();

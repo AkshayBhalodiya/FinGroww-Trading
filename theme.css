@@ -2426,3 +2426,8 @@ header.site-header .mobile-toggle {
     height: 32px !important;
   }
 }
+
+/* Mobile: help button lives in the footer links, not floating over content */
+@media (max-width: 768px) {
+  .floating-whatsapp-btn { display: none !important; }
+}

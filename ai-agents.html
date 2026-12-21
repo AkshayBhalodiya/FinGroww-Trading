@@ -1104,7 +1104,10 @@ async function openCandlestickChart(symbol, entryPrice, targetPrice, stopLoss, s
 
     tvChartInstance = LightweightCharts.createChart(container, {
       width: container.clientWidth || 800,
-      height: 420,
+      height: window.innerWidth < 768 ? Math.round(window.innerHeight * 0.6) : 420,
+      localization: {
+        timeFormatter: (t) => new Date(t * 1000).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }) + ' IST',
+      },
       layout: {
         background: { color: document.documentElement.getAttribute("data-theme") === "dark" ? "#17243B" : "#FFFFFF" },
         textColor: "#64748B",
@@ -1231,6 +1234,17 @@ async function openCandlestickChart(symbol, entryPrice, targetPrice, stopLoss, s
         title: "SPOT SL",
       });
     }
+
+    // Previous trading day high / low as reference lines
+    try {
+      const dayKey = (t) => new Date(t * 1000 + 19800000).toISOString().slice(0, 10);
+      const days = [...new Set(formattedCandles.map(c => dayKey(c.time)))];
+      if (days.length >= 2) {
+        const prev = formattedCandles.filter(c => dayKey(c.time) === days[days.length - 2]);
+        const pH = Math.max(...prev.map(c => c.high)), pL = Math.min(...prev.map(c => c.low));
+        [[pH, 'PREV DAY HIGH'], [pL, 'PREV DAY LOW']].forEach(([price, title]) => tvCandleSeries.createPriceLine({ price, color: "#94A3B8", lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dotted, axisLabelVisible: true, title }));
+      }
+    } catch (_) {}
 
     tvChartInstance.timeScale().fitContent();
 
