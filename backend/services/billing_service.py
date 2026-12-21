@@ -68,9 +68,9 @@ def get_my_billing_overview(user_id: str) -> Dict[str, Any]:
 
 def create_checkout_order(user: Dict[str, Any], plan_code: str, billing_cycle: str = "monthly") -> Dict[str, Any]:
     plan_doc = db_manager.collection("plans").find_one({"plan_code": plan_code}, {"_id": 0})
-    base_price = float(plan_doc.get("price_inr", 1499.0)) if plan_doc else 1499.0
-    if plan_code == "enterprise" and not plan_doc:
-        base_price = 4999.0
+    if not plan_doc or plan_doc.get("is_active") is False:
+        raise BillingError(f"Plan '{plan_code}' is not available", 404)
+    base_price = float(plan_doc.get("price_inr", 0.0))  # the price lives in the plan record; edit it in the admin Plans tab
     amount = base_price if billing_cycle == "monthly" else round(base_price * 10.0, 2)  # 2 months free on annual
 
     now_iso = _now_iso()

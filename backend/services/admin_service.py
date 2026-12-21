@@ -50,6 +50,26 @@ def _check_assignable_role(actor: Dict[str, Any], new_role: str) -> None:
         raise AdminServiceError("You cannot assign a role with permissions you do not have yourself", 403)
 
 
+def _guard_staff_target(actor: Dict[str, Any], target: Dict[str, Any], allow_self: bool = False) -> None:
+    """Only a Super Admin may act on Admin or Super Admin accounts (resetting their password, changing
+    status or role). An Admin could otherwise take over another Admin by resetting that password."""
+    actor_role = (actor.get("role") or "trader").lower()
+    target_role = (target.get("role") or "trader").lower()
+    if actor_role == "super_admin" or target_role not in ("admin", "super_admin"):
+        return
+    if allow_self and actor.get("user_id") == target.get("user_id"):
+        return
+    raise AdminServiceError("Only a Super Admin can change an Admin or Super Admin account", 403)
+
+
+def _would_remove_last_super_admin(target: Dict[str, Any]) -> bool:
+    if (target.get("role") or "").lower() != "super_admin":
+        return False
+    others = db_manager.collection("users").count_documents(
+        {"role": "super_admin", "account_status": "active", "user_id": {"$ne": target.get("user_id")}})
+    return others == 0
+
+
 def _parse_iso(ts: Optional[str]) -> Optional[datetime]:
     if not ts:
         return None
@@ -254,8 +274,9 @@ def update_user_status(actor: Dict[str, Any], target_user_id: str, new_status: s
     if not target:
         raise AdminServiceError("Target user not found", 404)
 
-    if target.get("role") == "super_admin" and actor.get("role") != "super_admin":
-        raise AdminServiceError("Only a Super Admin can modify another Super Admin's status", 403)
+    _guard_staff_target(actor, target)
+    if new_status != "active" and _would_remove_last_super_admin(target):
+        raise AdminServiceError("Cannot suspend the last active Super Admin", 400)
 
     col.update_one(
         {"user_id": target_user_id},
@@ -578,8 +599,8 @@ def admin_update_user(actor: Dict[str, Any], target_user_id: str, data: Dict[str
 
     actor_role = (actor.get("role") or "trader").lower()
     target_current_role = (target.get("role") or "trader").lower()
-    if target_current_role == "super_admin" and actor_role != "super_admin":
-        raise AdminServiceError("Only a Super Admin can modify a Super Admin account", 403)
+    _guard_staff_target(actor, target, allow_self=True)
+    revoke_sessions = False
 
     updates: Dict[str, Any] = {}
     if data.get("role") is not None:
@@ -588,12 +609,17 @@ def admin_update_user(actor: Dict[str, Any], target_user_id: str, data: Dict[str
             _check_assignable_role(actor, new_role)
             if actor["user_id"] == target_user_id and actor_role == "super_admin" and new_role != "super_admin":
                 raise AdminServiceError("Super Admin cannot demote their own active account", 400)
+            if target_current_role == "super_admin" and _would_remove_last_super_admin(target):
+                raise AdminServiceError("Cannot demote the last active Super Admin", 400)
             updates["role"] = new_role
+            revoke_sessions = True
 
     if data.get("account_status") is not None:
         new_status = str(data["account_status"]).lower()
         if actor["user_id"] == target_user_id and new_status != "active":
             raise AdminServiceError("Administrators cannot suspend or ban their own account", 400)
+        if new_status != "active" and _would_remove_last_super_admin(target):
+            raise AdminServiceError("Cannot suspend the last active Super Admin", 400)
         updates["account_status"] = new_status
         if new_status in ("suspended", "banned"):
             db_manager.collection("sessions").update_many(
@@ -627,6 +653,7 @@ def admin_update_user(actor: Dict[str, Any], target_user_id: str, data: Dict[str
 
     if data.get("new_password"):
         updates["password_hash"] = hash_password(str(data["new_password"]))
+        revoke_sessions = True  # a password reset signs the user out everywhere
 
     if data.get("subscription_plan") is not None:
         new_plan = str(data["subscription_plan"]).lower()
@@ -650,6 +677,9 @@ def admin_update_user(actor: Dict[str, Any], target_user_id: str, data: Dict[str
     if updates:
         updates["updated_at"] = _now_iso()
         col.update_one({"user_id": target_user_id}, {"$set": updates})
+    if revoke_sessions and actor["user_id"] != target_user_id:
+        db_manager.collection("sessions").update_many({"user_id": target_user_id}, {"$set": {"is_revoked": True, "revoked_at": _now_iso()}})
+        auth_service.invalidate_user_token_cache(target_user_id)
 
     if data.get("virtual_capital") is not None:
         new_cap = float(data["virtual_capital"])

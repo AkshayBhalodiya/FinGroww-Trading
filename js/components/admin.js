@@ -1331,7 +1331,7 @@ const AdminController = (() => {
     codeEl.value = p ? p.plan_code : "";
     codeEl.disabled = !!p;
     document.getElementById("admPlanName").value = p ? p.name : "";
-    document.getElementById("admPlanPrice").value = p ? (p.price_inr ?? 0) : 1499;
+    document.getElementById("admPlanPrice").value = p ? (p.price_inr ?? 0) : 0;
     document.getElementById("admPlanCycle").value = p ? (p.billing_cycle || "monthly") : "monthly";
     document.getElementById("admPlanMaxAcc").value = p ? (p.max_paper_accounts ?? 5) : 10;
     document.getElementById("admPlanActive").checked = p ? (p.is_active !== false) : true;

@@ -592,7 +592,7 @@ class DatabaseManager:
             plans.insert_one({
                 "plan_code": "pro_algo_swarm",
                 "name": "Pro Algo Swarm",
-                "price_inr": 1499,
+                "price_inr": 0,
                 "billing_cycle": "monthly",
                 "features": [
                     "Everything in Free Plan",
