@@ -375,7 +375,7 @@ class PaperTradingEngine:
                 if is_long_breakout:
                     strat = "15m 9/21 EMA + VWAP Breakout"
                 elif is_long_pullback:
-                    strat = "🎯 80%+ Smart Money VWAP & 9/21 EMA Pullback"
+                    strat = "🎯 Smart Money VWAP & 9/21 EMA Pullback"
                 elif is_fresh_golden_cross:
                     strat = "9/21 EMA Golden Cross"
                 else:
@@ -386,7 +386,7 @@ class PaperTradingEngine:
                 if is_short_breakdown:
                     strat = "15m 9/21 EMA + VWAP Breakdown"
                 elif is_short_pullback:
-                    strat = "🎯 80%+ Smart Money VWAP & 9/21 EMA Pullback (Short)"
+                    strat = "🎯 Smart Money VWAP & 9/21 EMA Pullback (Short)"
                 elif is_fresh_death_cross:
                     strat = "9/21 EMA Death Cross"
                 else:
@@ -704,7 +704,7 @@ class PaperTradingEngine:
         strat_str = (setup.get("strategy") or "")
         style_upper = str(trading_style or "HIGH_WINRATE").upper()
         if style_upper == "HIGH_WINRATE":
-            style_fit = 1 if "80%+" in strat_str else 0
+            style_fit = 1 if "Smart Money" in strat_str else 0
         elif style_upper in ("INTRADAY", "SWING", "SCALPING"):
             style_fit = 1 if ("Breakout" in strat_str or "Breakdown" in strat_str or "Expansion" in strat_str) else 0
         elif style_upper == "MEAN_REVERSION":
@@ -1194,7 +1194,7 @@ class PaperTradingEngine:
             self._tick_lock.release()
 
     @classmethod
-    def run_backtest(cls, symbol="NIFTY 50", strategy="🎯 80%+ Smart Money Pullback & Breakeven", initial_capital=100000.0, candles=None, risk_profile="MODERATE", years=5):
+    def run_backtest(cls, symbol="NIFTY 50", strategy="🎯 Smart Money Pullback & Breakeven", initial_capital=100000.0, candles=None, risk_profile="MODERATE", years=5):
         """
         Runs institutional quantitative backtest across 5-year historical market sessions (2021-2026).
         Calculates realistic slippage, transaction costs (STT, exchange turnover, GST, SEBI fee),
@@ -1272,7 +1272,7 @@ class PaperTradingEngine:
                     trigger = True
                     side = "SELL"
             elif is_pullback_strat:
-                # 80%+ Triple Confluence 9/21 EMA Pullback & Breakeven
+                # Triple Confluence 9/21 EMA Pullback & Breakeven
                 is_bull = (ema9 > ema21) and (abs(sig["o"] - ema9)/ema9 < 0.012 or abs(sig["o"] - ema21)/ema21 < 0.012 or sig["l"] <= ema9 * 1.004) and (sig["c"] >= sig["o"]) and (40 <= rsi14 <= 66)
                 is_bear = (ema9 < ema21) and (abs(sig["o"] - ema9)/ema9 < 0.012 or abs(sig["o"] - ema21)/ema21 < 0.012 or sig["h"] >= ema9 * 0.996) and (sig["c"] <= sig["o"]) and (34 <= rsi14 <= 60)
                 if is_bull:

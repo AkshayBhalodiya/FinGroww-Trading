@@ -987,7 +987,7 @@ def paper_run_backtest():
     """Runs deterministic strategy backtest on historical candles with realistic transaction costs."""
     data = request.get_json(silent=True) or {}
     sym = srv.normalize_symbol(data.get("symbol", "NIFTY 50"))
-    strat = data.get("strategy", "🎯 80%+ Smart Money Pullback & Breakeven")
+    strat = data.get("strategy", "🎯 Smart Money Pullback & Breakeven")
     cap = float(data.get("initial_capital", 100000.0))
     risk_prof = data.get("risk_profile", "MODERATE")
     years = int(data.get("years", 5))

@@ -1231,6 +1231,36 @@
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run();
   })();
 
+  // Shared UI kit (badges, P&L cell, page states) on every page; paper banner + SEBI line on trading/AI pages
+  (function loadUiKit() {
+    if (!document.querySelector('link[href^="fg-ui.css"]')) {
+      const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'fg-ui.css?v=2'; document.head.appendChild(l);
+    }
+    if (!window.FGUI && !document.querySelector('script[src^="fg-ui.js"]')) {
+      const sc = document.createElement('script'); sc.src = 'fg-ui.js?v=6'; document.head.appendChild(sc);
+    }
+    const page = (location.pathname.split('/').pop() || 'index.html').replace(/\.html$/, '');
+    const TRADING = ['desk', 'options', 'today-options', 'trades', 'portfolio', 'ai-auto-paper-trading', 'strategy', 'stock', 'fingroww_trading_intelligence_NSE', 'screener'];
+    const ADVISORY = TRADING.concat(['ai-agents', 'backtest', 'journal', 'accuracy', 'market-pulse']);
+    function run() {
+      if (TRADING.indexOf(page) >= 0 && !document.querySelector('.fg-paper-banner')) {
+        const b = document.createElement('div');
+        b.className = 'fg-paper-banner'; b.setAttribute('role', 'note');
+        b.textContent = 'Paper trading: virtual money, no real orders are placed';
+        const nav = document.querySelector('header, nav');
+        if (nav && nav.parentNode) nav.parentNode.insertBefore(b, nav.nextSibling); else document.body.insertBefore(b, document.body.firstChild);
+      }
+      if (ADVISORY.indexOf(page) >= 0 && !document.querySelector('.fg-disclaimer')) {
+        const f = document.getElementById('mainFooter') || document.querySelector('.site-footer');
+        const d = document.createElement('p');
+        d.className = 'fg-disclaimer'; d.style.textAlign = 'center';
+        d.innerHTML = 'Educational only. Not investment advice. FinGroww is not a SEBI-registered adviser. <a href="disclaimer.html">Read the full disclaimer</a>';
+        if (f) f.insertBefore(d, f.firstChild); else document.body.appendChild(d);
+      }
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run();
+  })();
+
   // Shared market-status helper: LIVE / DELAYED / CLOSED from the feed's own metadata + IST hours
   window.FGMarketStatus = window.FGMarketStatus || (function () {
     function istParts() {
@@ -1403,13 +1433,14 @@
     dock.className = 'fg-mobile-dock';
     dock.setAttribute('aria-label', 'Mobile Quick Navigation');
     const dockItems = [
-      { slug: 'index', url: 'index.html', icon: 'fa-house', label: 'Home' },
-      { slug: 'today-options', url: 'today-options.html', icon: 'fa-bolt', label: 'Options' },
-      { slug: 'ai-auto-paper-trading', url: 'ai-auto-paper-trading.html', icon: 'fa-robot', label: 'Auto AI' },
-      { slug: 'journal', url: 'journal.html', icon: 'fa-book', label: 'Journal' },
-      { slug: 'dashboard', url: 'dashboard.html', icon: 'fa-gauge', label: 'Account' },
+      { url: 'desk.html', icon: 'fa-house', label: 'Home', pages: ['desk', 'dashboard', 'index'] },
+      { url: 'market-pulse.html', icon: 'fa-chart-line', label: 'Markets', pages: ['market-pulse', 'options', 'today-options', 'screener', 'stock', 'trades'] },
+      { url: 'portfolio.html', icon: 'fa-right-left', label: 'Trade', pages: ['portfolio', 'ai-auto-paper-trading', 'fingroww_trading_intelligence_NSE'] },
+      { url: 'strategy.html', icon: 'fa-graduation-cap', label: 'Learn', pages: ['strategy', 'backtest', 'journal', 'accuracy', 'ai-agents'] },
+      { url: 'auth.html', icon: 'fa-user', label: 'Account', pages: ['auth'] },
     ];
-    dock.innerHTML = dockItems.map(it => `<a href="${it.url}" class="${curSlug === it.slug ? 'active' : ''}"><i class="fa-solid ${it.icon}"></i><span>${it.label}</span></a>`).join('');
+
+    dock.innerHTML = dockItems.map(it => `<a href="${it.url}" class="${it.pages.indexOf(curSlug) >= 0 ? 'active' : ''}"><i class="fa-solid ${it.icon}"></i><span>${it.label}</span></a>`).join('');
     document.body.appendChild(dock);
 
     window.addEventListener('scroll', () => {

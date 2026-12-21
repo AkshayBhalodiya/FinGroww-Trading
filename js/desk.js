@@ -85,10 +85,17 @@
     }
 
     // feed
-    var logs = (s.logs || []).slice(0, 12);
-    $('dkFeed').innerHTML = logs.length ? logs.map(function (l) {
-      var tm = String(l.timestamp || '').slice(11, 16);
-      return '<li><time>' + esc(tm) + '</time><span><span class="k">' + esc(String(l.type || '').replace(/_/g, ' ')) + '</span>' + esc(l.message || '') + '</span></li>';
+    // Group identical consecutive lines ("Config updated x4") so repeats do not flood the feed
+    var grouped = [];
+    (s.logs || []).forEach(function (l) {
+      var key = String(l.type || '') + '|' + String(l.message || '');
+      var last = grouped[grouped.length - 1];
+      if (last && last.key === key) last.n++; else grouped.push({ key: key, l: l, n: 1 });
+    });
+    var logs = grouped.slice(0, 12);
+    $('dkFeed').innerHTML = logs.length ? logs.map(function (g) {
+      var l = g.l, tm = String(l.timestamp || '').slice(11, 16);
+      return '<li><time>' + esc(tm) + '</time><span><span class="k">' + esc(String(l.type || '').replace(/_/g, ' ')) + '</span>' + esc(l.message || '') + (g.n > 1 ? ' <small>(repeated ' + g.n + ' times)</small>' : '') + '</span></li>';
     }).join('') : '<li><span>No activity yet. When you start AI paper trading, every scan, entry, exit and skipped setup is listed here with the reason.</span></li>';
   }
 

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FinGroww UI kit</title>
+<link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="fg-ui.css">
+<style>body{background:var(--bg-base);color:var(--text-main);font-family:var(--font-sans);margin:0;padding:24px;max-width:960px;margin-inline:auto}
+section{background:var(--bg-card);border:1px solid var(--border-card);border-radius:var(--radius-lg);padding:16px;margin:16px 0}
+h2{font-size:16px;margin:0 0 12px}.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}</style></head>
+<body>
+<div class="fg-paper-banner">Paper trading: virtual money</div>
+<h1>FinGroww UI kit</h1>
+<p class="fg-disclaimer">Educational only. Not investment advice. FinGroww is not a SEBI-registered adviser.</p>
+<div class="row"><button class="fg-btn" id="themeBtn" type="button">Switch light / dark</button></div>
+<section><h2>Data badges</h2><div class="row" id="b"></div></section>
+<section><h2>Profit and loss (sign + arrow + colour)</h2><div class="row" id="p"></div></section>
+<section><h2>Buttons</h2><div class="row"><button class="fg-btn primary">Buy 1 lot (paper)</button><button class="fg-btn">Cancel</button><button class="fg-btn danger">Exit all</button><button class="fg-btn" disabled>Disabled</button></div></section>
+<section><h2>Loading</h2><div id="s"></div></section>
+<section><h2>Empty</h2><div id="e"></div></section>
+<section><h2>Error</h2><div id="r"></div></section>
+<section><h2>Stale</h2><div id="t"></div></section>
+<script src="fg-ui.js"></script>
+<script>
+const $=(i)=>document.getElementById(i), n=Date.now();
+$('b').innerHTML=[FGUI.badge('live','NSE',n),FGUI.badge('delayed','NSE',n),FGUI.badge('stale','NSE',n-300000),FGUI.badge('paper')].join('');
+$('p').innerHTML=[FGUI.pnl(12450.5,1.24),FGUI.pnl(-3200,-0.8),FGUI.pnl(0)].join('');
+$('s').innerHTML=FGUI.skeleton(3);
+$('e').innerHTML=FGUI.empty('No positions yet','Place a paper trade to see it here.','Open option chain','options.html');
+$('r').innerHTML=FGUI.error('Quotes did not load. Check your connection.','retryDemo');
+$('t').innerHTML=FGUI.stale('NSE',n-300000);
+$('themeBtn').onclick=()=>{const h=document.documentElement;h.setAttribute('data-theme',h.getAttribute('data-theme')==='dark'?'light':'dark')};
+</script></body></html>

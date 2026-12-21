@@ -183,6 +183,7 @@
   </section>
 
   <section class="mp-card" style="margin-bottom:14px" aria-labelledby="sbPH"><h2 id="sbPH">Profit or loss by price</h2>
+    <label style="font-size:12px;color:var(--text-muted)">Chart range around spot <select id="sbRange" aria-label="Chart range" style="margin-left:6px"><option value="0.05" selected>±5%</option><option value="0.10">±10%</option><option value="0.15">±15%</option></select></label>
     <div id="sbChart"></div>
     <p class="mp-note" style="margin:8px 0 0"><span style="color:#17243B">&#9644;</span> At expiry &nbsp; <span style="color:#d97706">&#9644;</span> Today (model estimate) &nbsp; <span style="color:#64748b">&#9644;</span> Current price</p></section>
 
@@ -325,7 +326,7 @@
     if (legs.some((l) => !(num(l.prem) > 0))) warn.push('A leg has zero premium: enter the price you would really pay or receive.');
     $('sbWarn').textContent = warn.join(' ');
     if (!legs.length) { $('sbChart').innerHTML = '<span class="mp-empty">Add legs to see the payoff.</span>'; $('sbSum').innerHTML = ''; $('sbStress').innerHTML = ''; return; }
-    const ks = legs.map((l) => l.strike), lo = Math.min(sp * 0.85, Math.min.apply(null, ks) * 0.97), hi = Math.max(sp * 1.15, Math.max.apply(null, ks) * 1.03), N = 160;
+    const ks = legs.map((l) => l.strike), RG = parseFloat((document.getElementById('sbRange') || {}).value) || 0.05, lo = Math.min(sp * (1 - RG), Math.min.apply(null, ks) * 0.99), hi = Math.max(sp * (1 + RG), Math.max.apply(null, ks) * 1.01), N = 160;
     const xs = [], ye = [], yt = [];
     for (let i = 0; i <= N; i++) { const S = lo + (hi - lo) * i / N; xs.push(S); ye.push(payoffAt(S, false)); yt.push(payoffAt(S, true)); }
     const hasT = yt.every((v) => v != null);
@@ -366,6 +367,7 @@
   $('sbSym').addEventListener('change', () => loadChain(false));
   $('sbExp').addEventListener('change', () => loadChain(true));
   $('sbTpl').addEventListener('change', applyTpl);
+  $('sbRange').addEventListener('change', calc);
   $('sbAdd').addEventListener('click', () => { if (!oc) return; const s = strikes(), k = s[atmIdx()]; legs.push({ side: 'B', type: 'CE', strike: k, lots: 1, prem: ltp(k, 'CE') }); drawLegs(); calc(); });
   $('sbLegs').addEventListener('change', (e) => {
     const r = e.target.closest('.sb-row'); if (!r) return; const l = legs[+r.dataset.i], f = e.target.dataset.f; if (!l || !f) return;

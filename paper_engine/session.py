@@ -1346,7 +1346,7 @@ class PaperTradingSession:
                         pos["trailing_label"] = f"📉 Dynamic TSL (₹{dynamic_sl:,.2f})"
                         self._sync_real_broker_sl(pos, dynamic_sl)
 
-            # --- 80%+ Win-Rate Dynamic Breakeven & Profit Lock-In Trailing System ---
+            # --- Dynamic Breakeven & Profit Lock-In Trailing System ---
             target_distance = abs(tp - entry_p) if (tp is not None and tp > 0) else 0.0
             if target_distance > 0:
                 favorable_move = (curr_price - entry_p) if side == "BUY" else (entry_p - curr_price)

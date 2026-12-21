@@ -1,0 +1,52 @@
+/* FinGroww UI kit: shared components built on theme.css tokens (light + dark). */
+.fg-num{font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+.fg-up{color:var(--accent-green)}.fg-down{color:var(--accent-red)}.fg-flat{color:var(--text-muted)}
+
+/* Data badge: LIVE / DELAYED / STALE / PAPER */
+.fg-badge{display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border-radius:var(--radius-pill);font-size:11px;font-weight:700;letter-spacing:.02em;border:1px solid var(--border-card);background:var(--bg-surface);color:var(--text-muted);white-space:nowrap}
+.fg-badge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.fg-badge.live{color:var(--accent-green);background:var(--accent-green-dim);border-color:transparent}
+.fg-badge.delayed{color:var(--accent-gold-ink);background:var(--accent-gold-dim);border-color:transparent}
+.fg-badge.stale{color:var(--accent-red);background:var(--accent-red-dim);border-color:transparent}
+.fg-badge.paper{color:var(--text-main);background:var(--accent-gold-dim);border-color:var(--accent-gold)}
+.fg-badge.paper::before{display:none}
+.fg-badge small{font-weight:500;opacity:.85}
+
+/* Price and P&L cells: sign + arrow, so colour is never the only signal */
+.fg-pnl{display:inline-flex;align-items:baseline;gap:4px;font-weight:700;font-variant-numeric:tabular-nums}
+.fg-pnl .arr{font-size:.8em}
+.fg-tick-up{animation:fgTickUp .3s ease-out}.fg-tick-down{animation:fgTickDown .3s ease-out}
+@keyframes fgTickUp{from{background:var(--accent-green-dim)}to{background:transparent}}
+@keyframes fgTickDown{from{background:var(--accent-red-dim)}to{background:transparent}}
+
+/* Four states: loading / empty / error / stale */
+.fg-skel{display:block;border-radius:var(--radius-sm);background:linear-gradient(90deg,var(--border-subtle),var(--bg-surface),var(--border-subtle));background-size:200% 100%;animation:fgSkel 1.2s linear infinite;min-height:14px}
+@keyframes fgSkel{to{background-position:-200% 0}}
+.fg-state{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding:28px 16px;border:1px dashed var(--border-card);border-radius:var(--radius-lg);color:var(--text-muted)}
+.fg-state b{color:var(--text-main);font-size:15px}
+.fg-state.error{border-color:var(--accent-red)}
+.fg-state button,.fg-btn{font:inherit;font-weight:700;padding:8px 14px;border-radius:var(--radius-sm);border:1px solid var(--border-card);background:var(--bg-surface);color:var(--text-main);cursor:pointer;min-height:36px}
+.fg-btn.primary{background:var(--accent-gold);color:var(--accent-gold-ink);border-color:var(--accent-gold)}
+.fg-btn.danger{background:var(--accent-red);color:#fff;border-color:var(--accent-red)}
+.fg-btn:disabled{opacity:.5;cursor:not-allowed}
+.fg-paper-banner{display:flex;align-items:center;gap:8px;padding:6px 12px;font-size:12px;font-weight:700;background:var(--accent-gold-dim);color:var(--text-main);border-bottom:1px solid var(--accent-gold)}
+.fg-disclaimer{font-size:12px;color:var(--text-muted);padding:10px 0}
+@media (prefers-reduced-motion:reduce){.fg-skel,.fg-tick-up,.fg-tick-down{animation:none}}
+
+/* Mobile bottom navigation (5 sections) */
+.fg-bnav{display:none}
+@media (max-width:768px){
+  .fg-bnav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:900;background:var(--header-bg,var(--bg-surface));border-top:1px solid var(--border-card);padding-bottom:env(safe-area-inset-bottom)}
+  .fg-bnav a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:52px;font-size:11px;font-weight:600;color:var(--text-muted);text-decoration:none}
+  .fg-bnav a i{font-size:16px}
+  .fg-bnav a.active{color:var(--text-main);box-shadow:inset 0 2px 0 var(--accent-gold)}
+  body.has-bnav{padding-bottom:calc(60px + env(safe-area-inset-bottom))}
+  button,.fg-btn,select,input[type=checkbox]+label{min-height:40px}
+  input,select,textarea{font-size:16px} /* stops iOS zoom on focus */
+  .table-scroll,.table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+}
+/* Accessibility */
+:focus-visible{outline:2px solid var(--accent-gold);outline-offset:2px}
+.fg-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+table td,table th{font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}

@@ -1,5 +1,5 @@
 // FinGroww PWA Service Worker v2.12 (Cache Bust + Preloader Fix)
-const CACHE_NAME = 'fingroww-v3.07';
+const CACHE_NAME = 'fingroww-v3.17';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -9,6 +9,8 @@ const STATIC_ASSETS = [
   '/pricing.html',
   '/theme.css',
   '/theme.js',
+  '/fg-ui.css',
+  '/fg-ui.js',
   '/manifest.json',
   '/favicon.ico',
   '/favicon.png',

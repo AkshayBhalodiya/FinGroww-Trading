@@ -1570,6 +1570,37 @@ function showOptionsToast(msg) {
   }, 4000);
 }
 
+/* Order confirmation: shows entry, stop, target, risk and reward before any paper order is placed */
+function confirmPaperOrder(o) {
+  return new Promise((resolve) => {
+    const risk = Math.abs(o.entry - o.sl), reward = Math.abs(o.tp - o.entry);
+    const rr = risk > 0 ? (reward / risk) : 0;
+    const riskPct = o.entry > 0 ? (risk / o.entry * 100) : 0;
+    const bad = !(o.sl > 0 && o.sl < o.entry) ? 'Stop-loss must be below the entry price for a buy.' : (!(o.tp > o.entry) ? 'Target must be above the entry price for a buy.' : '');
+    const wrap = document.createElement('div');
+    wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-modal', 'true'); wrap.setAttribute('aria-label', 'Confirm paper order');
+    wrap.style.cssText = 'position:fixed;inset:0;z-index:2000;background:rgba(15,23,42,.55);display:flex;align-items:flex-end;justify-content:center;padding:12px';
+    const f = (n) => '\u20b9' + Number(n).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    wrap.innerHTML = '<div style="background:var(--bg-card,#fff);color:var(--text-main);border-radius:14px;padding:18px;width:100%;max-width:420px">' +
+      '<div style="font-weight:800;font-size:16px">Buy 1 lot ' + escHtml(o.title) + ' <span class="fg-badge paper">PAPER</span></div>' +
+      '<table style="width:100%;margin:12px 0;font-variant-numeric:tabular-nums;font-size:14px">' +
+      '<tr><td>Entry</td><td style="text-align:right">' + f(o.entry) + '</td></tr>' +
+      '<tr><td>Stop-loss</td><td style="text-align:right">' + f(o.sl) + ' (\u2212' + riskPct.toFixed(1) + '%)</td></tr>' +
+      '<tr><td>Target</td><td style="text-align:right">' + f(o.tp) + '</td></tr>' +
+      '<tr><td>Risk : reward</td><td style="text-align:right">1 : ' + rr.toFixed(2) + '</td></tr></table>' +
+      '<div style="font-size:12px;color:var(--text-muted)">Lot size, margin and charges are applied by the paper engine when the order fills. Virtual money only.</div>' +
+      (bad ? '<div role="alert" style="color:var(--accent-red);font-weight:700;margin-top:8px">' + bad + '</div>' : '') +
+      '<div style="display:flex;gap:8px;margin-top:14px"><button type="button" class="fg-btn" data-x="no" style="flex:1">Cancel</button>' +
+      '<button type="button" class="fg-btn primary" data-x="yes" style="flex:2"' + (bad ? ' disabled' : '') + '>Buy 1 lot (paper)</button></div></div>';
+    const done = (v) => { document.removeEventListener('keydown', onKey); wrap.remove(); resolve(v); };
+    const onKey = (e) => { if (e.key === 'Escape') done(false); else if (e.key === 'Enter' && !bad) done(true); };
+    wrap.addEventListener('click', (e) => { const x = e.target.getAttribute && e.target.getAttribute('data-x'); if (x) done(x === 'yes'); else if (e.target === wrap) done(false); });
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(wrap);
+    const yes = wrap.querySelector('[data-x="yes"]'); (bad ? wrap.querySelector('[data-x="no"]') : yes).focus();
+  });
+}
+
 async function execute1ClickFromOptions(btnEl) {
   const strikeTitle = $("sigStrikeTitle").textContent || "NIFTY 24700 CE";
   const entryPrice = parseFloat($("sigEntryPrice").textContent) || 150.0;
@@ -1577,6 +1608,8 @@ async function execute1ClickFromOptions(btnEl) {
   const tp = parseFloat($("sigT1").textContent) || (entryPrice * 1.30);
   const currentSymbol = $("symSelect") ? $("symSelect").value : "NIFTY 50";
   const originalText = btnEl ? btnEl.innerHTML : '';
+  const okToPlace = await confirmPaperOrder({ title: strikeTitle, entry: entryPrice, sl, tp });
+  if (!okToPlace) return;
   if (btnEl) {
     btnEl.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Executing Paper Order...';
     btnEl.disabled = true;

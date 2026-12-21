@@ -145,7 +145,7 @@ def get_ai_coach_insights(user_id: str, session_name: str = "") -> Dict[str, Any
             "top_mistakes": [],
             "emotional_leakage_inr": 0.0,
             "recommendations": [
-                "Log your first 3-5 paper trades and journal entries so the AI Coach can analyze your execution discipline and emotional patterns."
+                "Log at least 10 paper trades and journal entries so the AI Coach can analyze your execution discipline and emotional patterns."
             ],
         }
 
@@ -172,7 +172,7 @@ def get_ai_coach_insights(user_id: str, session_name: str = "") -> Dict[str, Any
 
     # Compute discipline score strictly from logged compliance minus penalty for high mistake density
     # A score from one or two entries says nothing, so wait for 5 before showing one.
-    discipline_score = round(max(0.0, min(100.0, rule_compliance_pct - (emotional_trades / max(1, j_count)) * 15.0)), 1) if j_count >= 5 else None
+    discipline_score = round(max(0.0, min(100.0, rule_compliance_pct - (emotional_trades / max(1, j_count)) * 15.0)), 1) if j_count >= 10 else None
 
     recs: List[str] = []
     if j_count > 0 and rule_compliance_pct < 75.0:

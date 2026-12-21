@@ -1360,7 +1360,7 @@ class TestPaperTradingEngine(unittest.TestCase):
 
     def test_27_high_winrate_dynamic_breakeven_and_profit_locking(self):
         """
-        Verifies 80%+ Win-Rate Trailing System:
+        Verifies Trailing System:
         1. When position moves >=45% towards target, SL trails automatically to Breakeven (entry + buffer).
         2. When position moves >=75% towards target, SL trails to lock in +40% profit.
         3. If market reverses after hitting Breakeven, position exits as protected win/scratch rather than a loss.
@@ -1376,7 +1376,7 @@ class TestPaperTradingEngine(unittest.TestCase):
             "entry_price": 1000.0,
             "stop_loss": 980.0,     # Risk = 20 pts
             "target_price": 1040.0, # Target = 40 pts
-            "strategy": "🎯 80%+ Smart Money VWAP & EMA20 Pullback",
+            "strategy": "🎯 Smart Money VWAP & EMA20 Pullback",
             "confidence_score": 92,
         }
         quote_1000 = lambda _s: {"source": "NSE", "lastPrice": 1000.0, "fetched_at": time.time()}
@@ -1413,7 +1413,7 @@ class TestPaperTradingEngine(unittest.TestCase):
     def test_28_auto_trading_picks_pullback_and_protects_across_profiles_and_instruments(self):
         """
         Verifies that during live Auto Paper Trading (engine.tick()):
-        1. 80%+ Smart Money Pullback setups are prioritized over regular breakouts across instruments (Stocks, Options, Futures).
+        1. Smart Money Pullback setups are prioritized over regular breakouts across instruments (Stocks, Options, Futures).
         2. Auto-trading autonomously executes the high-probability pullback trade.
         3. Multi-tier Dynamic Breakeven trailing triggers on subsequent ticks.
         4. Switching profile configuration preserves high-winrate strategy and trailing protections.
@@ -1462,7 +1462,7 @@ class TestPaperTradingEngine(unittest.TestCase):
             f"logs={[l.get('message') for l in self.session.logs[:5]]}",
         )
         pos = self.session.positions[0]
-        self.assertIn("80%+", pos["strategy"])
+        self.assertIn("Smart Money", pos["strategy"])
 
         # Favorable move triggers Dynamic Breakeven Trailing
         tp = pos["target_price"]
@@ -1621,7 +1621,7 @@ class TestPaperTradingEngine(unittest.TestCase):
             "strike": 25300,
             "option_type": "CE",
             "expiry_date": "17-Nov-2099",
-            "strategy": "80%+ Live Option Test",
+            "strategy": "Live Option Test",
         }
         pos, err = self.session.execute_trade(
             setup,

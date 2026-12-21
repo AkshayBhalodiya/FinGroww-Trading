@@ -721,12 +721,12 @@
 
         <div class="edu-card">
           <div class="edu-num">3</div>
-          <div class="edu-title">Profit Lock Rule</div>
+          <div class="edu-title">Trailing Stop Rule</div>
           <div class="edu-desc">
             At 75% target reach, Stop Loss automatically locks in <strong>+40% profit</strong>. You never let a winning trade turn into a painful scratch or loss.
           </div>
           <div class="edu-takeaway">
-            <i class="fa-solid fa-lock" style="color:var(--accent-green);margin-right:5px;"></i><strong>Profit Lock:</strong> Once a trade is near target, the stop is moved up to lock part of the gain. Stops can still be hit, so a locked trade can still lose money.
+            <i class="fa-solid fa-lock" style="color:var(--accent-green);margin-right:5px;"></i><strong>Trailing stop:</strong> Once a trade is near target, the stop is moved up to lock part of the gain. Stops can still be hit, so a locked trade can still lose money.
           </div>
         </div>
       </div>
@@ -1149,7 +1149,7 @@
           reasonLabel = "🛡️ Breakeven Protected";
         } else if (t.exit_reason === "TRAILING_STOP_PROFIT_HIT") {
           tagClass = "tag-lock";
-          reasonLabel = "🔒 +40% Profit Lock";
+          reasonLabel = "🔒 +40% Trailing Stop";
         } else if (t.exit_reason === "TARGET_HIT") {
           tagClass = "tag-win";
           reasonLabel = "🎯 Target Hit (+1.85R)";

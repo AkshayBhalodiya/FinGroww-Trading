@@ -151,7 +151,7 @@ class PositionGuardianAgent:
 
             # 5. Stop-Loss Triggered
             if curr <= pos["stop_loss"]:
-                reason = "TRAILING_SL_HIT (PROFIT LOCKED)" if pos["stop_loss"] >= entry else "INITIAL_SL_HIT"
+                reason = "TRAILING_SL_HIT (TRAILING STOP)" if pos["stop_loss"] >= entry else "INITIAL_SL_HIT"
                 logger.info(f"[{self.name}] SL hit @ ₹{curr:.2f} <= ₹{pos['stop_loss']:.2f}. Closing position.")
                 to_close.append((pos_id, reason, curr))
 
