@@ -86,6 +86,7 @@ window.FGUI.getJson = async function (url, opts) {
   ];
   function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
   function checklist() {
+    return; // the Desk already has its own getting-started checklist
     if (LS.getItem('fg_checklist_hidden') || document.getElementById('fgChecklist')) return;
     const host = document.querySelector('main') || document.querySelector('.container') || document.body;
     const box = document.createElement('section');
@@ -100,6 +101,15 @@ window.FGUI.getJson = async function (url, opts) {
   }
   function start() {
     if (!loggedIn() || LS.getItem('fg_onboarded')) { if (loggedIn()) checklist(); return; }
+    var host = location.hostname || '';
+    var base = (host === '127.0.0.1' || host === 'localhost') ? (location.port === '8787' ? '' : 'http://127.0.0.1:8787') : (host.indexOf('vercel.app') >= 0 ? '' : 'https://fin-groww-trading.vercel.app');
+    var req = (window.FinGrowwApi && window.FinGrowwApi.fetch) ? window.FinGrowwApi.fetch('/api/paper/session/state', { headers: { Authorization: 'Bearer ' + LS.getItem('fg_access_token') } })
+      : fetch(base + '/api/paper/session/state', { headers: { Authorization: 'Bearer ' + LS.getItem('fg_access_token') } }).then(function (r) { return r.json(); });
+    req.then(function (st) {
+      var used = st && ((st.active_positions || []).length || (st.closed_trades || []).length);
+      if (used) { LS.setItem('fg_onboarded', '1'); checklist(); } else show();
+    }).catch(show);
+    function show() {
     const prefs = {}; let i = 0;
     const wrap = document.createElement('div');
     wrap.setAttribute('role', 'dialog'); wrap.setAttribute('aria-modal', 'true'); wrap.setAttribute('aria-label', 'Set up FinGroww');
@@ -110,7 +120,7 @@ window.FGUI.getJson = async function (url, opts) {
     }
     function paint() {
       const st = STEPS[i];
-      wrap.innerHTML = '<div style="background:var(--bg-card,#fff);color:var(--text-main);border-radius:14px;padding:20px;width:100%;max-width:440px">' +
+      wrap.innerHTML = '<div style="background:var(--bg-card,#fff);color:var(--text-main);border-radius:22px;padding:22px;width:100%;max-width:440px;font-family:inherit;box-shadow:0 24px 60px rgba(15,23,42,.25)">' +
         '<div style="font-size:12px;color:var(--text-muted)">Step ' + (i + 1) + ' of ' + STEPS.length + '</div>' +
         '<h2 style="margin:6px 0 4px;font-size:18px">' + esc(st.q) + '</h2>' + (st.note ? '<div style="font-size:12px;color:var(--text-muted)">' + esc(st.note) + '</div>' : '') +
         '<div style="display:grid;gap:8px;margin:12px 0">' + st.opts.map((o) => '<button type="button" class="fg-btn" data-v="' + o[0] + '" style="text-align:left">' + esc(o[1]) + '</button>').join('') + '</div>' +
@@ -122,6 +132,7 @@ window.FGUI.getJson = async function (url, opts) {
       };
     }
     document.body.appendChild(wrap); paint();
+    }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
@@ -182,7 +193,7 @@ window.FGUI.getJson = async function (url, opts) {
     gu: { paper: 'પેપર ટ્રેડિંગ: વર્ચ્યુઅલ પૈસા, કોઈ વાસ્તવિક ઓર્ડર મુકાતો નથી', disc: 'ફક્ત શિક્ષણ માટે. આ રોકાણ સલાહ નથી. FinGroww SEBI-નોંધાયેલ સલાહકાર નથી.', discLink: 'પૂરો ડિસ્ક્લેમર વાંચો',
       home: 'હોમ', markets: 'બજાર', trade: 'ટ્રેડ', learn: 'શીખો', account: 'ખાતું', skip: 'સેટઅપ છોડો', started: 'શરૂઆત કરો', hide: 'છુપાવો', lang: 'ભાષા' },
   };
-  const get = () => { try { return localStorage.getItem('fg_lang') || 'en'; } catch (_) { return 'en'; } };
+  const get = () => 'en'; // language switch is hidden for now; strings stay in the dictionary below
   window.FGUI.lang = get;
   window.FGUI.t = (k) => (D[get()] && D[get()][k]) || D.en[k] || k;
   window.FGUI.setLang = (l) => { if (!D[l]) return; try { localStorage.setItem('fg_lang', l); } catch (_) {} location.reload(); };
@@ -192,7 +203,7 @@ window.FGUI.getJson = async function (url, opts) {
     const d = document.querySelector('.fg-disclaimer'); if (d) d.innerHTML = t('disc') + ' <a href="disclaimer.html">' + t('discLink') + '</a>';
     const keys = ['home', 'markets', 'trade', 'learn', 'account'];
     document.querySelectorAll('.fg-mobile-dock a span').forEach((sp, i) => { if (keys[i]) sp.textContent = t(keys[i]); });
-    if (!document.getElementById('fgLang')) {
+    if (false && !document.getElementById('fgLang')) {
       const sel = document.createElement('select');
       sel.id = 'fgLang'; sel.setAttribute('aria-label', t('lang'));
       sel.style.cssText = 'position:fixed;left:8px;bottom:64px;z-index:850;font-size:12px;padding:2px 4px;border-radius:8px;border:1px solid var(--border-card);background:var(--bg-surface);color:var(--text-main);opacity:.85';

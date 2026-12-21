@@ -17,24 +17,24 @@
   var sec = document.createElement('section');
   sec.className = 'dk-sec'; sec.setAttribute('aria-labelledby', 'dkWlH');
   sec.innerHTML = '<h2 id="dkWlH">Watchlist</h2><p class="dk-why">Symbols you follow. Drag a row to reorder. Each price shows its source and time; if no live price is available it says so instead of guessing.</p>' +
-    '<form id="dkWlForm" style="display:flex;gap:8px;margin:8px 0"><input id="dkWlIn" aria-label="Add symbol" placeholder="Add symbol, e.g. TCS" maxlength="30" style="flex:1;padding:8px;border-radius:8px;border:1px solid var(--border-card);background:var(--bg-surface);color:var(--text-main);font-size:16px"><button class="fg-btn primary" type="submit">Add</button></form>' +
-    '<div class="dk-tblw"><table style="width:100%"><thead><tr><th style="text-align:left">Symbol</th><th style="text-align:right">Price</th><th style="text-align:right">Change</th><th></th></tr></thead><tbody id="dkWlBody"></tbody></table></div>';
+    '<form id="dkWlForm" style="display:flex;gap:8px;margin:8px 0"><input id="dkWlIn" aria-label="Add symbol" placeholder="Add symbol, e.g. TCS" maxlength="30" style="flex:1;padding:10px 16px;border-radius:999px;border:1px solid var(--border-subtle);background:var(--bg-surface);color:var(--text-main);font-size:16px"><button class="fg-btn primary" type="submit">Add</button></form>' +
+    '<div class="dk-tblw"><table class="dk-tbl"><thead><tr><th>Symbol</th><th class="n">Price</th><th class="n">Change</th><th></th></tr></thead><tbody id="dkWlBody"></tbody></table></div>';
   var anchor = document.getElementById('dkKpiH');
   var host2 = anchor && anchor.closest('section');
   if (host2 && host2.parentNode) host2.parentNode.insertBefore(sec, host2); else document.body.appendChild(sec);
 
   function paint() {
     var body = document.getElementById('dkWlBody');
-    if (!list.length) { body.innerHTML = '<tr><td colspan="4">Your watchlist is empty. Add a symbol above.</td></tr>'; return; }
+    if (!list.length) { body.innerHTML = '<tr><td colspan="4" style="padding:16px">Your watchlist is empty. Add a symbol above.</td></tr>'; return; }
     body.innerHTML = list.map(function (sym, i) {
       var q = quotes[sym], price = '<span class="fg-skel" style="width:70px;display:inline-block"></span>', chg = '';
       if (q === null) { price = '<span title="No live price right now">No live price</span>'; }
       else if (q) {
         var p = Number(q.lastPrice), c = Number(q.change != null ? q.change : q.pChange), pc = Number(q.pChange != null ? q.pChange : q.changePercent);
-        price = (window.FGUI ? FGUI.inr(p) : p) + '<br><small style="color:var(--text-muted)">' + esc(q.source || 'live') + ' · ' + (window.FGUI ? FGUI.istTime() : '') + ' IST</small>';
-        if (!isNaN(pc)) chg = window.FGUI ? FGUI.pnl(isNaN(c) ? pc : c, pc) : String(pc);
+        price = (window.FGUI ? FGUI.inr(p) : p) + '<small>' + esc(q.source || 'live') + ' · ' + (window.FGUI ? FGUI.istTime() : '') + ' IST</small>';
+        if (!isNaN(pc)) chg = '<span class="' + (pc > 0 ? 'up' : pc < 0 ? 'dn' : '') + '"><b>' + (pc > 0 ? '\u25B2 +' : pc < 0 ? '\u25BC \u2212' : '') + Math.abs(pc).toFixed(2) + '%</b>' + (isNaN(c) ? '' : '<small>' + (c > 0 ? '+' : c < 0 ? '\u2212' : '') + FGUI.inr(Math.abs(c)) + '</small>') + '</span>';
       }
-      return '<tr draggable="true" data-i="' + i + '"><td>' + esc(sym) + '</td><td style="text-align:right">' + price + '</td><td style="text-align:right">' + chg + '</td><td><button class="fg-btn" data-rm="' + i + '" aria-label="Remove ' + esc(sym) + '">&times;</button></td></tr>';
+      return '<tr draggable="true" data-i="' + i + '"><td><b>' + esc(sym) + '</b></td><td class="n">' + price + '</td><td class="n">' + chg + '</td><td class="n"><button class="fg-btn" data-rm="' + i + '" aria-label="Remove ' + esc(sym) + '">&times;</button></td></tr>';
     }).join('');
   }
   function refresh() {
