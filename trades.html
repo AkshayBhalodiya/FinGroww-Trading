@@ -719,7 +719,7 @@ function render() {
 function paintStatus(shown) {
   const st = $('rtStatus'); if (!st) return;
   const ago = S.fetchedAt ? Math.max(0, Math.round((Date.now() - S.fetchedAt) / 1000)) : null;
-  st.textContent = (ago == null ? 'Loading…' : 'Updated ' + (ago < 5 ? 'just now' : ago + 's ago') + ' · refreshes every 60s') + (S.all.length ? ' · showing ' + (shown == null ? visible().length : shown) + ' of ' + S.all.length : '');
+  st.textContent = (ago == null ? 'Loading…' : 'Updated ' + (ago < 5 ? 'just now' : ago + 's ago') + ' · refreshes every 60s') + (S.all.length && S.all[0].data_source ? ' · Source: ' + S.all[0].data_source : '') + (S.all.length ? ' · showing ' + (shown == null ? visible().length : shown) + ' of ' + S.all.length : '');
 }
 
 function clearFilters() {
