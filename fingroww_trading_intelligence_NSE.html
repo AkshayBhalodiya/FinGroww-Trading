@@ -805,15 +805,14 @@ td b{font-family:var(--font-mono)}
           <div class="skill-box-head">
             <div>
               <div class="skill-box-title">🔭 Indian Market Universe Scanner (NSE Equities & Indices)</div>
-              <div style="font-size:11px;color:var(--muted);margin-top:2px;">Scans charts for ORB (15m), 20D Breakouts, Bull Flags, 20 EMA Reclaims & RSI Oversold Bounces</div>
+              <div style="font-size:11px;color:var(--muted);margin-top:2px;">Reads live quotes: stocks near their day high or low, and strong moves of 1.5% or more. Not a prediction.</div>
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
               <button type="button" class="chip active" onclick="filterScannerSetups('all', this)">All Setups</button>
-              <button type="button" class="chip" onclick="filterScannerSetups('orb', this)"><i class="fa-solid fa-bolt"></i> ORB (15m)</button>
-              <button type="button" class="chip" onclick="filterScannerSetups('breakout_20d', this)"><i class="fa-solid fa-arrow-trend-up"></i> 20D High</button>
-              <button type="button" class="chip" onclick="filterScannerSetups('bull_flag', this)"><i class="fa-solid fa-flag"></i> Bull Flag</button>
-              <button type="button" class="chip" onclick="filterScannerSetups('reclaim_ma20', this)"><i class="fa-solid fa-chart-line"></i> 20 EMA Reclaim</button>
-              <button type="button" class="chip" onclick="filterScannerSetups('oversold_bounce', this)"><i class="fa-solid fa-wave-square"></i> RSI Bounce</button>
+              <button type="button" class="chip" onclick="filterScannerSetups('day_high', this)"><i class="fa-solid fa-arrow-trend-up"></i> Near day high</button>
+              <button type="button" class="chip" onclick="filterScannerSetups('day_low', this)"><i class="fa-solid fa-arrow-trend-down"></i> Near day low</button>
+              <button type="button" class="chip" onclick="filterScannerSetups('strong_up', this)"><i class="fa-solid fa-caret-up"></i> Strong up</button>
+              <button type="button" class="chip" onclick="filterScannerSetups('strong_down', this)"><i class="fa-solid fa-caret-down"></i> Strong down</button>
             </div>
           </div>
           <div class="tablewrap" style="max-height:360px;overflow-y:auto;">
@@ -825,8 +824,8 @@ td b{font-family:var(--font-mono)}
                   <th>LTP ₹</th>
                   <th>Chg %</th>
                   <th>Setup Detected</th>
-                  <th>RVOL</th>
-                  <th>Confidence</th>
+                  <th>Source</th>
+                  <th>Move strength</th>
                   <th>Action</th>
                 </tr>
               </thead>
@@ -2975,10 +2974,10 @@ function renderScannerTable(results) {
       <td class="mono">₹${Number(item.price).toFixed(2)}</td>
       <td class="mono" style="color:${item.pChange >= 0 ? 'var(--green)' : 'var(--red)'};">${item.pChange >= 0 ? '+' : ''}${item.pChange}%</td>
       <td>
-        <span class="skill-badge" style="background:rgba(213, 166, 74, .14);color:var(--gold);border-color:rgba(213, 166, 74, .35);font-size:9px;">${item.setup.toUpperCase()}</span>
-        <div style="font-size:10px;color:var(--muted);margin-top:2px;">${item.setup_desc}</div>
+        <span class="skill-badge" style="background:rgba(213, 166, 74, .14);color:var(--gold);border-color:rgba(213, 166, 74, .35);font-size:9px;">${escHtml(item.setup_label || item.setup)}</span>
+        <div style="font-size:10px;color:var(--muted);margin-top:2px;">${escHtml(item.setup_desc)}</div>
       </td>
-      <td class="mono">${item.rvol}x</td>
+      <td class="mono" style="font-size:10px;color:var(--muted)">${escHtml(item.source || "live")}</td>
       <td><b style="color:var(--green)">${item.confidence}%</b></td>
       <td>
         <button type="button" class="chip" style="font-size:10px;padding:3px 8px;background:rgba(213, 166, 74, .15);color:var(--blue);border-color:rgba(213, 166, 74, .3);" onclick="selectScannedStock('${item.symbol}')">
@@ -3207,6 +3206,12 @@ function renderAlerts(alerts) {
 }
 
 function renderAnalyst(analyst) {
+  if (analyst && analyst.available === false) {
+    ["anaRevGrowth", "anaEbitda", "anaNetMargin", "anaPe"].forEach(id => { if ($(id)) $(id).textContent = "—"; });
+    if ($("analystRatingBadge")) $("analystRatingBadge").textContent = "Not available";
+    if ($("anaVerdictText")) $("anaVerdictText").textContent = analyst.message || "";
+    return;
+  }
   if (!analyst || !analyst.metrics) return;
   const m = analyst.metrics;
   if ($("anaRevGrowth")) $("anaRevGrowth").textContent = (m.rev_growth_yoy >= 0 ? '+' : '') + m.rev_growth_yoy + "%";
@@ -3219,6 +3224,10 @@ function renderAnalyst(analyst) {
 
 function renderNews(news) {
   const container = $("newsItemsList");
+  if (container && news && news.available === false) {
+    container.innerHTML = `<div style="font-size:12px;color:var(--muted);padding:10px;">${escHtml(news.message || "News is not available.")}</div>`;
+    return;
+  }
   if (!container || !news || !news.items) return;
   container.innerHTML = news.items.map(n => `
     <div style="background:var(--panel2);border:1px solid var(--line2);border-radius:var(--radius-sm);padding:10px;">
@@ -3233,6 +3242,13 @@ function renderNews(news) {
 
 function renderInstitutional(inst) {
   if (!inst) return;
+  if (inst.available === false) {
+    ["instFiiCash", "instDiiCash", "instFiiFutures"].forEach(id => { if ($(id)) $(id).textContent = "—"; });
+    const note = `<tr><td colspan="4" style="font-size:12px;color:var(--muted);">${escHtml(inst.message || "Not available.")}</td></tr>`;
+    if ($("blockDealsBody")) $("blockDealsBody").innerHTML = note;
+    if ($("sastDisclosuresBody")) $("sastDisclosuresBody").innerHTML = note;
+    return;
+  }
   if ($("instFiiCash")) $("instFiiCash").textContent = (inst.fii_net_cash_inr_crores >= 0 ? '+₹' : '-₹') + Math.abs(inst.fii_net_cash_inr_crores).toFixed(2) + " Cr";
   if ($("instDiiCash")) $("instDiiCash").textContent = (inst.dii_net_cash_inr_crores >= 0 ? '+₹' : '-₹') + Math.abs(inst.dii_net_cash_inr_crores).toFixed(2) + " Cr";
   if ($("instFiiFutures")) $("instFiiFutures").textContent = inst.fii_index_futures_oi_long_pct + "%";

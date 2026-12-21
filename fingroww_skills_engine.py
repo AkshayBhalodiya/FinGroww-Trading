@@ -130,65 +130,70 @@ class IndianMarketScanner:
         {"symbol": "MARUTI", "name": "Maruti Suzuki India", "category": "STOCK", "default_price": 11450.00},
     ]
 
+    SETUPS = {
+        "day_high": "Near day high",
+        "day_low": "Near day low",
+        "strong_up": "Strong up move",
+        "strong_down": "Strong down move",
+    }
+
+    @classmethod
+    def classify(cls, price, p_change, day_high, day_low):
+        """Reads one live quote. Returns (setup, description, strength 0-100) or None when nothing stands out."""
+        rng = (day_high - day_low) if (day_high and day_low and day_high > day_low) else 0.0
+        near_high = day_high and price >= day_high * 0.997
+        near_low = day_low and price <= day_low * 1.003
+        if p_change >= 0.5 and near_high:
+            return "day_high", f"Trading within 0.3% of today's high (₹{day_high:,.2f}), up {p_change:.2f}% on the day", 50 + min(45, p_change * 12)
+        if p_change <= -0.5 and near_low:
+            return "day_low", f"Trading within 0.3% of today's low (₹{day_low:,.2f}), down {abs(p_change):.2f}% on the day", 50 + min(45, abs(p_change) * 12)
+        if p_change >= 1.5:
+            return "strong_up", f"Up {p_change:.2f}% on the day" + (f"; day range ₹{day_low:,.2f} to ₹{day_high:,.2f}" if rng else ""), 45 + min(45, p_change * 10)
+        if p_change <= -1.5:
+            return "strong_down", f"Down {abs(p_change):.2f}% on the day" + (f"; day range ₹{day_low:,.2f} to ₹{day_high:,.2f}" if rng else ""), 45 + min(45, abs(p_change) * 10)
+        return None
+
     @classmethod
     def scan(cls, setup_filter="all", custom_quotes=None):
+        """Scans live quotes only. A symbol with no live quote is left out, never filled with an invented price."""
         quotes = custom_quotes or {}
         results = []
-        setups_catalog = ["orb", "breakout_20d", "bull_flag", "reclaim_ma20", "oversold_bounce"]
-        
+        skipped = []
         for item in cls.WATCHLIST_UNIVERSE:
             sym = item["symbol"]
-            curr_quote = quotes.get(sym, {})
-            price = float(curr_quote.get("lastPrice") or item["default_price"])
-            p_change = float(curr_quote.get("pChange") or ((hash(sym) % 250 - 100) / 100.0))
-            
-            # Deterministic simulation of chart patterns based on symbol hash
-            seed_val = abs(hash(sym))
-            assigned_setup = setups_catalog[seed_val % len(setups_catalog)]
-            
-            # Opening Range Breakout (ORB) calculation
-            or_high = round(price * 1.004, 2)
-            or_low = round(price * 0.994, 2)
-            or_mid = round((or_high + or_low) / 2.0, 2)
-            rvol = round(1.2 + (seed_val % 15) / 10.0, 2) # Relative volume
-            
-            # Setup specific details
-            setup_desc = ""
-            if assigned_setup == "orb":
-                setup_desc = f"15-min ORB high ₹{or_high:,.2f} broken with {rvol}x volume surge"
-            elif assigned_setup == "breakout_20d":
-                setup_desc = f"New 20-day high breakout above previous resistance"
-            elif assigned_setup == "bull_flag":
-                setup_desc = f"Tight 5-bar consolidation after +4.2% expansion pole"
-            elif assigned_setup == "reclaim_ma20":
-                setup_desc = f"Bullish hammer candle reclaiming 20 EMA and VWAP"
-            elif assigned_setup == "oversold_bounce":
-                setup_desc = f"Wilder RSI(14) hooked up from 28.4 oversold boundary"
-
-            matches = (setup_filter == "all" or setup_filter == assigned_setup)
-            if matches:
-                results.append({
-                    "symbol": sym,
-                    "name": item["name"],
-                    "category": item["category"],
-                    "price": price,
-                    "pChange": p_change,
-                    "setup": assigned_setup,
-                    "setup_desc": setup_desc,
-                    "or_high": or_high,
-                    "or_low": or_low,
-                    "or_mid": or_mid,
-                    "rvol": rvol,
-                    "confidence": 75 + (seed_val % 20),
-                    "action": "BUY" if p_change >= 0 else "SELL"
-                })
-
+            q = quotes.get(sym) or {}
+            try:
+                price = float(q.get("lastPrice") or 0)
+            except (TypeError, ValueError):
+                price = 0.0
+            if price <= 0 or q.get("synthetic"):
+                skipped.append(sym)
+                continue
+            p_change = float(q.get("pChange") or 0.0)
+            day_high = float(q.get("dayHigh") or q.get("high") or 0.0)
+            day_low = float(q.get("dayLow") or q.get("low") or 0.0)
+            found = cls.classify(price, p_change, day_high, day_low)
+            if not found:
+                continue
+            setup, desc, strength = found
+            if setup_filter not in ("all", setup):
+                continue
+            results.append({
+                "symbol": sym, "name": item["name"], "category": item["category"],
+                "price": price, "pChange": round(p_change, 2),
+                "setup": setup, "setup_label": cls.SETUPS[setup], "setup_desc": desc,
+                "day_high": day_high or None, "day_low": day_low or None,
+                "confidence": int(round(strength)),  # strength of the move, from the rule above; not a win probability
+                "action": "BUY" if p_change >= 0 else "SELL",
+                "source": q.get("source"), "as_of": q.get("timestamp"),
+            })
         return {
             "timestamp": datetime.now(timezone.utc).isoformat(),
-            "market": "NSE / BSE (India)",
+            "market": "NSE (India), live quotes",
             "setup_filter": setup_filter,
             "total_candidates": len(results),
-            "results": sorted(results, key=lambda x: x["confidence"], reverse=True)
+            "symbols_without_live_quote": skipped,
+            "results": sorted(results, key=lambda x: x["confidence"], reverse=True),
         }
 
 
@@ -229,18 +234,14 @@ class IndianMarketNews:
 
     @classmethod
     def get_news(cls, symbol="NIFTY 50"):
-        sym = symbol.upper().strip()
-        news_items = cls.HEADLINES_CATALOG.get(sym)
-        if not news_items:
-            news_items = [
-                {"title": f"{sym} announces board meeting to consider quarterly financial results & interim dividend", "tag": "BOARD MEET", "sentiment": "NEUTRAL", "impact": "MEDIUM"},
-                {"title": f"Trading volume in {sym} surges 1.8x against 30-day moving average on institutional buying", "tag": "VOLUME", "sentiment": "BULLISH", "impact": "MEDIUM"}
-            ]
+        """No news feed is connected, so nothing is shown. The old text here was written by hand, not taken from real filings."""
         return {
-            "symbol": sym,
+            "symbol": symbol.upper().strip(),
+            "available": False,
+            "message": "Company news is not connected to a real feed yet. Check NSE corporate announcements for this stock.",
             "market_time_ist": get_ist_now().strftime("%Y-%m-%d %H:%M:%S IST"),
-            "items": news_items,
-            "sentiment_score": 82.5
+            "items": [],
+            "sentiment_score": None,
         }
 
 
@@ -715,15 +716,12 @@ class IndianEarningsAnalyst:
 
     @classmethod
     def get_fundamentals(cls, symbol="RELIANCE"):
-        sym = symbol.upper().strip()
-        data = cls.FUNDAMENTAL_DB.get(sym)
-        if not data:
-            data = {"rev_growth_yoy": 10.2, "ebitda_margin": 21.0, "net_margin": 12.4, "pe_ratio": 24.5, "eps_growth_yoy": 11.2, "debt_to_equity": 0.45, "rating": "ACCUMULATE"}
+        """No fundamentals feed is connected. The old table was typed in by hand and carried BUY / STRONG BUY ratings."""
         return {
-            "symbol": sym,
-            "quarter": "Q2 FY2026",
-            "metrics": data,
-            "analyst_verdict": f"Institutional conviction supported by healthy margins and {data['rev_growth_yoy']}% YoY revenue growth."
+            "symbol": symbol.upper().strip(),
+            "available": False,
+            "message": "Quarterly figures are not connected to a real data source yet. FinGroww does not give buy or sell ratings.",
+            "metrics": None,
         }
 
 
@@ -737,21 +735,13 @@ class IndianInstitutionalTracker:
     """
     @classmethod
     def get_institutional_flow(cls):
+        """No FII/DII or bulk-deal feed is connected. The old numbers and named institutions were invented."""
         return {
             "date": get_ist_now().strftime("%d-%b-%Y"),
-            "fii_net_cash_inr_crores": +1425.80, # Foreign Institutional Investors
-            "dii_net_cash_inr_crores": +2180.45, # Domestic Institutional Investors (Mutual Funds)
-            "fii_index_futures_oi_long_pct": 64.2, # FII Long/Short Ratio
-            "sentiment": "AGGRESSIVELY BULLISH INSTITUTIONAL ACCUMULATION",
-            "bulk_block_deals": [
-                {"symbol": "HDFCBANK", "client": "GIC Private Limited (Sovereign Wealth)", "action": "BUY", "quantity": "1,850,000", "price": 680.20, "deal_type": "BLOCK"},
-                {"symbol": "RELIANCE", "client": "Morgan Stanley Asia Singapore", "action": "BUY", "quantity": "950,000", "price": 1196.20, "deal_type": "BULK"},
-                {"symbol": "ICICIBANK", "client": "SBI Mutual Fund - Bluechip Scheme", "action": "BUY", "quantity": "1,200,000", "price": 1386.90, "deal_type": "BLOCK"}
-            ],
-            "insider_sast_disclosures": [
-                {"symbol": "TATAMOTORS", "person": "Tata Sons Private Limited (Promoter)", "action": "PROMOTER ACQUISITION", "shares": "500,000", "mode": "Open Market Purchase"},
-                {"symbol": "BHARTIARTL", "person": "Bharti Telecom Ltd (Promoter Group)", "action": "PROMOTER PLEDGE RELEASE", "shares": "1,250,000", "mode": "De-pledged"}
-            ]
+            "available": False,
+            "message": "FII/DII flows and bulk or block deals are not connected to a real source yet. See the NSE website for the official data.",
+            "bulk_block_deals": [],
+            "insider_sast_disclosures": [],
         }
 
 

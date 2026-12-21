@@ -52,7 +52,8 @@ def test_market_sector_news_scanner_agents():
 
     ne = NewsEventAgent()
     ne_out = ne.run(AgentInput(trace_id="t1", symbol="TCS"))
-    assert ne_out.status == "OK"
+    # No news feed is connected, so the agent must say so rather than vote on invented headlines.
+    assert ne_out.status == "DEGRADED" and ne_out.decision == "HOLD"
 
     ss = StockScannerAgent(quote_resolver=q_res, universe=["TCS", "RELIANCE"])
     ss_out = ss.run(AgentInput(trace_id="t1"))

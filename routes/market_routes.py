@@ -119,6 +119,8 @@ def quote():
     symbol = srv.normalize_symbol(request.args.get("symbol", "RELIANCE"))
     try:
         data = _resolve_user_broker_quote(request, symbol) or srv.resolve_quote(symbol)
+        if data and data.get("synthetic"):
+            data = None  # a stored reference price is not a quote; never show it as one
         if not data or data.get("lastPrice") is None:
             return jsonify({"error": "No live quote available", "symbol": symbol}), 502
         return jsonify(data)
@@ -184,7 +186,7 @@ def get_market_ticker():
         def _fetch_one(sym):
             try:
                 q = srv.resolve_quote(sym)
-                if q and q.get("lastPrice"):
+                if q and q.get("lastPrice") and not q.get("synthetic"):
                     lp = float(q["lastPrice"])
                     pchg = float(q.get("pChange") or 0.0)
                     chg = float(q.get("change") or (lp * pchg / 100.0) if pchg else 0.0)
@@ -306,7 +308,7 @@ def get_market_movers():
         def _fetch_mover(sym):
             try:
                 q = srv.resolve_quote(sym)
-                if q and q.get("lastPrice"):
+                if q and q.get("lastPrice") and not q.get("synthetic"):
                     lp = float(q["lastPrice"])
                     pchg = float(q.get("pChange") or 0.0)
                     chg = float(q.get("change") or (lp * pchg / 100.0 if pchg else 0.0))

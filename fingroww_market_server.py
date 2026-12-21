@@ -820,7 +820,8 @@ def resolve_quote(symbol):
         if not res:
             fallback_price = DEFAULT_SPOTS.get(symbol, 1000.0)
             res = {
-                "source": "FinGroww Spec Engine (Fallback Close)",
+                "source": "Reference price (not live)",
+                "synthetic": True,
                 "symbol": symbol,
                 "company": symbol,
                 "lastPrice": fallback_price,
@@ -892,7 +893,8 @@ def resolve_paper_quote(symbol):
         spot = DEFAULT_SPOTS.get(norm) or DEFAULT_SPOTS.get(norm.upper()) or 25350.0
         now_ts = time.time()
         quote = {
-            "source": "FinGroww Option Intelligence",
+            "source": "Reference price (not live)",
+            "synthetic": True,
             "symbol": norm,
             "lastPrice": float(spot),
             "change": 0.0,

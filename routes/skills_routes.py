@@ -143,8 +143,10 @@ def skills_paper_order():
     try:
         q = srv.resolve_paper_quote(sym) or {}
         live = float(q.get("lastPrice") or 0)
-        if live > 0:
+        if live > 0 and not q.get("synthetic"):
             entry, price_source = live, "live"
+        elif q.get("synthetic"):
+            return jsonify({"ok": False, "error": "No live price for this symbol right now, so the order was not placed. Try again in a minute."}), 503
     except Exception:
         pass
     shift = entry - ticket_entry

@@ -192,6 +192,16 @@ class NewsEventAgent(BaseTradingAgent):
                 warnings=[f"News feed unavailable: {exc}"],
             )
 
+        if not news_items:
+            # No real news feed is connected, so there is nothing to vote on. Say so instead of guessing.
+            return self.build_output(
+                inp=inp,
+                status="DEGRADED",
+                decision="HOLD",
+                confidence=None,
+                warnings=["No news feed is connected, so this agent has no opinion."],
+            )
+
         pos = 0
         neg = 0
         for n in news_items:
@@ -211,7 +221,7 @@ class NewsEventAgent(BaseTradingAgent):
         ev = [
             EvidenceItem(metric="News Sentiment", value=f"+{pos} / -{neg}", source="IndianMarketNews"),
         ]
-        if fundamentals:
+        if fundamentals and fundamentals.get("available") is not False:
             ev.append(EvidenceItem(metric="Earnings Bias", value=fundamentals.get("bias", "Neutral"), source="IndianEarningsAnalyst"))
 
         return self.build_output(
