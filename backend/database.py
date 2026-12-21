@@ -607,6 +607,24 @@ class DatabaseManager:
                 "created_at": now_iso,
             })
 
+        # Elite Master is added separately so databases seeded before it existed also get it.
+        if not plans.find_one({"plan_code": "elite_master"}):
+            plans.insert_one({
+                "plan_code": "elite_master",
+                "name": "Elite Master",
+                "price_inr": 0,
+                "billing_cycle": "monthly",
+                "features": [
+                    "Everything in Pro Algo Swarm",
+                    "Priority Support",
+                    "Early Access to New Tools",
+                    "Unlimited Virtual Paper Accounts",
+                ],
+                "max_paper_accounts": 25,
+                "is_active": True,
+                "created_at": now_iso,
+            })
+
         # Seed Roles & Permissions
         roles_col = self.collection("roles")
         if roles_col.count_documents({}) == 0:
