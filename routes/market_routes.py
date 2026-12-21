@@ -661,7 +661,15 @@ def get_signals():
             raw_items = [x for x in raw_items if category.lower() in x.get("category", "").lower()]
         items = sorted(raw_items, key=lambda x: x.get("timestamp", 0), reverse=True)[:limit]
 
-    return jsonify({"count": len(items), "signals": items})
+    seen_keys, uniq = set(), []
+    for x in items:
+        k = (x.get("symbol"), x.get("signal_type"), x.get("status"))
+        if k in seen_keys:
+            continue
+        seen_keys.add(k)
+        uniq.append(x)
+    items = uniq
+    return jsonify({"count": len(items), "signals": items, "generated_at": datetime.now(timezone.utc).isoformat()})
 
 
 @market_bp.get("/api/trade-outcomes")

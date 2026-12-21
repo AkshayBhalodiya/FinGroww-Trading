@@ -1830,6 +1830,17 @@ def sync_active_signals_pipeline(force=False):
         if s.get("status") == "ACTIVE" and s.get("timestamp", 0) < cutoff_24h:
             s["status"] = "EXPIRED"
 
+    # Retire the old invented option "scalps" (fixed scores, made-up premiums) left in the database
+    legacy = {"status": "ACTIVE", "strategy_version": "11-Skill Quant v7.5"}
+    if mongo_db is not None:
+        try:
+            mongo_db["signals"].update_many(legacy, {"$set": {"status": "EXPIRED", "closed_at": datetime.now(timezone.utc).isoformat()}})
+        except Exception:
+            pass
+    for s in local_datastore.get("signals", []):
+        if s.get("status") == "ACTIVE" and s.get("strategy_version") == "11-Skill Quant v7.5":
+            s["status"] = "EXPIRED"
+
     # 2. Query current ACTIVE signals
     active_signals = []
     if mongo_db is not None:
@@ -1858,115 +1869,39 @@ def sync_active_signals_pipeline(force=False):
                 seen_syms.add(sym)
                 is_buy = it.get("action", "BUY") == "BUY"
                 entry = float(it["price"])
-                sl = float(it.get("or_mid") or (round(entry * 0.992, 2) if is_buy else round(entry * 1.008, 2)))
-                risk = abs(entry - sl) or (entry * 0.008)
-                tp1 = round(entry + risk * 1.5, 2) if is_buy else round(entry - risk * 1.5, 2)
-                tp2 = round(entry + risk * 2.5, 2) if is_buy else round(entry - risk * 2.5, 2)
+                # Stop = opposite end of today's range, but never closer than 0.5% (real, not tick-noise)
+                min_gap = entry * 0.005
+                edge = it.get("day_low") if is_buy else it.get("day_high")
+                gap = abs(entry - float(edge)) if edge else 0.0
+                gap = max(gap, min_gap)
+                gap = min(gap, entry * 0.03)
+                sl = round(entry - gap if is_buy else entry + gap, 2)
+                tp1 = round(entry + gap * 1.5 if is_buy else entry - gap * 1.5, 2)
+                tp2 = round(entry + gap * 2.5 if is_buy else entry - gap * 2.5, 2)
 
                 cat = "index" if it.get("category") == "INDEX" else "stocks swing"
                 new_signals.append({
-                    "signal_id": f"SIG-{sym[:4]}-{int(time.time() * 1000) % 100000}",
+                    "signal_id": f"SIG-{sym[:4]}-{int(time.time() * 1000) % 100000}-{len(new_signals)}",
                     "symbol": sym,
                     "name": it.get("name", sym),
                     "category": cat,
                     "kind": it.get("category", "STOCK"),
                     "signal_type": it.get("action", "BUY"),
-                    "setup": it.get("setup", "orb"),
+                    "setup": it.get("setup", "day_high"),
                     "setup_desc": it.get("setup_desc", ""),
                     "entry_price": entry,
                     "stop_loss": sl,
                     "target_1": tp1,
                     "target_2": tp2,
-                    "rvol": it.get("rvol", 1.6),
-                    "confidence_score": it.get("confidence", 85),
+                    "confidence_score": it.get("confidence", 50),
                     "status": "ACTIVE",
-                    "timeframe": "15m",
-                    "strategy_version": "11-Skill Quant v7.5",
-                    "confluence": f"{it.get('setup_desc', '')} • 15:15 IST Square-off Guard",
+                    "timeframe": "intraday",
+                    "strategy_version": "Live move scanner",
+                    "data_source": it.get("source") or "Live quote",
+                    "confluence": "Score = strength of today's move, not a win probability",
                     "created_at": datetime.now(timezone.utc).isoformat(),
                     "timestamp": time.time()
                 })
-
-            # Also generate high-probability Index Option scalps based on live spots
-            nifty_spot = float((resolve_quote("NIFTY 50") or {}).get("lastPrice") or 22749.75)
-            bank_spot = float((resolve_quote("BANK NIFTY") or {}).get("lastPrice") or 53974.90)
-            fin_spot = float((resolve_quote("FINNIFTY") or {}).get("lastPrice") or 24303.75)
-
-            nifty_atm = round(nifty_spot / 50) * 50
-            bank_atm = round(bank_spot / 100) * 100
-            fin_atm = round(fin_spot / 50) * 50
-
-            option_setups = [
-                {
-                    "symbol": f"NIFTY {nifty_atm:,} CE",
-                    "name": "Nifty Weekly Call Option",
-                    "category": "index options",
-                    "kind": "OPTIONS",
-                    "signal_type": "BUY",
-                    "setup": "orb",
-                    "setup_desc": "Supertrend bullish breakout + Session VWAP reclaim + 3.8x Call Volume spike",
-                    "entry_price": round(max(35.0, (nifty_spot - nifty_atm) + 125.0), 2),
-                    "stop_loss": round(max(20.0, ((nifty_spot - nifty_atm) + 125.0) * 0.82), 2),
-                    "target_1": round(((nifty_spot - nifty_atm) + 125.0) * 1.35, 2),
-                    "target_2": round(((nifty_spot - nifty_atm) + 125.0) * 1.65, 2),
-                    "rvol": 3.8,
-                    "confidence_score": 93,
-                    "status": "ACTIVE",
-                    "timeframe": "15m",
-                    "strategy_version": "11-Skill Quant v7.5",
-                    "confluence": "Nifty Supertrend bullish flip + 0.618 Fib Golden Zone support",
-                    "created_at": datetime.now(timezone.utc).isoformat(),
-                    "timestamp": time.time()
-                },
-                {
-                    "symbol": f"BANK NIFTY {bank_atm:,} CE",
-                    "name": "Bank Nifty Weekly Scalp",
-                    "category": "index options",
-                    "kind": "OPTIONS",
-                    "signal_type": "BUY",
-                    "setup": "breakout_20d",
-                    "setup_desc": "HDFC & ICICI bank alignment + Open Interest short covering + MACD expansion",
-                    "entry_price": round(max(90.0, (bank_spot - bank_atm) + 285.0), 2),
-                    "stop_loss": round(max(50.0, ((bank_spot - bank_atm) + 285.0) * 0.80), 2),
-                    "target_1": round(((bank_spot - bank_atm) + 285.0) * 1.30, 2),
-                    "target_2": round(((bank_spot - bank_atm) + 285.0) * 1.55, 2),
-                    "rvol": 2.9,
-                    "confidence_score": 91,
-                    "status": "ACTIVE",
-                    "timeframe": "15m",
-                    "strategy_version": "11-Skill Quant v7.5",
-                    "confluence": "Bank Nifty institutional accumulation + High Beta range breakout",
-                    "created_at": datetime.now(timezone.utc).isoformat(),
-                    "timestamp": time.time()
-                },
-                {
-                    "symbol": f"FINNIFTY {fin_atm:,} CE",
-                    "name": "FinNifty Expiry Scalp",
-                    "category": "index options",
-                    "kind": "OPTIONS",
-                    "signal_type": "BUY",
-                    "setup": "bull_flag",
-                    "setup_desc": "Financial services index momentum + 0-DTE gamma burst detected",
-                    "entry_price": round(max(25.0, (fin_spot - fin_atm) + 72.0), 2),
-                    "stop_loss": round(max(15.0, ((fin_spot - fin_atm) + 72.0) * 0.78), 2),
-                    "target_1": round(((fin_spot - fin_atm) + 72.0) * 1.38, 2),
-                    "target_2": round(((fin_spot - fin_atm) + 72.0) * 1.75, 2),
-                    "rvol": 2.5,
-                    "confidence_score": 89,
-                    "status": "ACTIVE",
-                    "timeframe": "15m",
-                    "strategy_version": "11-Skill Quant v7.5",
-                    "confluence": "FinNifty 5-bar flag breakout + Heavy call buying in Private Banks",
-                    "created_at": datetime.now(timezone.utc).isoformat(),
-                    "timestamp": time.time()
-                }
-            ]
-
-            for os in option_setups:
-                if os["symbol"] not in seen_syms and len(new_signals) < 9:
-                    seen_syms.add(os["symbol"])
-                    os["signal_id"] = f"SIG-{os['symbol'][:4]}-{int(time.time() * 1000) % 100000}"
-                    new_signals.append(os)
 
             # Save to MongoDB and local datastore
             for sig in new_signals:

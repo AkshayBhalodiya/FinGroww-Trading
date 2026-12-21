@@ -444,7 +444,7 @@ tr:hover td { background: var(--bg-card-hover); }
     <div class="radar-controls">
       <div class="filter-group" id="radarTabs" role="tablist" aria-label="Setup type">
         <button type="button" class="radar-tab active" data-cat="all">All setups <span class="rt-n" data-n="all"></span></button>
-        <button type="button" class="radar-tab" data-cat="skills11"><i class="fa-solid fa-bolt"></i> 11-Skill <span class="rt-n" data-n="skills11"></span></button>
+        <button type="button" class="radar-tab" data-cat="skills11"><i class="fa-solid fa-bolt"></i> Live setups <span class="rt-n" data-n="skills11"></span></button>
         <button type="button" class="radar-tab" data-cat="index">Nifty &amp; Bank Nifty <span class="rt-n" data-n="index"></span></button>
         <button type="button" class="radar-tab" data-cat="options">Options scalp <span class="rt-n" data-n="options"></span></button>
         <button type="button" class="radar-tab" data-cat="stocks">NSE equities <span class="rt-n" data-n="stocks"></span></button>
@@ -471,7 +471,7 @@ tr:hover td { background: var(--bg-card-hover); }
     <div class="trades-grid" id="tradesGrid">
       <div id="tradesLoadingSpinner" style="grid-column: 1 / -1; text-align: center; padding: 60px 20px; color: var(--text-dim);">
         <i class="fa-solid fa-circle-notch fa-spin" style="font-size: 28px; color: var(--accent-blue); margin-bottom: 12px; display: block;"></i>
-        <div style="font-size: 15px; font-weight: 700; color: var(--text-main);">Syncing Active Trades from 11-Skill Engine...</div>
+        <div style="font-size: 15px; font-weight: 700; color: var(--text-main);">Loading live setups...</div>
         <div style="font-size: 12px; margin-top: 4px;">Live NSE tick confirmation & 15:15 IST lifecycle check in progress</div>
       </div>
     </div>
@@ -670,7 +670,7 @@ function cardHtml(s) {
   const rvol = s.rvol ? esc(s.rvol) + 'x relative volume' : 'Volume n/a';
   const sub = s.name ? esc(s.name) + ' &bull; ' + esc(setupTitle) : esc(s.timeframe || '15m') + ' setup';
   return `<div class="trade-card ${isBuy ? 'is-buy' : 'is-sell'}" data-id="${esc(id)}">
-    <div class="tc-meta-eyebrow"><i class="fa-solid fa-bolt"></i> 11-Skill setup${isNew ? '<span class="tc-new">NEW</span>' : ''}</div>
+    <div class="tc-meta-eyebrow"><i class="fa-solid fa-bolt"></i> Live setup${isNew ? '<span class="tc-new">NEW</span>' : ''}</div>
     <div class="tc-top"><div style="min-width:0"><div class="tc-sym mono">${esc(s.symbol)}</div><div class="tc-sub">${sub} &bull; ${rvol}</div></div>
       <span class="tc-badge ${isBuy ? 'badge-buy' : 'badge-sell'}"><i class="fa-solid ${isBuy ? 'fa-arrow-up' : 'fa-arrow-down'}"></i> ${isBuy ? 'BUY' : 'SELL'} idea</span></div>
     <div class="tc-grid-levels mono">
