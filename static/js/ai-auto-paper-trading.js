@@ -3152,7 +3152,7 @@ function enableSlDrag(container, tradeId, side, startSl, entry) {
   let dragging = false, current = startSl, saved = startSl;
   const tick = (p) => Math.round(p / 0.05) * 0.05;
   const yOf = (e) => e.clientY - container.getBoundingClientRect().top;
-  const near = (e) => { const y = tvCandleSeries.priceToCoordinate(saved); return y != null && Math.abs(yOf(e) - y) <= 8; };
+  const near = (e, reach = 8) => { const y = tvCandleSeries.priceToCoordinate(saved); return y != null && Math.abs(yOf(e) - y) <= reach; };
   const valid = (p) => String(side).toUpperCase() === "SELL" ? p > entry * 0.5 && p > 0 : p > 0 && p < entry * 1.5;
   function down(e) { if (!tvSlLine || !near(e)) return; dragging = true; tvChartInstance.applyOptions({ handleScroll: false, handleScale: false }); e.preventDefault(); }
   function move(e) {
@@ -3175,8 +3175,16 @@ function enableSlDrag(container, tradeId, side, startSl, entry) {
       showToast(res.message || "Stop-loss updated.", "success");
     } else { showToast((res && res.error) || "Could not move the stop-loss.", "error"); revert(); }
   }
+  // Touch: a wider grab zone (finger), and the page must not scroll while the line is held
+  const pt = (ev) => ({ clientY: (ev.touches[0] || ev.changedTouches[0]).clientY });
+  function tStart(ev) { const e = pt(ev); if (!tvSlLine || !near(e, 22)) return; down({ clientY: e.clientY, preventDefault() {} }); ev.preventDefault(); }
+  function tMove(ev) { if (!dragging) return; ev.preventDefault(); move(pt(ev)); }
+  function tEnd() { up(); }
+  function tCancel() { if (!dragging) return; current = saved; tvSlLine.applyOptions({ price: saved }); dragging = false; tvChartInstance.applyOptions({ handleScroll: true, handleScale: true }); const t = document.getElementById("tvChartSlTag"); if (t) t.textContent = `Stop-Loss: \u20b9${saved.toFixed(2)}`; }
   container.addEventListener("mousedown", down); window.addEventListener("mousemove", move); window.addEventListener("mouseup", up);
-  container._slDragCleanup = () => { container.removeEventListener("mousedown", down); window.removeEventListener("mousemove", move); window.removeEventListener("mouseup", up); container._slDragCleanup = null; };
+  container.addEventListener("touchstart", tStart, { passive: false }); container.addEventListener("touchmove", tMove, { passive: false });
+  container.addEventListener("touchend", tEnd); container.addEventListener("touchcancel", tCancel);
+  container._slDragCleanup = () => { container.removeEventListener("mousedown", down); window.removeEventListener("mousemove", move); window.removeEventListener("mouseup", up); container.removeEventListener("touchstart", tStart); container.removeEventListener("touchmove", tMove); container.removeEventListener("touchend", tEnd); container.removeEventListener("touchcancel", tCancel); container._slDragCleanup = null; };
 }
 
 async function resetCircuitBreaker() {
