@@ -1950,6 +1950,29 @@ function renderExpiryBadgeHtml(item, marginLeft = "5px") {
   return `<span class="${cls}" style="margin-left:${marginLeft};">${txt}</span>`;
 }
 
+/* Warn when more than 30% of capital sits in one direction on one underlying. */
+function renderConcentrationWarning(positions, tbody) {
+  const host = tbody.closest("table") && tbody.closest("table").parentNode;
+  if (!host) return;
+  let box = document.getElementById("concentrationWarn");
+  const acct = (sessionState && sessionState.account) || {};
+  const capital = Number(acct.account_equity ?? acct.virtual_initial_capital ?? acct.initial_capital) || 0;
+  const groups = {};
+  (positions || []).forEach(p => {
+    const used = Number(p.allocated_margin ?? p.used_amount) || (Number(p.entry_price) * Number(p.quantity)) || 0;
+    const key = (p.base_symbol || p.symbol) + " " + (p.side || "BUY");
+    groups[key] = (groups[key] || 0) + used;
+  });
+  const hot = capital > 0 ? Object.entries(groups).filter(([, v]) => v / capital > 0.30).map(([k, v]) => `${k}: ${(v / capital * 100).toFixed(0)}%`) : [];
+  if (!hot.length) { if (box) box.remove(); return; }
+  if (!box) {
+    box = document.createElement("div"); box.id = "concentrationWarn"; box.setAttribute("role", "status");
+    box.style.cssText = "margin:0 0 10px;padding:8px 12px;border:1px solid #d97706;border-radius:12px;background:rgba(217,119,6,.08);font-size:12px;font-weight:600";
+    host.insertBefore(box, host.firstChild);
+  }
+  box.textContent = "Concentration: more than 30% of your capital is in one direction on the same stock or index (" + hot.join(", ") + "). One bad move would hit all of it.";
+}
+
 let lastRenderedPositionsHash = "";
 function renderActivePositions(positions) {
   const posLen = (positions || []).length;
@@ -1959,6 +1982,7 @@ function renderActivePositions(positions) {
   if (tabBadge) tabBadge.textContent = String(posLen);
   const tbody = document.getElementById("activeTradesBody");
   if (!tbody) return;
+  renderConcentrationWarning(positions, tbody);
 
   window._activePositionsById = {};
   (positions || []).forEach(p => { if (p && p.trade_id) window._activePositionsById[p.trade_id] = p; });
