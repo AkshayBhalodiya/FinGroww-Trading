@@ -18,7 +18,11 @@ function typedConfirm(message, required) {
 function askDangerous(message, required) {
   const role = (window.__admRole || "").toLowerCase();
   if (role === "super_admin") return typedConfirm(message, required);
-  return window.confirm(message + "\n\nThis will be sent to a Super Admin for approval. Nothing changes until they approve.");
+  if (!window.confirm(message + "\n\nThis will be sent to a Super Admin for approval. Nothing changes until they approve.")) return false;
+  const why = window.prompt("Why do you need this? (the Super Admin will see it in the audit log)");
+  if (why === null || !why.trim()) { alert("A reason is required. Nothing was sent."); return false; }
+  window.__lastAdminReason = why.trim().slice(0, 300);
+  return true;
 }
 function reasonQS() { return "?admin_reason=" + encodeURIComponent(window.__lastAdminReason || ""); }
 
@@ -917,7 +921,7 @@ const AdminController = (() => {
     const label = { suspend: "Suspend", activate: "Activate", set_role: `Set role '${value}' for`, set_plan: `Set plan '${value}' for`, delete: "PERMANENTLY DELETE" }[action];
     if (action === "delete" ? !askDangerous(`Delete ${ids.length} user(s). This cannot be undone.`, "DELETE") : !confirm(`${label} ${ids.length} user(s)?`)) return;
     try {
-      const res = await FinGrowwAuth.request("/api/v2/admin/users/bulk", { method: "POST", body: JSON.stringify({ user_ids: ids, action, value, reason }) });
+      const res = await FinGrowwAuth.request("/api/v2/admin/users/bulk" + (action === "delete" ? reasonQS() : ""), { method: "POST", body: JSON.stringify({ user_ids: ids, action, value, reason }) });
       if (res && res.approval_required) { toast("Sent for Super Admin approval. Nothing was changed yet.", "success"); selectedUsers.clear(); refreshBulkBar(); loadApprovals(); loadHome(); return; }
       const failed = (res.results || []).filter(r => !r.ok);
       toast(`${res.succeeded} of ${res.requested} done.` + (failed.length ? ` ${failed.length} skipped: ${failed.slice(0, 3).map(f => `${f.user_id} (${f.error})`).join("; ")}` : ""), failed.length ? "error" : "success");
