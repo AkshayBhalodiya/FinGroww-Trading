@@ -259,65 +259,83 @@
 
 <!-- Mobile Tab Bar -->
 <div class="dash-mobile-bar" id="adminMobileBar" style="display:none;overflow-x:auto;">
-  <button type="button" class="dash-nav-btn active" data-tab="overview" onclick="AdminController.switchTab('overview', this)">Analytics</button>
-  <button type="button" class="dash-nav-btn" data-tab="users" onclick="AdminController.switchTab('users', this)">Users CRUD</button>
-  <button type="button" class="dash-nav-btn" data-tab="sessions" onclick="AdminController.switchTab('sessions', this)">Sessions</button>
-  <button type="button" class="dash-nav-btn" data-tab="signals" onclick="AdminController.switchTab('signals', this)">Signals CRUD</button>
-  <button type="button" class="dash-nav-btn" data-tab="plans" onclick="AdminController.switchTab('plans', this)">Plans &amp; Billing</button>
-  <button type="button" class="dash-nav-btn" data-tab="broadcasts" onclick="AdminController.switchTab('broadcasts', this)">Broadcasts</button>
-  <button type="button" class="dash-nav-btn" data-tab="tickets" onclick="AdminController.switchTab('tickets', this)">Tickets</button>
-  <button type="button" class="dash-nav-btn" data-tab="access" onclick="AdminController.switchTab('access', this)">Access</button>
-  <button type="button" class="dash-nav-btn" data-tab="control" onclick="AdminController.switchTab('control', this)">Controls</button>
-  <button type="button" class="dash-nav-btn" data-tab="roles" onclick="AdminController.switchTab('roles', this)">Roles</button>
-  <button type="button" class="dash-nav-btn" data-tab="audit" onclick="AdminController.switchTab('audit', this)">Audit</button>
+  <button type="button" class="dash-nav-btn" data-tab="home" data-group="home" onclick="AdminController.switchTab('home', this)">Home</button>
+  <button type="button" class="dash-nav-btn" data-tab="overview" data-group="home" onclick="AdminController.switchTab('overview', this)">Analytics</button>
+  <button type="button" class="dash-nav-btn" data-tab="users" data-group="people" onclick="AdminController.switchTab('users', this)">Users</button>
+  <button type="button" class="dash-nav-btn" data-tab="sessions" data-group="people" onclick="AdminController.switchTab('sessions', this)">Live sessions</button>
+  <button type="button" class="dash-nav-btn" data-tab="tickets" data-group="people" onclick="AdminController.switchTab('tickets', this)">Support tickets</button>
+  <button type="button" class="dash-nav-btn" data-tab="access" data-group="people" onclick="AdminController.switchTab('access', this)">Access &amp; coupons</button>
+  <button type="button" class="dash-nav-btn" data-tab="roles" data-group="people" onclick="AdminController.switchTab('roles', this)">Roles &amp; permissions</button>
+  <button type="button" class="dash-nav-btn" data-tab="signals" data-group="trading" onclick="AdminController.switchTab('signals', this)">Signals</button>
+  <button type="button" class="dash-nav-btn" data-tab="control" data-group="trading" onclick="AdminController.switchTab('control', this)">Trading controls</button>
+  <button type="button" class="dash-nav-btn" data-tab="plans" data-group="money" onclick="AdminController.switchTab('plans', this)">Plans &amp; billing</button>
+  <button type="button" class="dash-nav-btn" data-tab="broadcasts" data-group="content" onclick="AdminController.switchTab('broadcasts', this)">Broadcasts</button>
+  <button type="button" class="dash-nav-btn" data-tab="approvals" data-group="system" onclick="AdminController.switchTab('approvals', this)">Approvals</button>
+  <button type="button" class="dash-nav-btn" data-tab="audit" data-group="system" onclick="AdminController.switchTab('audit', this)">Audit trail</button>
 </div>
 
 <!-- Authenticated Admin Workspace -->
 <div class="dash-layout" id="adminWorkspace" style="display:none;">
   <aside class="dash-sidebar">
-    <div class="dash-nav-group-title">Admin &amp; Super Admin CRUD</div>
-    <button type="button" class="dash-nav-btn active" data-tab="overview" onclick="AdminController.switchTab('overview', this)">
-      <span class="dash-nav-left"><i class="fa-solid fa-chart-pie" style="color:var(--accent-green);"></i> Overview &amp; Flags</span>
+    <div class="dash-nav-group-title" data-group="home">Home</div>
+    <button type="button" class="dash-nav-btn" data-tab="home" onclick="AdminController.switchTab('home', this)">
+      <span class="dash-nav-left"><i class="fa-solid fa-house" style="color:var(--accent-green);"></i> Home</span>
     </button>
+    <button type="button" class="dash-nav-btn" data-tab="overview" onclick="AdminController.switchTab('overview', this)">
+      <span class="dash-nav-left"><i class="fa-solid fa-chart-pie" style="color:var(--accent-green);"></i> Analytics</span>
+    </button>
+    <div class="dash-nav-group-title" data-group="people">People</div>
     <button type="button" class="dash-nav-btn" data-tab="users" onclick="AdminController.switchTab('users', this)">
-      <span class="dash-nav-left"><i class="fa-solid fa-users-gear" style="color:var(--accent-blue);"></i> Users &amp; Admins CRUD</span>
+      <span class="dash-nav-left"><i class="fa-solid fa-users-gear" style="color:var(--accent-blue);"></i> Users</span>
       <span class="dash-nav-badge" id="admBadgeUsers">0</span>
     </button>
     <button type="button" class="dash-nav-btn" data-tab="sessions" onclick="AdminController.switchTab('sessions', this)">
-      <span class="dash-nav-left"><i class="fa-solid fa-signal" style="color:var(--accent-green);"></i> Live Sessions</span>
+      <span class="dash-nav-left"><i class="fa-solid fa-signal" style="color:var(--accent-green);"></i> Live sessions</span>
       <span class="dash-nav-badge" id="admBadgeOnline">0</span>
     </button>
-    <button type="button" class="dash-nav-btn" data-tab="signals" onclick="AdminController.switchTab('signals', this)">
-      <span class="dash-nav-left"><i class="fa-solid fa-bullseye" style="color:var(--accent-gold);"></i> Signals CRUD</span>
-      <span class="dash-nav-badge" id="admBadgeSignals">0</span>
-    </button>
-    <button type="button" class="dash-nav-btn" data-tab="plans" onclick="AdminController.switchTab('plans', this)">
-      <span class="dash-nav-left"><i class="fa-solid fa-crown" style="color:var(--accent-gold);"></i> Plans &amp; Payments</span>
-    </button>
-    <button type="button" class="dash-nav-btn" data-tab="broadcasts" onclick="AdminController.switchTab('broadcasts', this)">
-      <span class="dash-nav-left"><i class="fa-solid fa-bullhorn" style="color:var(--accent-blue);"></i> Broadcasts CRUD</span>
-    </button>
     <button type="button" class="dash-nav-btn" data-tab="tickets" onclick="AdminController.switchTab('tickets', this)">
-      <span class="dash-nav-left"><i class="fa-solid fa-headset" style="color:var(--accent-gold);"></i> Support Desk CRUD</span>
+      <span class="dash-nav-left"><i class="fa-solid fa-headset" style="color:var(--accent-gold);"></i> Support tickets</span>
       <span class="dash-nav-badge" id="admBadgeTickets">0</span>
     </button>
-    <button type="button" class="dash-nav-btn" data-tab="control" onclick="AdminController.switchTab('control', this)">
-      <span class="dash-nav-left"><i class="fa-solid fa-gauge-high" style="color:var(--accent-gold);"></i> Trading Controls</span>
-    </button>
     <button type="button" class="dash-nav-btn" data-tab="access" onclick="AdminController.switchTab('access', this)">
-      <span class="dash-nav-left"><i class="fa-solid fa-ticket" style="color:var(--accent-gold);"></i> Access &amp; Coupons</span>
+      <span class="dash-nav-left"><i class="fa-solid fa-ticket" style="color:var(--accent-gold);"></i> Access &amp; coupons</span>
       <span class="dash-nav-badge" id="admBadgeRequests">0</span>
     </button>
     <button type="button" class="dash-nav-btn" data-tab="roles" onclick="AdminController.switchTab('roles', this)">
-      <span class="dash-nav-left"><i class="fa-solid fa-user-shield" style="color:var(--accent-green);"></i> Roles &amp; Permissions</span>
+      <span class="dash-nav-left"><i class="fa-solid fa-user-shield" style="color:var(--accent-green);"></i> Roles &amp; permissions</span>
+    </button>
+    <div class="dash-nav-group-title" data-group="trading">Trading</div>
+    <button type="button" class="dash-nav-btn" data-tab="signals" onclick="AdminController.switchTab('signals', this)">
+      <span class="dash-nav-left"><i class="fa-solid fa-bullseye" style="color:var(--accent-gold);"></i> Signals</span>
+      <span class="dash-nav-badge" id="admBadgeSignals">0</span>
+    </button>
+    <button type="button" class="dash-nav-btn" data-tab="control" onclick="AdminController.switchTab('control', this)">
+      <span class="dash-nav-left"><i class="fa-solid fa-gauge-high" style="color:var(--accent-gold);"></i> Trading controls</span>
+    </button>
+    <div class="dash-nav-group-title" data-group="money">Money</div>
+    <button type="button" class="dash-nav-btn" data-tab="plans" onclick="AdminController.switchTab('plans', this)">
+      <span class="dash-nav-left"><i class="fa-solid fa-crown" style="color:var(--accent-gold);"></i> Plans &amp; billing</span>
+    </button>
+    <div class="dash-nav-group-title" data-group="content">Content</div>
+    <button type="button" class="dash-nav-btn" data-tab="broadcasts" onclick="AdminController.switchTab('broadcasts', this)">
+      <span class="dash-nav-left"><i class="fa-solid fa-bullhorn" style="color:var(--accent-blue);"></i> Broadcasts</span>
+    </button>
+    <div class="dash-nav-group-title" data-group="system">System</div>
+    <button type="button" class="dash-nav-btn" data-tab="approvals" onclick="AdminController.switchTab('approvals', this)">
+      <span class="dash-nav-left"><i class="fa-solid fa-circle-check" style="color:var(--accent-purple);"></i> Approvals</span>
+      <span class="dash-nav-badge" id="admBadgeApprovals">0</span>
     </button>
     <button type="button" class="dash-nav-btn" data-tab="audit" onclick="AdminController.switchTab('audit', this)">
-      <span class="dash-nav-left"><i class="fa-solid fa-clipboard-list" style="color:var(--accent-purple);"></i> Audit Trail</span>
+      <span class="dash-nav-left"><i class="fa-solid fa-clipboard-list" style="color:var(--accent-purple);"></i> Audit trail</span>
     </button>
   </aside>
 
   <main class="dash-main" id="main-content">
     <!-- TAB 1: ANALYTICS, FEATURE FLAGS CRUD & RBAC MATRIX -->
+    <section class="dash-tab-panel" id="tab-home"><div class="dash-topbar"><div><h1 class="dash-title">Home</h1><div class="dash-subtitle" id="admHomeSub"></div></div></div><div id="admHomeBody"></div></section>
+
+    <section class="dash-tab-panel" id="tab-approvals"><div class="dash-topbar"><div><h1 class="dash-title">Approvals</h1><div class="dash-subtitle" id="admApprSub"></div></div></div><div id="admApprBody"></div></section>
+
     <section class="dash-tab-panel active" id="tab-overview">
       <div class="dash-topbar">
         <div>
@@ -735,7 +753,7 @@
 
       <div class="dash-panel">
         <div class="dash-panel-head"><div class="dash-panel-title"><i class="fa-solid fa-stamp" style="color:var(--accent-blue);"></i> Approvals</div></div>
-        <div id="admApprovals" class="dk-sub">Loading…</div>
+        <div class="dk-sub">Requests now live in their own tab. <a href="#" onclick="AdminController.switchTab('approvals');return false;">Open Approvals</a></div>
       </div>
 
       <div class="dash-panel">
@@ -1097,6 +1115,6 @@
 <script src="theme.js"></script>
 <script src="js/components/api-client.js"></script>
 <script src="js/components/auth-client.js"></script>
-<script src="js/components/admin.js?v=16"></script>
+<script src="js/components/admin.js?v=18"></script>
 </body>
 </html>

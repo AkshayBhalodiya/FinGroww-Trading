@@ -131,6 +131,30 @@ def list_approvals(status: str = "") -> List[Dict[str, Any]]:
     return rows
 
 
+# ---------------------------------------------------------------------------
+# Dangerous admin actions: an Admin asks, a Super Admin approves and the action runs as the approver
+# ---------------------------------------------------------------------------
+ACTION_MODULES = {"user_delete", "users_bulk_delete", "plan_price"}
+
+
+def requires_approval(actor: Dict[str, Any]) -> bool:
+    return (actor.get("role") or "") != "super_admin"
+
+
+def _execute_action(row: Dict[str, Any], actor: Dict[str, Any], ip: str) -> None:
+    from backend.services import admin_service as adm
+    change = row.get("change") or {}
+    try:
+        if row["module"] == "user_delete":
+            adm.admin_delete_user(actor, str(change.get("user_id") or ""), ip)
+        elif row["module"] == "users_bulk_delete":
+            adm.bulk_user_action(actor, list(change.get("user_ids") or []), "delete", "", f"Approved request {row.get('approval_id')}", ip)
+        elif row["module"] == "plan_price":
+            adm.update_admin_plan(actor, str(change.get("plan_code") or ""), {"price_inr": change.get("price_inr")}, ip)
+    except adm.AdminServiceError as exc:
+        raise ControlError(exc.message, exc.status_code)
+
+
 def review_approval(actor: Dict[str, Any], approval_id: str, approve: bool, note: str = "", ip: str = "unknown") -> Dict[str, Any]:
     if actor.get("role") != "super_admin":
         raise ControlError("Only a Super Admin can approve or reject changes", 403)
@@ -143,6 +167,8 @@ def review_approval(actor: Dict[str, Any], approval_id: str, approve: bool, note
     if approve:
         if row["module"] == "ai_limits":
             _save_limits(_clean_limits(row["change"]), actor)
+        elif row["module"] in ACTION_MODULES:
+            _execute_action(row, actor, ip)
         else:
             raise ControlError("Unknown change type", 400)
     col.update_one({"approval_id": approval_id}, {"$set": {

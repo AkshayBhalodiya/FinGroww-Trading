@@ -105,8 +105,17 @@ def v2_admin_bulk_users(user):
     try:
         payload = AdminBulkUserRequest.model_validate(request.get_json(silent=True) or {})
         perm = admin_service.bulk_permission(payload.action)
-        if not has_permission(user.get("role", "trader"), perm):
+        asks_only = payload.action == "delete" and user.get("role") == "admin"
+        if not asks_only and not has_permission(user.get("role", "trader"), perm):
             return jsonify({"ok": False, "error": f"Insufficient permissions: {perm} required"}), 403
+        if payload.action == "delete" and tcs.requires_approval(user):
+            ids = [i for i in payload.user_ids if i]
+            if not ids:
+                return jsonify({"ok": False, "error": "Select at least one user"}), 400
+            staff = admin_service.db_manager.collection("users").count_documents({"user_id": {"$in": ids}, "role": {"$in": ["admin", "super_admin"]}})
+            if staff:
+                return jsonify({"ok": False, "error": "Only Super Admin can delete Admin or Super Admin accounts"}), 403
+            return _needs_approval_response(user, "users_bulk_delete", {"user_ids": ids}, f"Delete {len(ids)} user(s)")
         return jsonify(admin_service.bulk_user_action(user, payload.user_ids, payload.action, payload.value or "", payload.reason or "", _client_ip()))
     except ValidationError as exc:
         return _validation_error_response(exc)
@@ -152,10 +161,27 @@ def v2_admin_update_user(user, target_user_id):
         return jsonify({"ok": False, "error": exc.message}), exc.status_code
 
 
+def _needs_approval_response(user, module, change, summary):
+    """Admin asked for a dangerous action: queue it for a Super Admin and answer 202."""
+    row = tcs.create_approval(user, module, change, summary, _client_ip())
+    return jsonify({"ok": True, "approval_required": True, "approval_id": row["approval_id"],
+                    "message": "Sent for Super Admin approval. Nothing was changed yet."}), 202
+
+
 @admin_v2_bp.delete("/api/v2/admin/users/<target_user_id>")
-@require_perm("users:delete")
+@require_jwt_auth
 def v2_admin_delete_user(user, target_user_id):
+    # Admin has no users:delete permission: it may only ask, a Super Admin approves.
+    if not (has_permission(user.get("role", "trader"), "users:delete") or user.get("role") == "admin"):
+        return jsonify({"ok": False, "error": "Insufficient permissions: users:delete required"}), 403
     try:
+        if tcs.requires_approval(user):
+            target = admin_service.db_manager.collection("users").find_one({"user_id": target_user_id}) or {}
+            if not target:
+                return jsonify({"ok": False, "error": "Target user not found"}), 404
+            if (target.get("role") or "").lower() in ("admin", "super_admin"):
+                return jsonify({"ok": False, "error": "Only Super Admin can delete Admin or Super Admin accounts"}), 403
+            return _needs_approval_response(user, "user_delete", {"user_id": target_user_id}, f"Delete user {target.get('email') or target_user_id}")
         return jsonify(admin_service.admin_delete_user(user, target_user_id, _client_ip()))
     except admin_service.AdminServiceError as exc:
         return jsonify({"ok": False, "error": exc.message}), exc.status_code
@@ -445,6 +471,11 @@ def v2_admin_create_plan(user):
 def v2_admin_update_plan(user, plan_code):
     try:
         payload = AdminPlanUpdateRequest.model_validate(request.get_json(silent=True) or {})
+        if tcs.requires_approval(user) and payload.price_inr is not None:
+            stored = admin_service.db_manager.collection("plans").find_one({"plan_code": plan_code.strip().lower()}) or {}
+            if stored and round(float(payload.price_inr), 2) != round(float(stored.get("price_inr") or 0), 2):
+                return _needs_approval_response(user, "plan_price", {"plan_code": plan_code.strip().lower(), "price_inr": round(float(payload.price_inr), 2)},
+                                                f"Change price of '{plan_code}' from {stored.get('price_inr')} to {round(float(payload.price_inr), 2)}")
         return jsonify(admin_service.update_admin_plan(user, plan_code, payload.model_dump(exclude_unset=True), _client_ip()))
     except ValidationError as exc:
         return _validation_error_response(exc)
@@ -716,10 +747,20 @@ def v2_admin_kill_switch(user):
     return _ctl(lambda: jsonify(tcs.set_kill_switch(user, bool(data.get("on")), str(data.get("reason") or ""), _client_ip())))
 
 
+@admin_v2_bp.get("/api/v2/admin/home")
+@require_any_role("super_admin", "admin")
+def v2_admin_home(user):
+    from backend.services import admin_home_service
+    return jsonify({"ok": True, "home": admin_home_service.get_home(user)})
+
+
 @admin_v2_bp.get("/api/v2/admin/approvals")
 @require_any_role("super_admin", "admin")
 def v2_admin_approvals(user):
-    return jsonify({"ok": True, "approvals": tcs.list_approvals(request.args.get("status", ""))})
+    rows = tcs.list_approvals(request.args.get("status", ""))
+    if tcs.requires_approval(user):
+        rows = [r for r in rows if r.get("requested_by") == user.get("user_id")]
+    return jsonify({"ok": True, "approvals": rows})
 
 
 @admin_v2_bp.post("/api/v2/admin/approvals/<approval_id>/<decision>")

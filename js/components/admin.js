@@ -14,6 +14,12 @@ function typedConfirm(message, required) {
   window.__lastAdminReason = reason.trim().slice(0, 300);
   return true;
 }
+/* Super Admin: typed confirm + reason. Admin: the action is only a request, so one plain confirm is enough. */
+function askDangerous(message, required) {
+  const role = (window.__admRole || "").toLowerCase();
+  if (role === "super_admin") return typedConfirm(message, required);
+  return window.confirm(message + "\n\nThis will be sent to a Super Admin for approval. Nothing changes until they approve.");
+}
 function reasonQS() { return "?admin_reason=" + encodeURIComponent(window.__lastAdminReason || ""); }
 
 const AdminController = (() => {
@@ -62,6 +68,8 @@ const AdminController = (() => {
 
   // Which roles may open which tab (mirrors the server-side RBAC in routes/admin_v2_routes.py).
   const TAB_ROLES = {
+    home: ["super_admin", "admin"],
+    approvals: ["super_admin", "admin"],
     overview: ["super_admin", "admin", "analyst", "support", "content_manager"],
     users: ["super_admin", "admin", "support"],
     sessions: ["super_admin", "admin", "support"],
@@ -77,8 +85,8 @@ const AdminController = (() => {
   const STATS_ROLES = ["super_admin", "admin", "analyst"];
   const FLAG_ROLES = ["super_admin", "admin"];
   const ROLE_INFO = {
-    super_admin: { label: "Super Admin", can: "Everything: users and roles, plans, flags, broadcasts, signals, tickets, audit, and purging data.", first: "overview" },
-    admin: { label: "Admin", can: "Users, sessions, signals, plans, broadcasts, tickets and audit. Creating plans, assigning roles and purging audit logs need a Super Admin.", first: "overview" },
+    super_admin: { label: "Super Admin", can: "Everything: users and roles, plans, flags, broadcasts, signals, tickets, audit, and purging data.", first: "home" },
+    admin: { label: "Admin", can: "Users, sessions, signals, plans, broadcasts, tickets and audit. Deleting users and changing plan prices are sent to a Super Admin for approval; creating plans, assigning roles and purging audit logs need a Super Admin.", first: "home" },
     analyst: { label: "Analyst", can: "Platform analytics, signals and the audit trail. Read-only for users and billing.", first: "overview" },
     support: { label: "Support", can: "Users (read), live sessions and the support desk. Billing, signals and flags are hidden for this role.", first: "tickets" },
     content_manager: { label: "Content Manager", can: "Academy and content only. This console has no tools for your role yet; use the Academy editor or ask a Super Admin.", first: "overview" },
@@ -110,8 +118,12 @@ const AdminController = (() => {
     if (flags && flags.closest(".dash-panel")) flags.closest(".dash-panel").style.display = FLAG_ROLES.includes(actorRole()) ? "" : "none";
     const first = ["users", "tickets", "audit", "sessions"].find(t => can(t)) || "overview";
     const info = ROLE_INFO[actorRole()] || { label: actorRole().replace(/_/g, " "), can: "Access is limited to the permissions a Super Admin gave this role.", first };
-    const grp = document.querySelector("#adminWorkspace .dash-nav-group-title");
-    if (grp) grp.textContent = info.label + " console";
+    // Hide a group heading when none of its buttons are visible for this role
+    document.querySelectorAll("#adminWorkspace .dash-sidebar .dash-nav-group-title").forEach((h) => {
+      let n = h.nextElementSibling, any = false;
+      while (n && !n.classList.contains("dash-nav-group-title")) { if (n.style.display !== "none") any = true; n = n.nextElementSibling; }
+      h.style.display = any ? "" : "none";
+    });
     const card = document.getElementById("admRoleCard");
     if (card) {
       card.innerHTML = `<div><strong>${esc(info.label)}</strong> <span class="dk-sub">signed in as ${esc(currentActor?.full_name || "")}</span>` +
@@ -233,6 +245,7 @@ const AdminController = (() => {
       currentActor = me.user;
       FinGrowwAuth.saveSession({ user: currentActor });
       const role = actorRole();
+      window.__admRole = role;
       try { actorPerms = (await FinGrowwAuth.request("/api/v2/admin/me")).permissions || []; } catch (_) { actorPerms = []; }
       const allowed = ["super_admin", "admin", "support", "analyst", "content_manager"];
       const hasConsolePerm = actorPerms.some(p => CONSOLE_PERMS.includes(p) || p === "admin:*");
@@ -276,6 +289,7 @@ const AdminController = (() => {
       renderPulse();
       startAutoRefresh();
       initPagers();
+      if (can("approvals")) loads.push(loadApprovals());
       if (firstTab && firstTab !== "overview") switchTab(firstTab);
     } catch (err) {
       showAccessDenied(err.message || "Authentication verification failed.");
@@ -310,6 +324,8 @@ const AdminController = (() => {
     if (tabId === "roles") loadRoles();
     if (tabId === "access") { loadRequests(); loadCoupons(); }
     if (tabId === "control") loadControls();
+    if (tabId === "home") loadHome();
+    if (tabId === "approvals") loadApprovals();
   }
 
   async function signOut() {
@@ -899,9 +915,10 @@ const AdminController = (() => {
       if (reason.trim().length < 5) { toast("A reason of at least 5 characters is required.", "error"); return; }
     }
     const label = { suspend: "Suspend", activate: "Activate", set_role: `Set role '${value}' for`, set_plan: `Set plan '${value}' for`, delete: "PERMANENTLY DELETE" }[action];
-    if (action === "delete" ? !typedConfirm(`Delete ${ids.length} user(s). This cannot be undone.`, "DELETE") : !confirm(`${label} ${ids.length} user(s)?`)) return;
+    if (action === "delete" ? !askDangerous(`Delete ${ids.length} user(s). This cannot be undone.`, "DELETE") : !confirm(`${label} ${ids.length} user(s)?`)) return;
     try {
       const res = await FinGrowwAuth.request("/api/v2/admin/users/bulk", { method: "POST", body: JSON.stringify({ user_ids: ids, action, value, reason }) });
+      if (res && res.approval_required) { toast("Sent for Super Admin approval. Nothing was changed yet.", "success"); selectedUsers.clear(); refreshBulkBar(); loadApprovals(); loadHome(); return; }
       const failed = (res.results || []).filter(r => !r.ok);
       toast(`${res.succeeded} of ${res.requested} done.` + (failed.length ? ` ${failed.length} skipped: ${failed.slice(0, 3).map(f => `${f.user_id} (${f.error})`).join("; ")}` : ""), failed.length ? "error" : "success");
       selectedUsers.clear();
@@ -1053,9 +1070,10 @@ const AdminController = (() => {
   }
 
   async function deleteUser(uid, email) {
-    if (!typedConfirm(`PERMANENTLY DELETE user ${email} (${uid}) and all their paper accounts and sessions. This cannot be undone.`, String(email || uid))) return;
+    if (!askDangerous(`PERMANENTLY DELETE user ${email} (${uid}) and all their paper accounts and sessions. This cannot be undone.`, String(email || uid))) return;
     try {
-      await FinGrowwAuth.request(`/api/v2/admin/users/${encodeURIComponent(uid)}${reasonQS()}`, { method: "DELETE" });
+      const res = await FinGrowwAuth.request(`/api/v2/admin/users/${encodeURIComponent(uid)}${reasonQS()}`, { method: "DELETE" });
+      if (res && res.approval_required) { toast("Sent for Super Admin approval. Nothing was changed yet.", "success"); loadApprovals(); loadHome(); return; }
       toast(`Deleted user ${email}.`);
       await Promise.all([loadUsers(currentPage), loadSessions(), loadStats(), loadAuditLogs()]);
     } catch (err) {
@@ -1404,7 +1422,8 @@ const AdminController = (() => {
     };
     try {
       if (editCode) {
-        await FinGrowwAuth.request(`/api/v2/admin/plans/${encodeURIComponent(editCode)}`, { method: "PUT", body: JSON.stringify(body) });
+        const res = await FinGrowwAuth.request(`/api/v2/admin/plans/${encodeURIComponent(editCode)}`, { method: "PUT", body: JSON.stringify(body) });
+        if (res && res.approval_required) { toast("Price change sent for Super Admin approval. Other edits were not applied yet.", "success"); closeModal("admPlanModal"); loadApprovals(); loadHome(); return; }
         toast(`Plan '${editCode}' updated!`);
       } else {
         body.plan_code = document.getElementById("admPlanCode").value.trim();
@@ -1766,9 +1785,8 @@ const AdminController = (() => {
   // -------------------------------------------------------------------------
   async function loadControls() {
     try {
-      const [lim, apr, hol, hid] = await Promise.all([
+      const [lim, hol, hid] = await Promise.all([
         FinGrowwAuth.request("/api/v2/admin/ai/limits"),
-        FinGrowwAuth.request("/api/v2/admin/approvals"),
         FinGrowwAuth.request("/api/v2/admin/holidays"),
         FinGrowwAuth.request("/api/v2/admin/leaderboard/hidden"),
       ]);
@@ -1779,7 +1797,6 @@ const AdminController = (() => {
       document.getElementById("admLimExp").value = l.max_exposure_pct;
       document.getElementById("admLimPos").value = l.max_positions;
       document.getElementById("admLimBtn").textContent = isSuperAdmin() ? "Save limits" : "Send for approval";
-      renderApprovals(apr.approvals || []);
       document.getElementById("admHolidays").innerHTML = (hol.holidays || []).length ? (hol.holidays || []).map(h => `
         <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--border-subtle);font-size:13px;">
           <span><strong>${esc(h.date)}</strong> ${esc(h.note || "")}</span>
@@ -1795,15 +1812,19 @@ const AdminController = (() => {
 
   // Side-by-side "current -> requested" for each changed setting
   function approvalDiff(r) {
+    const c = r.change || {};
+    if (r.module === "user_delete") return `<div class="dk-sub" style="margin-top:4px;">Will permanently delete user <b>${esc(c.user_id)}</b></div>`;
+    if (r.module === "users_bulk_delete") return `<div class="dk-sub" style="margin-top:4px;">Will permanently delete <b>${(c.user_ids || []).length}</b> user(s): ${esc((c.user_ids || []).slice(0, 5).join(", "))}${(c.user_ids || []).length > 5 ? "…" : ""}</div>`;
+    if (r.module === "plan_price") { const cur = cachedPlans.find(p => p.plan_code === c.plan_code); return `<div class="dk-sub" style="margin-top:4px;">Plan <b>${esc(c.plan_code)}</b>: ${cur ? "₹" + esc(cur.price_inr) + " → " : "new price "}<b>₹${esc(c.price_inr)}</b></div>`; }
     if (!r.change || !r.current) return "";
     const keys = Object.keys(r.change).filter(k => String(r.change[k]) !== String(r.current[k]));
     if (!keys.length) return `<div class="dk-sub">No difference from the current values.</div>`;
     return `<table style="margin-top:6px;font-size:12px;border-collapse:collapse;"><tr><th style="text-align:left;padding:2px 10px 2px 0;">Setting</th><th style="text-align:left;padding:2px 10px;">Now</th><th style="text-align:left;padding:2px 10px;">Requested</th></tr>${keys.map(k => `<tr><td style="padding:2px 10px 2px 0;">${esc(k.replace(/_/g, " "))}</td><td style="padding:2px 10px;">${esc(r.current[k])}</td><td style="padding:2px 10px;"><b>${esc(r.change[k])}</b></td></tr>`).join("")}</table>`;
   }
 
-  function renderApprovals(rows) {
-    const box = document.getElementById("admApprovals");
-    if (!rows.length) { box.textContent = "No requests yet."; return; }
+  function renderApprovals(rows, boxId) {
+    const box = document.getElementById(boxId || "admApprBody");
+    if (!rows.length) { box.innerHTML = `<div class="dk-sub">${isSuperAdmin() ? "No requests yet. Admin requests for deleting users or changing plan prices will appear here." : "You have not sent any requests. Deleting users or changing a plan price from the Users or Plans tab creates one here."}</div>`; return; }
     box.innerHTML = rows.slice(0, 20).map(r => `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--border-subtle);font-size:13px;">
         <span><strong>${esc(r.summary)}</strong><br><span class="dk-sub">${esc(r.requested_by_email || r.requested_by)} • ${esc((r.requested_at || "").slice(0, 16).replace("T", " "))}</span>${approvalDiff(r)}</span>
@@ -1835,11 +1856,56 @@ const AdminController = (() => {
     } catch (err) { toast(err.message, "error"); }
   }
 
-  async function reviewApproval(id, approve) {
+  async function loadApprovals() {
     try {
-      await FinGrowwAuth.request(`/api/v2/admin/approvals/${encodeURIComponent(id)}/${approve ? "approve" : "reject"}`, { method: "POST", body: "{}" });
+      const res = await FinGrowwAuth.request("/api/v2/admin/approvals");
+      const rows = res.approvals || [];
+      const pending = rows.filter(r => r.status === "pending").length;
+      const badge = document.getElementById("admBadgeApprovals"); if (badge) badge.textContent = pending;
+      const sub = document.getElementById("admApprSub");
+      if (sub) sub.textContent = isSuperAdmin() ? `${pending} waiting for your decision` : `Your requests to a Super Admin (${pending} waiting)`;
+      renderApprovals(rows, "admApprBody");
+    } catch (err) { toast(err.message, "error"); }
+  }
+
+  const chip = (st) => `<span class="adm-badge ${st === "approved" ? "adm-badge-green" : st === "rejected" ? "adm-badge-red" : "adm-badge-staff"}">${esc(String(st || "").toUpperCase())}</span>`;
+  const homeCard = (title, value, sub, onclick) => `<div class="dash-panel" ${onclick ? `style="cursor:pointer" onclick="${onclick}"` : ""}><div class="dk-sub">${esc(title)}</div><div style="font-size:26px;font-weight:700;margin:4px 0;">${value}</div><div class="dk-sub">${sub}</div></div>`;
+
+  async function loadHome() {
+    const body = document.getElementById("admHomeBody"), sub = document.getElementById("admHomeSub");
+    if (!body) return;
+    try {
+      const h = (await FinGrowwAuth.request("/api/v2/admin/home")).home || {};
+      const ks = h.kill_switch || {};
+      const killCard = homeCard("Automatic trading", ks.on ? `<span style="color:var(--accent-red,#e5484d)">Paused</span>` : `<span style="color:var(--accent-green)">Running</span>`, ks.on ? esc(ks.reason || "No reason given") : "Kill switch is off", "AdminController.switchTab('control')");
+      if (h.role === "super_admin") {
+        if (sub) sub.textContent = "Control Room: what needs your attention";
+        const f = h.market_feed || {};
+        const ev = (h.security_events || []).length ? h.security_events.map(e => `<div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--border-subtle);font-size:13px;"><span><b>${esc(e.action)}</b> <span class="dk-sub">${esc(e.resource || "")}</span></span><span class="dk-sub">${esc((e.timestamp || "").slice(0, 16).replace("T", " "))}</span></div>`).join("") : `<div class="dk-sub">No sensitive actions recorded yet.</div>`;
+        body.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;">` +
+          homeCard("Waiting for approval", h.pending_approvals ?? 0, h.pending_approvals ? "Admin requests need your decision" : "Nothing waiting", "AdminController.switchTab('approvals')") +
+          killCard +
+          homeCard("Market data", esc(f.status || "UNKNOWN"), f.as_of ? "As of " + esc(f.as_of) : "No date reported", "AdminController.switchTab('sessions')") +
+          homeCard("Open tickets", h.open_tickets ?? 0, `${h.suspended_users ?? 0} suspended user(s)`, "AdminController.switchTab('tickets')") +
+          `</div><div class="dash-panel" style="margin-top:14px;"><div class="dash-panel-head"><div class="dash-panel-title">Recent security events</div></div>${ev}</div>`;
+      } else {
+        if (sub) sub.textContent = "My queue: your open work";
+        const mine = (h.my_requests || []).length ? h.my_requests.map(r => `<div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--border-subtle);font-size:13px;"><span>${esc(r.summary)}</span>${chip(r.status)}</div>`).join("") : `<div class="dk-sub">You have no requests. Deleting users or changing plan prices sends one to a Super Admin.</div>`;
+        body.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;">` +
+          homeCard("Open tickets", h.open_tickets ?? 0, h.open_tickets ? "Waiting for a reply" : "All caught up", "AdminController.switchTab('tickets')") +
+          homeCard("Suspended users", h.suspended_users ?? 0, "Review in Users", "AdminController.switchTab('users')") + killCard +
+          `</div><div class="dash-panel" style="margin-top:14px;"><div class="dash-panel-head"><div class="dash-panel-title">My requests</div></div>${mine}</div>`;
+      }
+    } catch (err) { body.innerHTML = `<div class="dk-sub">Could not load Home: ${esc(err.message)}</div>`; }
+  }
+
+  async function reviewApproval(id, approve) {
+    let note = "";
+    if (isSuperAdmin()) { const n = window.prompt(approve ? "Note (optional):" : "Why are you rejecting this? (optional)"); if (n === null) return; note = n.trim().slice(0, 300); }
+    try {
+      await FinGrowwAuth.request(`/api/v2/admin/approvals/${encodeURIComponent(id)}/${approve ? "approve" : "reject"}`, { method: "POST", body: JSON.stringify({ note }) });
       toast(approve ? "Approved and applied." : "Rejected.", "success");
-      loadControls();
+      loadApprovals(); loadHome();
     } catch (err) { toast(err.message, "error"); }
   }
 
@@ -1885,7 +1951,7 @@ const AdminController = (() => {
     loadSessions,
     loadEngineDiagnostics,
     resetAllPaperProfiles,
-    setKillSwitch, saveAiLimits, reviewApproval, addHoliday, deleteHoliday, hideFromLeaderboard, unhideFromLeaderboard,
+    setKillSwitch, saveAiLimits, reviewApproval, loadHome, loadApprovals, addHoliday, deleteHoliday, hideFromLeaderboard, unhideFromLeaderboard,
     revokeSession,
     revokeAllUserSessions,
     resetMfa,

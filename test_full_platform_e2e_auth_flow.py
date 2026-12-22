@@ -344,7 +344,10 @@ class TestFullPlatformE2EAuthFlow(unittest.TestCase):
             self.client.put(f"/api/v2/admin/users/{cr_tr_uid}", headers=ops_hdr, json={"role": "admin"}).status_code,
             403,
         )
-        self.assertEqual(self.client.delete(f"/api/v2/admin/users/{cr_tr_uid}", headers=ops_hdr).status_code, 403)
+        # An Admin can only ask for a delete: it is queued for a Super Admin and the user stays
+        r_del = self.client.delete(f"/api/v2/admin/users/{cr_tr_uid}", headers=ops_hdr)
+        self.assertEqual(r_del.status_code, 202)
+        self.assertEqual(r_del.get_json()["approval_required"], True)
 
         # 7b. Only Super Admin and Admin CAN switch into another user's Paper & Broker workspace
         self.assertEqual(
