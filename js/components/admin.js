@@ -723,6 +723,36 @@ const AdminController = (() => {
   // -------------------------------------------------------------------------
   // USERS & ADMINS FULL CRUD + PAGINATION
   // -------------------------------------------------------------------------
+  // Saved views for the Users tab (search + role + status), kept in this browser
+  const VIEWS_KEY = "fg_adm_views_users";
+  function readViews() { try { return JSON.parse(localStorage.getItem(VIEWS_KEY) || "{}") || {}; } catch (_) { return {}; } }
+  function paintViews(selected) {
+    const sel = document.getElementById("admUserViews"); if (!sel) return;
+    const v = readViews();
+    sel.innerHTML = '<option value="">Saved views</option>' + Object.keys(v).map(n => `<option value="${esc(n)}"${n === selected ? " selected" : ""}>${esc(n)}</option>`).join("");
+  }
+  function saveUserView() {
+    const name = (window.prompt("Name for this view (search, role and status are saved):") || "").trim().slice(0, 40);
+    if (!name) return;
+    const v = readViews();
+    v[name] = { search: document.getElementById("admUserSearch")?.value || "", role: document.getElementById("admRoleFilter")?.value || "", status: document.getElementById("admStatusFilter")?.value || "" };
+    localStorage.setItem(VIEWS_KEY, JSON.stringify(v));
+    paintViews(name); toast(`View '${name}' saved.`, "success");
+  }
+  function applyUserView(name) {
+    const v = readViews()[name]; if (!v) return;
+    document.getElementById("admUserSearch").value = v.search || "";
+    document.getElementById("admRoleFilter").value = v.role || "";
+    document.getElementById("admStatusFilter").value = v.status || "";
+    loadUsers(1);
+  }
+  function deleteUserView() {
+    const sel = document.getElementById("admUserViews"); const name = sel && sel.value;
+    if (!name) { toast("Pick a saved view first.", "error"); return; }
+    const v = readViews(); delete v[name]; localStorage.setItem(VIEWS_KEY, JSON.stringify(v)); paintViews(""); toast(`View '${name}' deleted.`, "success");
+  }
+  document.addEventListener("DOMContentLoaded", () => paintViews(""));
+
   async function loadUsers(page = 1) {
     currentPage = Math.max(1, page);
     const pageSize = usersPageSize;
@@ -1848,6 +1878,9 @@ const AdminController = (() => {
     signOut,
     closeModal,
     loadUsers,
+    saveUserView,
+    applyUserView,
+    deleteUserView,
     changeUsersPage,
     loadSessions,
     loadEngineDiagnostics,

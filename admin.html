@@ -403,6 +403,9 @@
             <option value="suspended">Suspended</option>
             <option value="banned">Banned</option>
           </select>
+          <select id="admUserViews" aria-label="Saved views" onchange="AdminController.applyUserView(this.value)"><option value="">Saved views</option></select>
+          <button type="button" class="btn btn-sm btn-outline" onclick="AdminController.saveUserView()">Save view</button>
+          <button type="button" class="btn btn-sm btn-outline" onclick="AdminController.deleteUserView()">Delete view</button>
         </div>
 
         <div id="admBulkBar" style="display:none;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 14px;margin:0 0 10px;border:1px solid var(--accent-gold);border-radius:10px;background:var(--accent-gold-dim);">
@@ -1094,6 +1097,6 @@
 <script src="theme.js"></script>
 <script src="js/components/api-client.js"></script>
 <script src="js/components/auth-client.js"></script>
-<script src="js/components/admin.js?v=15"></script>
+<script src="js/components/admin.js?v=16"></script>
 </body>
 </html>
