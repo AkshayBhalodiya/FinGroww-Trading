@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 <link rel="stylesheet" href="theme.css">
 <link rel="stylesheet" href="css/homepage-components.css">
-<link rel="stylesheet" href="css/dashboard.css?v=4">
+<link rel="stylesheet" href="css/dashboard.css?v=6">
 <style>
   .adm-modal-overlay {
     position: fixed;
@@ -199,10 +199,11 @@
     .adm-form-grid { grid-template-columns: 1fr; }
     header.site-header #adminActorBadge { display: none; }
     header.site-header .nav-actions .btn span { display: none; }
+    .adm-header-title { display: none; }
   }
 </style>
 </head>
-<body>
+<body class="adm-shell">
 <div id="fgPageLoader" class="fg-page-loader" role="status" aria-live="polite" aria-label="Loading FinGroww">
   <div class="fg-loader-stage">
     <div class="fg-loader-glow"></div>
@@ -224,20 +225,20 @@
 
 <div class="fg-ambient-wrapper"><div class="fg-ambient-mesh"></div></div>
 
-<header class="site-header">
+<header class="site-header adm-header">
   <div class="container nav-wrap">
-    <a href="index.html" class="brand" title="FinGroww Home">
+    <a href="admin.html" class="brand" title="Admin Console">
       <img src="/static/img/fingroww-logo-dark.png" alt="FinGroww" class="brand-logo-img brand-logo-dark">
       <img src="/static/img/fingroww-logo.png" alt="FinGroww" class="brand-logo-img brand-logo-light">
     </a>
+    <span class="adm-header-title">Admin Console</span>
     <div class="nav-actions">
-      <span class="fg-sec-badge" id="adminActorBadge" style="margin-bottom:0;">ADMIN CONSOLE</span>
-      <button type="button" class="theme-toggle-btn" onclick="toggleTheme()" title="Switch Light/Dark Theme">
+      <span class="fg-sec-badge adm-keep" id="adminActorBadge" style="margin-bottom:0;">ADMIN CONSOLE</span>
+      <a href="index.html" class="btn btn-sm btn-outline adm-keep" title="Open the public site" target="_blank" rel="noopener"><i class="fa-solid fa-arrow-up-right-from-square"></i> <span>View site</span></a>
+      <button type="button" class="theme-toggle-btn adm-keep" onclick="toggleTheme()" title="Switch Light/Dark Theme">
         <span class="theme-icon">☀️</span>
       </button>
-      <a href="ai-auto-paper-trading.html" class="btn btn-sm btn-launch"><i class="fa-solid fa-robot"></i> <span>Paper &amp; Real Terminal</span></a>
-      <a href="dashboard.html" class="btn btn-sm btn-outline"><i class="fa-solid fa-gauge-high"></i> <span>Dashboard</span></a>
-      <button type="button" class="btn btn-sm btn-outline" style="color:var(--accent-red);" onclick="AdminController.signOut()" title="Sign Out">
+      <button type="button" class="btn btn-sm btn-outline adm-keep" style="color:var(--accent-red);" onclick="AdminController.signOut()" title="Sign Out">
         <i class="fa-solid fa-right-from-bracket"></i> <span>Sign Out</span>
       </button>
     </div>
