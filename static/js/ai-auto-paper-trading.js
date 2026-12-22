@@ -2959,8 +2959,10 @@ async function openFootprintChart(symbol, side, entryPrice) {
 }
 
 let tvSlLine = null;
+let tvTpLine = null;
 async function openCandlestickChart(symbol, entryPrice, targetPrice, stopLoss, strategy, dragTradeId = '', dragSide = 'BUY') {
   tvSlLine = null;
+  tvTpLine = null;
   const modal = document.getElementById("modalCandlestickChart");
   if (!modal) return;
   modal.classList.add("active");
@@ -3117,14 +3119,15 @@ async function openCandlestickChart(symbol, entryPrice, targetPrice, stopLoss, s
       });
     }
     if (isSpotMatch && targetPrice && targetPrice > 0) {
-      tvCandleSeries.createPriceLine({
+      tvTpLine = tvCandleSeries.createPriceLine({
         price: Number(targetPrice),
         color: "#D5A64A",
         lineWidth: 2,
         lineStyle: LightweightCharts.LineStyle.Dashed,
         axisLabelVisible: true,
-        title: "SPOT TARGET",
+        title: dragTradeId ? "TARGET (drag to move)" : "SPOT TARGET",
       });
+      if (dragTradeId) enableTargetDrag(container, dragTradeId, dragSide, Number(targetPrice), Number(entryPrice));
     }
     if (isSpotMatch && stopLoss && stopLoss > 0) {
       tvSlLine = tvCandleSeries.createPriceLine({
@@ -3154,7 +3157,7 @@ function enableSlDrag(container, tradeId, side, startSl, entry) {
   const yOf = (e) => e.clientY - container.getBoundingClientRect().top;
   const near = (e, reach = 8) => { const y = tvCandleSeries.priceToCoordinate(saved); return y != null && Math.abs(yOf(e) - y) <= reach; };
   const valid = (p) => String(side).toUpperCase() === "SELL" ? p > entry * 0.5 && p > 0 : p > 0 && p < entry * 1.5;
-  function down(e) { if (!tvSlLine || !near(e)) return; dragging = true; tvChartInstance.applyOptions({ handleScroll: false, handleScale: false }); e.preventDefault(); }
+  function down(e) { if (!tvSlLine || container._lineBusy || !near(e)) return; container._lineBusy = true; dragging = true; tvChartInstance.applyOptions({ handleScroll: false, handleScale: false }); e.preventDefault(); }
   function move(e) {
     if (!dragging) { container.style.cursor = (tvSlLine && near(e)) ? "ns-resize" : ""; return; }
     const p = tvCandleSeries.coordinateToPrice(yOf(e)); if (p == null || !valid(p)) return;
@@ -3162,7 +3165,7 @@ function enableSlDrag(container, tradeId, side, startSl, entry) {
     const tag = document.getElementById("tvChartSlTag"); if (tag) tag.textContent = `Stop-Loss: \u20b9${current.toFixed(2)} (not saved yet)`;
   }
   async function up() {
-    if (!dragging) return; dragging = false;
+    if (!dragging) return; dragging = false; container._lineBusy = false;
     tvChartInstance.applyOptions({ handleScroll: true, handleScale: true });
     if (current === saved) return;
     const revert = () => { current = saved; tvSlLine.applyOptions({ price: saved }); const t = document.getElementById("tvChartSlTag"); if (t) t.textContent = `Stop-Loss: \u20b9${saved.toFixed(2)}`; };
@@ -3180,11 +3183,49 @@ function enableSlDrag(container, tradeId, side, startSl, entry) {
   function tStart(ev) { const e = pt(ev); if (!tvSlLine || !near(e, 22)) return; down({ clientY: e.clientY, preventDefault() {} }); ev.preventDefault(); }
   function tMove(ev) { if (!dragging) return; ev.preventDefault(); move(pt(ev)); }
   function tEnd() { up(); }
-  function tCancel() { if (!dragging) return; current = saved; tvSlLine.applyOptions({ price: saved }); dragging = false; tvChartInstance.applyOptions({ handleScroll: true, handleScale: true }); const t = document.getElementById("tvChartSlTag"); if (t) t.textContent = `Stop-Loss: \u20b9${saved.toFixed(2)}`; }
+  function tCancel() { if (!dragging) return; container._lineBusy = false; current = saved; tvSlLine.applyOptions({ price: saved }); dragging = false; tvChartInstance.applyOptions({ handleScroll: true, handleScale: true }); const t = document.getElementById("tvChartSlTag"); if (t) t.textContent = `Stop-Loss: \u20b9${saved.toFixed(2)}`; }
   container.addEventListener("mousedown", down); window.addEventListener("mousemove", move); window.addEventListener("mouseup", up);
   container.addEventListener("touchstart", tStart, { passive: false }); container.addEventListener("touchmove", tMove, { passive: false });
   container.addEventListener("touchend", tEnd); container.addEventListener("touchcancel", tCancel);
   container._slDragCleanup = () => { container.removeEventListener("mousedown", down); window.removeEventListener("mousemove", move); window.removeEventListener("mouseup", up); container.removeEventListener("touchstart", tStart); container.removeEventListener("touchmove", tMove); container.removeEventListener("touchend", tEnd); container.removeEventListener("touchcancel", tCancel); container._slDragCleanup = null; };
+}
+
+/* Drag the target line on the chart (cash-equity positions only). Same rules as the stop-loss drag: confirm first. */
+function enableTargetDrag(container, tradeId, side, startTp, entry) {
+  if (container._tpDragCleanup) container._tpDragCleanup();
+  let dragging = false, current = startTp, saved = startTp;
+  const isSell = String(side).toUpperCase() === "SELL";
+  const tick = (p) => Math.round(p / 0.05) * 0.05;
+  const yOf = (e) => e.clientY - container.getBoundingClientRect().top;
+  const near = (e, reach = 8) => { const y = tvCandleSeries.priceToCoordinate(saved); return y != null && Math.abs(yOf(e) - y) <= reach; };
+  const valid = (p) => p > 0 && (isSell ? p < entry : p > entry);
+  const lock = (on) => tvChartInstance.applyOptions({ handleScroll: !on, handleScale: !on });
+  function down(e) { if (!tvTpLine || container._lineBusy || !near(e)) return; container._lineBusy = true; dragging = true; lock(true); e.preventDefault(); }
+  function move(e) {
+    if (!dragging) { if (!container._lineBusy) container.style.cursor = (tvTpLine && near(e)) ? "ns-resize" : container.style.cursor; return; }
+    const p = tvCandleSeries.coordinateToPrice(yOf(e)); if (p == null || !valid(p)) return;
+    current = Number(tick(p).toFixed(2)); tvTpLine.applyOptions({ price: current });
+  }
+  const revert = () => { current = saved; tvTpLine.applyOptions({ price: saved }); };
+  async function up() {
+    if (!dragging) return; dragging = false; container._lineBusy = false; lock(false);
+    if (current === saved) return;
+    if (!window.confirm(`Move target to \u20b9${current.toFixed(2)}?`)) return revert();
+    const res = await fetchPaperApi("/api/paper/position/modify", { method: "POST", body: JSON.stringify({ user_name: currentUserName, trade_id: tradeId, target_price: current }) });
+    if (res && res.ok) {
+      saved = current;
+      if (res.state) { lastRenderedPositionsHash = ""; updateUiWithState(res.state); }
+      showToast(res.message || "Target updated.", "success");
+    } else { showToast((res && res.error) || "Could not move the target.", "error"); revert(); }
+  }
+  const pt = (ev) => ({ clientY: (ev.touches[0] || ev.changedTouches[0]).clientY });
+  function tStart(ev) { const e = pt(ev); if (!tvTpLine || container._lineBusy || !near(e, 22)) return; down({ clientY: e.clientY, preventDefault() {} }); ev.preventDefault(); }
+  function tMove(ev) { if (!dragging) return; ev.preventDefault(); move(pt(ev)); }
+  function tCancel() { if (!dragging) return; dragging = false; container._lineBusy = false; lock(false); revert(); }
+  container.addEventListener("mousedown", down); window.addEventListener("mousemove", move); window.addEventListener("mouseup", up);
+  container.addEventListener("touchstart", tStart, { passive: false }); container.addEventListener("touchmove", tMove, { passive: false });
+  container.addEventListener("touchend", up); container.addEventListener("touchcancel", tCancel);
+  container._tpDragCleanup = () => { container.removeEventListener("mousedown", down); window.removeEventListener("mousemove", move); window.removeEventListener("mouseup", up); container.removeEventListener("touchstart", tStart); container.removeEventListener("touchmove", tMove); container.removeEventListener("touchend", up); container.removeEventListener("touchcancel", tCancel); container._tpDragCleanup = null; };
 }
 
 async function resetCircuitBreaker() {
