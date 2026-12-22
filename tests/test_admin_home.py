@@ -73,3 +73,21 @@ def test_home_forbidden_for_trader_and_ok_for_admin():
     finally:
         for x in (t, a):
             db_manager.collection("users").delete_one({"user_id": x["user_id"]})
+
+
+def test_home_recent_activity_latest_first_for_both_roles():
+    d = _user("admin"); marks = []
+    try:
+        for i, ts in enumerate(("2026-12-01T10:00:00", "2026-12-03T10:00:00", "2026-12-02T10:00:00")):
+            aid = f"AUD-HOMETEST{i}"; marks.append(aid)
+            db_manager.collection("audit_logs").insert_one({"audit_id": aid, "actor_user_id": "x", "actor_role": "admin", "action": "ADMIN_USER_UPDATE", "resource": f"users/{i}", "timestamp": "2099-01-0%dT00:00:00" % (i + 1)})
+        for role in ("admin", "super_admin"):
+            out = home.get_home({"user_id": d["user_id"], "role": role, "email": d["email"]})
+            acts = out["recent_activity"]
+            assert 0 < len(acts) <= 8 and set(acts[0]) == {"action", "resource", "actor_role", "timestamp"}
+            assert [a["timestamp"] for a in acts] == sorted((a["timestamp"] for a in acts), reverse=True)
+            assert acts[0]["resource"] == "users/2"
+    finally:
+        for m in marks:
+            db_manager.collection("audit_logs").delete_one({"audit_id": m})
+        db_manager.collection("users").delete_one({"user_id": d["user_id"]})

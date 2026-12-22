@@ -1874,33 +1874,74 @@ const AdminController = (() => {
   }
 
   const chip = (st) => `<span class="adm-badge ${st === "approved" ? "adm-badge-green" : st === "rejected" ? "adm-badge-red" : "adm-badge-staff"}">${esc(String(st || "").toUpperCase())}</span>`;
-  const homeCard = (title, value, sub, onclick) => `<div class="dash-panel" ${onclick ? `style="cursor:pointer" onclick="${onclick}"` : ""}><div class="dk-sub">${esc(title)}</div><div style="font-size:26px;font-weight:700;margin:4px 0;">${value}</div><div class="dk-sub">${sub}</div></div>`;
+  const inr = (n) => "\u20b9" + Number(n || 0).toLocaleString("en-IN", { maximumFractionDigits: 0 });
+  const when = (t) => esc((t || "").slice(0, 16).replace("T", " "));
+  const kpi = (label, icon, color, value, sub, go) => `<div class="dash-kpi-card" ${go ? `style="cursor:pointer" onclick="AdminController.switchTab('${go}')"` : ""}><div class="dk-lbl"><span>${esc(label)}</span><i class="fa-solid ${icon}" style="color:var(--accent-${color});"></i></div><div class="dk-val">${value}</div><div class="dk-sub">${sub}</div></div>`;
+  const panel = (title, icon, inner, action) => `<div class="dash-panel"><div class="dash-panel-head"><div class="dash-panel-title"><i class="fa-solid ${icon}" style="color:var(--accent-blue);"></i> ${esc(title)}</div>${action || ""}</div>${inner}</div>`;
+  const row = (l, r) => `<div class="adm-home-row"><span>${l}</span><span class="dk-sub">${r}</span></div>`;
 
   async function loadHome() {
     const body = document.getElementById("admHomeBody"), sub = document.getElementById("admHomeSub");
     if (!body) return;
+    const sup = isSuperAdmin();
     try {
-      const h = (await FinGrowwAuth.request("/api/v2/admin/home")).home || {};
-      const ks = h.kill_switch || {};
-      const killCard = homeCard("Automatic trading", ks.on ? `<span style="color:var(--accent-red,#e5484d)">Paused</span>` : `<span style="color:var(--accent-green)">Running</span>`, ks.on ? esc(ks.reason || "No reason given") : "Kill switch is off", "AdminController.switchTab('control')");
-      if (h.role === "super_admin") {
-        if (sub) sub.textContent = "Control Room: what needs your attention";
-        const f = h.market_feed || {};
-        const ev = (h.security_events || []).length ? h.security_events.map(e => `<div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--border-subtle);font-size:13px;"><span><b>${esc(e.action)}</b> <span class="dk-sub">${esc(e.resource || "")}</span></span><span class="dk-sub">${esc((e.timestamp || "").slice(0, 16).replace("T", " "))}</span></div>`).join("") : `<div class="dk-sub">No sensitive actions recorded yet.</div>`;
-        body.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;">` +
-          homeCard("Waiting for approval", h.pending_approvals ?? 0, h.pending_approvals ? "Admin requests need your decision" : "Nothing waiting", "AdminController.switchTab('approvals')") +
-          killCard +
-          homeCard("Market data", esc(f.status || "UNKNOWN"), f.as_of ? "As of " + esc(f.as_of) : "No date reported", "AdminController.switchTab('sessions')") +
-          homeCard("Open tickets", h.open_tickets ?? 0, `${h.suspended_users ?? 0} suspended user(s)`, "AdminController.switchTab('tickets')") +
-          `</div><div class="dash-panel" style="margin-top:14px;"><div class="dash-panel-head"><div class="dash-panel-title">Recent security events</div></div>${ev}</div>`;
+      const [hr, sr, ar] = await Promise.all([
+        FinGrowwAuth.request("/api/v2/admin/home"),
+        canStats() ? FinGrowwAuth.request("/api/v2/admin/stats").catch(() => ({})) : Promise.resolve({}),
+        FinGrowwAuth.request("/api/v2/admin/approvals").catch(() => ({ approvals: [] })),
+      ]);
+      const h = hr.home || {}, k = sr.kpis || {}, ph = sr.platform_health || {};
+      const ks = h.kill_switch || {}, f = h.market_feed || {};
+      const apprs = ar.approvals || [];
+      const pending = apprs.filter(r => r.status === "pending");
+      const first = String(currentActor?.full_name || "").split(" ")[0] || "there";
+      if (sub) sub.textContent = `Hi ${first}. ${sup ? "Here is what needs your attention today." : "Here is your queue for today."}`;
+
+      // 1. Needs attention
+      const alerts = [];
+      if (ks.on) alerts.push(["red", "fa-pause", "Automatic trading is paused", esc(ks.reason || "No reason given"), "Open controls", "control"]);
+      if (sup && pending.length) alerts.push(["gold", "fa-stamp", `${pending.length} request(s) waiting for your decision`, "Admins asked to delete users or change plan prices", "Review", "approvals"]);
+      if (h.open_tickets) alerts.push(["blue", "fa-headset", `${h.open_tickets} open support ticket(s)`, "Customers are waiting for a reply", "Open tickets", "tickets"]);
+      if (h.suspended_users) alerts.push(["gold", "fa-user-lock", `${h.suspended_users} suspended user(s)`, "Check whether any should be activated again", "View users", "users"]);
+      const attention = alerts.length
+        ? alerts.map(([c, ic, t, d, btn, go]) => `<div class="adm-home-alert adm-home-${c}"><i class="fa-solid ${ic}"></i><div style="flex:1;min-width:0;"><strong>${t}</strong><div class="dk-sub">${d}</div></div><button type="button" class="btn btn-sm btn-outline" onclick="AdminController.switchTab('${go}')">${btn}</button></div>`).join("")
+        : `<div class="adm-home-alert adm-home-green"><i class="fa-solid fa-circle-check"></i><div><strong>All clear</strong><div class="dk-sub">No pending requests, open tickets or paused trading.</div></div></div>`;
+
+      // 2. KPI row (analytics roles only see numbers they are allowed to see)
+      const kpis = canStats() ? `<div class="dash-kpi-grid adm-home-kpis">` +
+        kpi("Total users", "fa-users", "blue", Number(k.total_users || 0).toLocaleString("en-IN"), `+${k.new_registrations_7d ?? 0} this week`, "users") +
+        kpi("Active now", "fa-signal", "green", Number(k.active_sessions || 0).toLocaleString("en-IN"), `${k.dau_24h ?? 0} active in 24h`, "sessions") +
+        kpi("Revenue (30 days)", "fa-indian-rupee-sign", "gold", inr(k.monthly_revenue_inr), `${inr(k.total_revenue_inr)} all time`, "plans") +
+        kpi("Paid users", "fa-crown", "gold", Number(k.pro_users || 0).toLocaleString("en-IN"), `${k.conversion_rate_pct ?? 0}% of all users`, "plans") + `</div>` : "";
+
+      // 3. Approvals (decide here) or my requests
+      let apprPanel;
+      if (sup) {
+        const list = pending.slice(0, 5).map(r => `<div class="adm-home-row"><span><strong>${esc(r.summary)}</strong><br><span class="dk-sub">${esc(r.requested_by_email || r.requested_by)} &middot; ${when(r.requested_at)}</span></span><span style="display:flex;gap:6px;"><button type="button" class="btn btn-sm btn-launch" style="padding:3px 10px;font-size:11px;" onclick="AdminController.reviewApproval(${ja(r.approval_id)}, true)">Approve</button><button type="button" class="btn btn-sm btn-outline" style="padding:3px 10px;font-size:11px;" onclick="AdminController.reviewApproval(${ja(r.approval_id)}, false)">Reject</button></span></div>`).join("");
+        apprPanel = panel("Waiting for approval", "fa-stamp", list || `<div class="dk-sub">Nothing waiting. New requests from Admins will show up here.</div>`, pending.length > 5 ? `<button type="button" class="btn btn-sm btn-outline" onclick="AdminController.switchTab('approvals')">See all ${pending.length}</button>` : "");
       } else {
-        if (sub) sub.textContent = "My queue: your open work";
-        const mine = (h.my_requests || []).length ? h.my_requests.map(r => `<div style="display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-bottom:1px solid var(--border-subtle);font-size:13px;"><span>${esc(r.summary)}</span>${chip(r.status)}</div>`).join("") : `<div class="dk-sub">You have no requests. Deleting users or changing plan prices sends one to a Super Admin.</div>`;
-        body.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;">` +
-          homeCard("Open tickets", h.open_tickets ?? 0, h.open_tickets ? "Waiting for a reply" : "All caught up", "AdminController.switchTab('tickets')") +
-          homeCard("Suspended users", h.suspended_users ?? 0, "Review in Users", "AdminController.switchTab('users')") + killCard +
-          `</div><div class="dash-panel" style="margin-top:14px;"><div class="dash-panel-head"><div class="dash-panel-title">My requests</div></div>${mine}</div>`;
+        const mine = (h.my_requests || []).map(r => `<div class="adm-home-row"><span>${esc(r.summary)}</span>${chip(r.status)}</div>`).join("");
+        apprPanel = panel("My requests", "fa-paper-plane", mine || `<div class="dk-sub">You have no requests. Deleting a user or changing a plan price sends one to a Super Admin.</div>`, `<button type="button" class="btn btn-sm btn-outline" onclick="AdminController.switchTab('approvals')">Open</button>`);
       }
+
+      // 4. System status
+      const sys = panel("System status", "fa-heart-pulse",
+        row("Automatic trading", ks.on ? `<span class="adm-badge adm-badge-red">PAUSED</span>` : `<span class="adm-badge adm-badge-green">RUNNING</span>`) +
+        (sup ? row("NSE market", `<span class="adm-badge adm-badge-staff">${esc(f.status || "UNKNOWN")}</span>${f.as_of ? " " + esc(f.as_of) : ""}`) : "") +
+        row("Platform", `<span class="adm-badge adm-badge-green">${esc(String(ph.status || "ok").toUpperCase())}</span> ${esc(ph.db_mode || "")}`) +
+        row("Open tickets", esc(h.open_tickets ?? 0)) + row("Suspended users", esc(h.suspended_users ?? 0)));
+
+      // 5. Quick actions
+      const qa = [["fa-user-plus", "Create user", "can('users')", "AdminController.openCreateModal && AdminController.openCreateModal()", "users"], ["fa-bullhorn", "New broadcast", "broadcasts", "", "broadcasts"], ["fa-headset", "Support tickets", "tickets", "", "tickets"], ["fa-clipboard-list", "Audit trail", "audit", "", "audit"]]
+        .filter(x => can(x[4])).map(x => `<button type="button" class="btn btn-sm btn-outline" onclick="AdminController.switchTab('${x[4]}')"><i class="fa-solid ${x[0]}"></i> ${x[1]}</button>`).join("");
+
+      // 6. Recent activity
+      const act = (h.recent_activity || []).map(e => row(`<strong>${esc(String(e.action || "").replace(/_/g, " ").toLowerCase())}</strong> <span class="dk-sub">${esc(e.resource || "")}</span>`, `${esc(e.actor_role || "")} &middot; ${when(e.timestamp)}`)).join("");
+      const activity = can("audit") ? panel("Recent activity", "fa-clock-rotate-left", act || `<div class="dk-sub">No activity recorded yet.</div>`, `<button type="button" class="btn btn-sm btn-outline" onclick="AdminController.switchTab('audit')">Audit trail</button>`) : "";
+
+      body.innerHTML = `<div class="adm-home-attention">${attention}</div>${kpis}` +
+        `<div class="dash-two-col">${apprPanel}${sys}</div>` +
+        (qa ? `<div class="adm-home-qa">${qa}</div>` : "") + activity;
     } catch (err) { body.innerHTML = `<div class="dk-sub">Could not load Home: ${esc(err.message)}</div>`; }
   }
 

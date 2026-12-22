@@ -28,6 +28,9 @@ def get_home(actor: Dict[str, Any]) -> Dict[str, Any]:
         "open_tickets": db_manager.collection("support_tickets").count_documents({"status": {"$in": ["open", "investigating"]}}),
         "suspended_users": db_manager.collection("users").count_documents({"account_status": "suspended"}),
     }
+    recent = list(db_manager.collection("audit_logs").find({}, {"_id": 0}))
+    recent.sort(key=lambda r: r.get("timestamp", ""), reverse=True)
+    out["recent_activity"] = [{"action": r.get("action"), "resource": r.get("resource"), "actor_role": r.get("actor_role"), "timestamp": r.get("timestamp")} for r in recent[:8]]
     if role == "super_admin":
         out["pending_approvals"] = len(tcs.list_approvals("pending"))
         logs = list(db_manager.collection("audit_logs").find({"action": {"$in": sorted(SECURITY_ACTIONS)}}, {"_id": 0}))
