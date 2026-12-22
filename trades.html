@@ -663,14 +663,21 @@ function riskList(s, isBuy) {
   return r;
 }
 
+function ageText(s) {
+  if (!s.created_at) return '';
+  const m = Math.max(0, Math.round((Date.now() - new Date(s.created_at)) / 60000));
+  return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 2880 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' days ago';
+}
+
 function cardHtml(s) {
+  const expired = s.created_at && (Date.now() - new Date(s.created_at)) / 3600000 > 6;
   const id = sigId(s), isBuy = String(s.signal_type).toUpperCase() === 'BUY';
   const saved = S.saved.has(id), isNew = !S.firstLoad && !S.seen.has(id);
   const setupTitle = (s.setup || 'ORB').toUpperCase();
   const rvol = s.rvol ? esc(s.rvol) + 'x relative volume' : 'Volume n/a';
   const sub = s.name ? esc(s.name) + ' &bull; ' + esc(setupTitle) : esc(s.timeframe || '15m') + ' setup';
-  return `<div class="trade-card ${isBuy ? 'is-buy' : 'is-sell'}" data-id="${esc(id)}">
-    <div class="tc-meta-eyebrow"><i class="fa-solid fa-bolt"></i> Live setup${isNew ? '<span class="tc-new">NEW</span>' : ''}</div>
+  return `<div class="trade-card ${isBuy ? 'is-buy' : 'is-sell'}" data-id="${esc(id)}"${expired ? ' style="opacity:.6"' : ''}>
+    <div class="tc-meta-eyebrow"><i class="fa-solid fa-bolt"></i> Live setup &bull; ${esc(ageText(s))}${expired ? ' <span class="tc-new" style="background:#64748b">EXPIRED</span>' : ''}${isNew ? '<span class="tc-new">NEW</span>' : ''}</div>
     <div class="tc-top"><div style="min-width:0"><div class="tc-sym mono">${esc(s.symbol)}</div><div class="tc-sub">${sub} &bull; ${rvol}</div></div>
       <span class="tc-badge ${isBuy ? 'badge-buy' : 'badge-sell'}"><i class="fa-solid ${isBuy ? 'fa-arrow-up' : 'fa-arrow-down'}"></i> ${isBuy ? 'BUY' : 'SELL'} idea</span></div>
     <div class="tc-grid-levels mono">
@@ -679,13 +686,13 @@ function cardHtml(s) {
       <div class="tc-lvl"><div class="l-name">Target 1 (${rr(s, s.target_1).toFixed(1)}R)</div><div class="l-val up">₹${num(s.target_1).toFixed(2)}</div></div>
       <div class="tc-lvl"><div class="l-name">Target 2 (${rr(s, s.target_2).toFixed(1)}R)</div><div class="l-val" style="color:var(--accent-gold)">₹${num(s.target_2).toFixed(2)}</div></div>
     </div>
-    <div class="tc-confluence-box"><strong>Why:</strong> ${esc(s.setup_desc || s.confluence || 'Multi-timeframe confluence with Supertrend alignment')}</div>
+    <div class="tc-confluence-box"><strong>Why:</strong> ${esc(s.setup_desc || s.confluence || 'No reason was recorded for this setup.')}</div>
     <details class="tc-risks" style="margin:8px 0;border:1px solid rgba(217,119,6,.35);border-radius:10px;background:rgba(217,119,6,.07);padding:7px 12px;font-size:12px">
       <summary style="cursor:pointer;font-weight:800;color:#b45309"><i class="fa-solid fa-triangle-exclamation"></i> What could go wrong</summary>
       <div style="margin-top:6px"><strong>Idea is invalid if</strong> price closes ${isBuy ? 'below' : 'above'} ₹${num(s.stop_loss).toFixed(2)}.</div>
       <ul style="margin:6px 0 2px 16px;padding:0;line-height:1.5;opacity:.85">${riskList(s, isBuy).map((x) => '<li>' + esc(x) + '</li>').join('')}</ul>
     </details>
-    <div class="tc-footer"><span class="tc-win-acc" style="color:var(--accent-green)"><i class="fa-solid fa-bullseye"></i> ${s.confidence_score != null && s.confidence_score !== '' ? num(s.confidence_score) + ' / 100 score' : 'score n/a'}</span>
+    <div class="tc-footer"><span class="tc-win-acc" style="color:var(--accent-green)"><i class="fa-solid fa-bullseye"></i> ${s.confidence_score != null && s.confidence_score !== '' ? num(s.confidence_score) + ' / 100 move strength' : 'strength n/a'}</span>
       <span class="tc-acts"><button type="button" class="tc-act ${saved ? 'on' : ''}" data-act="save" aria-pressed="${saved}" aria-label="${saved ? 'Remove from saved' : 'Save setup'}"><i class="fa-${saved ? 'solid' : 'regular'} fa-star"></i></button>
       <button type="button" class="tc-act" data-act="open">Details</button></span></div>
   </div>`;
@@ -746,8 +753,8 @@ function openDrawer(id) {
       <div><small>Target 2 · ${rr(s, s.target_2).toFixed(1)}R</small><b>₹${num(s.target_2).toFixed(2)}</b></div>
     </div>
     <h4>Why this setup appeared</h4>
-    <p>${esc(s.setup_desc || s.confluence || 'Multi-timeframe confluence with Supertrend alignment')}</p>
-    <p style="color:var(--text-muted)">Setup: ${esc((s.setup || 'ORB').toUpperCase())} · Timeframe: ${esc(s.timeframe || '15m')} · Score ${num(s.confidence_score)} / 100${s.rvol ? ' · ' + esc(s.rvol) + 'x relative volume' : ''}</p>
+    <p>${esc(s.setup_desc || s.confluence || 'No reason was recorded for this setup.')}</p>
+    <p style="color:var(--text-muted)">Setup: ${esc((s.setup || 'ORB').toUpperCase())} · Timeframe: ${esc(s.timeframe || '15m')} · Move strength ${num(s.confidence_score)} / 100${s.rvol ? ' · ' + esc(s.rvol) + 'x relative volume' : ''}</p>
     <h4>How big would the position be?</h4>
     <div class="rd-calc">
       <label>Practice capital (₹)<input type="number" id="rdCap" min="1000" step="1000" value="${cap}"></label>
