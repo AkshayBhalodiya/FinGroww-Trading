@@ -171,6 +171,7 @@ const AdminController = (() => {
   const PAGED = {
     admSessionsTableBody: 10, admEngineDiagBody: 10, admSignalsBody: 10, admPaymentsBody: 10,
     admAuditBody: 15, admBroadcastsList: 6, admTicketsList: 6, admFlagsList: 8, admPlansGrid: 6,
+    admRequestsBody: 10, admCouponsBody: 10, admApprBody: 8, admRolesGrid: 6, admHolidays: 8, admHidden: 8,
   };
   const pagerState = {};
   let pagerBusy = false;
@@ -1829,7 +1830,7 @@ const AdminController = (() => {
   function renderApprovals(rows, boxId) {
     const box = document.getElementById(boxId || "admApprBody");
     if (!rows.length) { box.innerHTML = `<div class="dk-sub">${isSuperAdmin() ? "No requests yet. Admin requests for deleting users or changing plan prices will appear here." : "You have not sent any requests. Deleting users or changing a plan price from the Users or Plans tab creates one here."}</div>`; return; }
-    box.innerHTML = rows.slice(0, 20).map(r => `
+    box.innerHTML = rows.map(r => `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--border-subtle);font-size:13px;">
         <span><strong>${esc(r.summary)}</strong><br><span class="dk-sub">${esc(r.requested_by_email || r.requested_by)} • ${esc((r.requested_at || "").slice(0, 16).replace("T", " "))}</span>${approvalDiff(r)}</span>
         ${r.status === "pending" && isSuperAdmin()
