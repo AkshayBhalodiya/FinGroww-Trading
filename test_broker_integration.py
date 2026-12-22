@@ -15,6 +15,9 @@ from fingroww_market_server import app
 class TestBrokerIntegration(unittest.TestCase):
     def setUp(self):
         app.testing = True
+        _gate = patch("backend.services.entitlements_service.gate_request", return_value=None)  # these tests are about broker behaviour, not packages
+        _gate.start()
+        self.addCleanup(_gate.stop)
         self.client = app.test_client()
         self.user = "UnitTest_BrokerTrader"
         broker_manager.disconnect_broker(self.user)

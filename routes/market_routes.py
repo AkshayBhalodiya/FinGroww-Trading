@@ -8,6 +8,7 @@ import uuid
 import hashlib
 from datetime import datetime, timezone
 from flask import Blueprint, request, jsonify
+from backend.services.entitlements_service import require_feature
 import fingroww_market_server as srv
 
 market_bp = Blueprint("market_api", __name__)
@@ -617,6 +618,7 @@ def save_signal():
 
 
 @market_bp.get("/api/signals")
+@require_feature("setup_alerts")
 def get_signals():
     """Retrieve signals with optional status, category, and symbol filters."""
     status_filter = request.args.get("status")

@@ -40,6 +40,9 @@ class TestPaperTradingEngine(unittest.TestCase):
         volume_off = patch("fingroww_paper_engine.MIN_VOLUME_RATIO", 0.0)
         volume_off.start()
         self.addCleanup(volume_off.stop)
+        gate_off = patch("backend.services.entitlements_service.gate_request", return_value=None)  # package gates have their own tests
+        gate_off.start()
+        self.addCleanup(gate_off.stop)
         now = datetime.now(timezone(timedelta(hours=5, minutes=30)))
         days_offset = (now.weekday() - 2) if now.weekday() >= 5 else 0
         today_ist = (now - timedelta(days=days_offset)).replace(

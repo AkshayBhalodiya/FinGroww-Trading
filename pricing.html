@@ -1300,5 +1300,26 @@ async function handleModalSubmit(e) {
 </script>
 
 <script src="theme.js"></script>
+<script>
+/* Mark the package the signed-in user is on, so the page never offers what they already have */
+(function () {
+  function mark(d) {
+    const names = ["Free Starter", "Pro Trader Algo", "Elite Master"];
+    document.querySelectorAll(".price-card").forEach((card) => {
+      const t = card.querySelector(".tier-title"); const i = t ? names.indexOf(t.textContent.trim()) : -1;
+      if (i < 0) return;
+      const cta = card.querySelector(".btn"); if (!cta) return;
+      if (i === d.tier) {
+        card.style.outline = "2px solid var(--accent-green, #16a34a)";
+        cta.outerHTML = '<div class="btn btn-outline" style="width:100%;pointer-events:none;"><i class="fa-solid fa-circle-check"></i> Your current package</div>';
+      } else if (i < d.tier) {
+        cta.outerHTML = '<div class="btn btn-outline" style="width:100%;pointer-events:none;opacity:.7;">Included in your package</div>';
+      }
+    });
+  }
+  function go() { if (window.FGPlan) FGPlan.load().then((d) => { if (d) mark(d); }); else setTimeout(go, 300); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", go); else go();
+})();
+</script>
 </body>
 </html>

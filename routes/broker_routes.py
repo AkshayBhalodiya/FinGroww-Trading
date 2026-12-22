@@ -14,6 +14,12 @@ logger = logging.getLogger("FinGroww.Routes.Broker")
 broker_bp = Blueprint("broker_bp", __name__)
 
 
+@broker_bp.before_request
+def _plan_gate():
+    from backend.services import entitlements_service
+    return entitlements_service.gate_request("broker")
+
+
 def _extract_user(req) -> str:
     auth_header = req.headers.get("Authorization", "")
     if auth_header.startswith("Bearer "):

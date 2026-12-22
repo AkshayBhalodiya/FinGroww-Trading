@@ -1234,11 +1234,15 @@
   // Shared UI kit (badges, P&L cell, page states) on every page; paper banner + SEBI line on trading/AI pages
   (function loadUiKit() {
     if (!document.querySelector('link[href^="fg-ui.css"]')) {
-      const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'fg-ui.css?v=3'; document.head.appendChild(l);
+      const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'fg-ui.css?v=5'; document.head.appendChild(l);
     }
     if (!window.FGUI && !document.querySelector('script[src^="fg-ui.js"]')) {
       const sc = document.createElement('script'); sc.src = 'fg-ui.js?v=8'; document.head.appendChild(sc);
     }
+    if (!window.FGPlan && !document.querySelector('script[src^="js/entitlements.js"]') && !/admin\.html$/.test(location.pathname)) {
+      const se = document.createElement('script'); se.src = 'js/entitlements.js?v=2'; document.head.appendChild(se);
+    }
+
     const page = (location.pathname.split('/').pop() || 'index.html').replace(/\.html$/, '');
     const TRADING = ['desk', 'options', 'today-options', 'trades', 'portfolio', 'ai-auto-paper-trading', 'strategy', 'stock', 'fingroww_trading_intelligence_NSE', 'screener'];
     const ADVISORY = TRADING.concat(['ai-agents', 'backtest', 'journal', 'accuracy', 'market-pulse']);

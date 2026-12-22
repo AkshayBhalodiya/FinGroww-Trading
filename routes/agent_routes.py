@@ -9,6 +9,12 @@ import fingroww_market_server as srv
 agent_bp = Blueprint("agent_api", __name__)
 
 
+@agent_bp.before_request
+def _plan_gate():
+    from backend.services import entitlements_service
+    return entitlements_service.gate_request("ai_swarm")
+
+
 @agent_bp.get("/api/agents/status")
 def get_swarm_status():
     if not srv.swarm_orchestrator:

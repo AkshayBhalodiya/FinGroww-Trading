@@ -174,7 +174,8 @@ class TestPhase2And3Features(unittest.TestCase):
         self.assertTrue(res_cfg)
 
         # Test API endpoint
-        resp = self.app.post("/api/paper/alerts/telegram/test", json={"user": self.user, "bot_token": "123:ABC", "chat_id": "999"})
+        with patch("backend.services.entitlements_service.gate_request", return_value=None):  # package check has its own tests
+            resp = self.app.post("/api/paper/alerts/telegram/test", json={"user": self.user, "bot_token": "123:ABC", "chat_id": "999"})
         self.assertEqual(resp.status_code, 200)
         self.assertTrue(resp.get_json()["ok"])
 

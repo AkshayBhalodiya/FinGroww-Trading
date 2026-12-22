@@ -130,12 +130,12 @@ class TestFullPlatformE2EAuthFlow(unittest.TestCase):
         prof_names = [p["user_name"] for p in r_profs.get_json()["profiles"]]
         self.assertEqual(prof_names, [trading_name])
 
+        # Free Starter users do not get the AI swarm or broker tools: the server says which package unlocks them
         r_agent = self.client.get("/api/agents/status", headers=hdr)
-        self.assertEqual(r_agent.status_code, 200)
+        self.assertEqual((r_agent.status_code, r_agent.get_json()["error"]), (403, "plan_required"))
 
         r_brk = self.client.get("/api/broker/status", headers=hdr)
-        self.assertEqual(r_brk.status_code, 200)
-        self.assertEqual(r_brk.get_json()["user_name"], trading_name)
+        self.assertEqual((r_brk.status_code, r_brk.get_json()["required_plan"]), (403, "Elite Master"))
 
         # 3b. Second user registering with the SAME full name gets distinct trading_profile_name without collision
         r_dup_name = self.client.post("/api/v2/auth/register", json={
@@ -249,7 +249,7 @@ class TestFullPlatformE2EAuthFlow(unittest.TestCase):
 
         # Unified Paper & Real Broker identity for logged-in user (normal user CANNOT switch even with ?user=SpoofTarget)
         self.assertEqual(self.client.get("/api/paper/session/state?user=CRUD%20Trader%20Desk", headers=pub_hdr).get_json()["user_name"], pub_tname)
-        self.assertEqual(self.client.get("/api/broker/status?user=CRUD%20Trader%20Desk", headers=pub_hdr).get_json()["user_name"], pub_tname)
+        self.assertEqual(self.client.get("/api/broker/status?user=CRUD%20Trader%20Desk", headers=pub_hdr).status_code, 403)  # free plan: broker tools are Elite Master
         self.assertEqual(
             self.client.post("/api/paper/profiles/create", headers=pub_hdr, json={"user_name": "UnauthorizedSwitch"}).status_code,
             403,

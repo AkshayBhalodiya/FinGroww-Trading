@@ -822,7 +822,7 @@ if (typeof LightweightCharts === "undefined") {
         <!-- Control Action Command Dock -->
         <div class="control-actions-bar">
           <div class="control-row-primary">
-            <button type="button" id="btnStart" class="btn-control btn-start" onclick="handleStartTrading()">
+            <button type="button" id="btnStart" class="btn-control btn-start" data-plan-feature="auto_trading" data-plan-mode="badge" onclick="handleStartTrading()">
               <i class="fa-solid fa-play"></i> Start Auto Paper Trading
             </button>
             <button type="button" id="btnPause" class="btn-control btn-pause" onclick="handlePauseTrading()" style="display:none;">
@@ -883,7 +883,7 @@ if (typeof LightweightCharts === "undefined") {
       </div>
 
       <!-- Scanned Setups Radar -->
-      <div style="margin-top:20px;">
+      <div style="margin-top:20px;" data-plan-feature="setup_alerts">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <span style="font-size:12px;font-weight:800;text-transform:uppercase;color:var(--text-dim);letter-spacing:0.04em;">

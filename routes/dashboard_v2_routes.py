@@ -116,3 +116,10 @@ def v2_mark_notifications_read(user):
         )
     except ValidationError as exc:
         return _validation_error_response(exc)
+
+
+@dashboard_v2_bp.get("/api/v2/me/entitlements")
+@require_jwt_auth
+def v2_my_entitlements(user):
+    from backend.services import entitlements_service
+    return jsonify({"ok": True, "entitlements": entitlements_service.get_entitlements(user)})

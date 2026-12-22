@@ -78,14 +78,16 @@ def list_accounts(user_id: str, include_archived: bool = False) -> List[Dict[str
 
 def create_account(user_id: str, name: str, virtual_capital: float, trading_style: str = "intraday_momentum") -> Dict[str, Any]:
     user_doc = db_manager.collection("users").find_one({"user_id": user_id}) or {}
-    plan_code = user_doc.get("subscription_plan", "free")
-    plan_doc = db_manager.collection("plans").find_one({"plan_code": plan_code}) or {"max_paper_accounts": 1}
-    max_accounts = int(plan_doc.get("max_paper_accounts", 1))
+    from backend.services import entitlements_service as ent
+    max_accounts = ent.paper_account_limit({**user_doc, "user_id": user_id})
+    plan_name = ent.TIER_NAMES[ent.user_tier(user_doc)]
 
     active_count = db_manager.collection("paper_accounts").count_documents({"user_id": user_id, "is_archived": {"$ne": True}})
     if active_count >= max_accounts:
+        nxt = "Pro Trader Algo for up to 10 accounts" if ent.user_tier(user_doc) == 0 else "Elite Master for up to 25 accounts"
         raise PaperServiceError(
-            f"Account limit reached ({active_count}/{max_accounts} on '{plan_code}' plan). Upgrade to Pro Algo Swarm for up to 10 accounts.",
+            f"Account limit reached ({active_count}/{max_accounts} on {plan_name}). Update your package to {nxt}." if ent.user_tier(user_doc) < 2
+            else f"Account limit reached ({active_count}/{max_accounts} on {plan_name}).",
             403,
         )
 

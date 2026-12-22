@@ -11,6 +11,7 @@ import queue
 import threading
 import math
 from flask import Blueprint, request, jsonify, Response
+from backend.services.entitlements_service import require_feature
 from cache_manager import session_stream_hub
 import fingroww_paper_engine as pe
 
@@ -162,6 +163,7 @@ def paper_update_config():
 
 @paper_bp.post("/api/paper/session/start")
 @paper_bp.route("/api/paper/start", methods=["POST"])
+@require_feature("auto_trading")
 def paper_start_session():
     """Validates inputs and starts the AI auto paper trading engine for a user."""
     data = request.get_json(silent=True) or {}
@@ -238,6 +240,7 @@ def paper_session_tick():
 
 @paper_bp.route("/api/paper/session/scan", methods=["GET", "POST"])
 @paper_bp.route("/api/paper/scan", methods=["GET", "POST"])
+@require_feature("setup_alerts")
 def paper_session_scan():
     """Read-only 15-minute setup radar scan matching user's active configuration (never auto-executes)."""
     data = request.get_json(silent=True) or {}
@@ -826,6 +829,7 @@ def paper_sse_stream():
 
 
 @paper_bp.post("/api/paper/alerts/telegram/test")
+@require_feature("telegram_alerts")
 def paper_test_telegram_alert():
     """Tests Telegram bot connectivity and sends verification notification."""
     data = request.get_json(silent=True) or {}
@@ -986,6 +990,7 @@ def paper_get_leaderboard():
 
 
 @paper_bp.post("/api/paper/backtest")
+@require_feature("backtest")
 def paper_run_backtest():
     """Runs deterministic strategy backtest on historical candles with realistic transaction costs."""
     data = request.get_json(silent=True) or {}
