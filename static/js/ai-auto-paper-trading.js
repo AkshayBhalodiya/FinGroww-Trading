@@ -2073,7 +2073,7 @@ function renderActivePositions(positions) {
         <td>
           <div style="display:flex;gap:4px;align-items:center;">
             <button type="button" class="btn btn-sm btn-outline" style="padding:3px 6px;font-size:11px;color:var(--accent-blue);border-color:var(--border-card);"
-                    title="View 15m Institutional Candlestick Chart" onclick="openCandlestickChart('${pos.base_symbol || pos.symbol}', ${pos.entry_price}, ${pos.target_price || 0}, ${pos.stop_loss || 0}, '${pos.strategy}')">
+                    title="View 15m Institutional Candlestick Chart" onclick="openCandlestickChart('${pos.base_symbol || pos.symbol}', ${pos.entry_price}, ${pos.target_price || 0}, ${pos.stop_loss || 0}, '${pos.strategy}', '${((pos.instrument_type || '').includes('OPTION') || (pos.instrument_type || '').includes('FUTURE')) ? '' : pos.trade_id}', '${pos.side || 'BUY'}')">
               <i class="fa-solid fa-chart-column"></i> Chart
             </button>
             <button type="button" id="btnEdit_${pos.trade_id}" class="btn btn-sm btn-outline" style="padding:3px 6px;font-size:11px;color:var(--accent-green);border-color:rgba(16, 185, 129, 0.35);"
@@ -2934,7 +2934,9 @@ async function openFootprintChart(symbol, side, entryPrice) {
   }
 }
 
-async function openCandlestickChart(symbol, entryPrice, targetPrice, stopLoss, strategy) {
+let tvSlLine = null;
+async function openCandlestickChart(symbol, entryPrice, targetPrice, stopLoss, strategy, dragTradeId = '', dragSide = 'BUY') {
+  tvSlLine = null;
   const modal = document.getElementById("modalCandlestickChart");
   if (!modal) return;
   modal.classList.add("active");
@@ -3101,14 +3103,15 @@ async function openCandlestickChart(symbol, entryPrice, targetPrice, stopLoss, s
       });
     }
     if (isSpotMatch && stopLoss && stopLoss > 0) {
-      tvCandleSeries.createPriceLine({
+      tvSlLine = tvCandleSeries.createPriceLine({
         price: Number(stopLoss),
         color: "#64748B",
         lineWidth: 2,
         lineStyle: LightweightCharts.LineStyle.Dashed,
         axisLabelVisible: true,
-        title: "SPOT SL",
+        title: dragTradeId ? "SL (drag to move)" : "SPOT SL",
       });
+      if (dragTradeId) enableSlDrag(container, dragTradeId, dragSide, Number(stopLoss), Number(entryPrice));
     }
 
     tvChartInstance.timeScale().fitContent();
@@ -3117,6 +3120,39 @@ async function openCandlestickChart(symbol, entryPrice, targetPrice, stopLoss, s
     console.error("Candlestick chart error:", err);
     if (loading) loading.innerHTML = `<span style="color: var(--text-dim);">Could not load candles: ${escapeHtml(err.message)}</span>`;
   }
+}
+
+/* Drag the stop-loss line on the chart (cash-equity positions only). Saves only after you confirm. */
+function enableSlDrag(container, tradeId, side, startSl, entry) {
+  if (container._slDragCleanup) container._slDragCleanup();
+  let dragging = false, current = startSl, saved = startSl;
+  const tick = (p) => Math.round(p / 0.05) * 0.05;
+  const yOf = (e) => e.clientY - container.getBoundingClientRect().top;
+  const near = (e) => { const y = tvCandleSeries.priceToCoordinate(saved); return y != null && Math.abs(yOf(e) - y) <= 8; };
+  const valid = (p) => String(side).toUpperCase() === "SELL" ? p > entry * 0.5 && p > 0 : p > 0 && p < entry * 1.5;
+  function down(e) { if (!tvSlLine || !near(e)) return; dragging = true; tvChartInstance.applyOptions({ handleScroll: false, handleScale: false }); e.preventDefault(); }
+  function move(e) {
+    if (!dragging) { container.style.cursor = (tvSlLine && near(e)) ? "ns-resize" : ""; return; }
+    const p = tvCandleSeries.coordinateToPrice(yOf(e)); if (p == null || !valid(p)) return;
+    current = Number(tick(p).toFixed(2)); tvSlLine.applyOptions({ price: current });
+    const tag = document.getElementById("tvChartSlTag"); if (tag) tag.textContent = `Stop-Loss: \u20b9${current.toFixed(2)} (not saved yet)`;
+  }
+  async function up() {
+    if (!dragging) return; dragging = false;
+    tvChartInstance.applyOptions({ handleScroll: true, handleScale: true });
+    if (current === saved) return;
+    const revert = () => { current = saved; tvSlLine.applyOptions({ price: saved }); const t = document.getElementById("tvChartSlTag"); if (t) t.textContent = `Stop-Loss: \u20b9${saved.toFixed(2)}`; };
+    if (!window.confirm(`Move stop-loss to \u20b9${current.toFixed(2)}?`)) return revert();
+    const res = await fetchPaperApi("/api/paper/position/modify", { method: "POST", body: JSON.stringify({ user_name: currentUserName, trade_id: tradeId, stop_loss: current }) });
+    if (res && res.ok) {
+      saved = current;
+      const t = document.getElementById("tvChartSlTag"); if (t) t.textContent = `Stop-Loss: \u20b9${saved.toFixed(2)}`;
+      if (res.state) { lastRenderedPositionsHash = ""; updateUiWithState(res.state); }
+      showToast(res.message || "Stop-loss updated.", "success");
+    } else { showToast((res && res.error) || "Could not move the stop-loss.", "error"); revert(); }
+  }
+  container.addEventListener("mousedown", down); window.addEventListener("mousemove", move); window.addEventListener("mouseup", up);
+  container._slDragCleanup = () => { container.removeEventListener("mousedown", down); window.removeEventListener("mousemove", move); window.removeEventListener("mouseup", up); container._slDragCleanup = null; };
 }
 
 async function resetCircuitBreaker() {
