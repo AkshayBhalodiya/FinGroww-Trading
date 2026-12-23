@@ -2314,10 +2314,18 @@ nav.navbar.fg-scrolled {
 }
 
 .fg-admin-nav-btn,
+.fg-admin-nav-btn span,
+#headerAdminLinkBtn,
+#headerAdminLinkBtn span,
+header.site-header .nav-actions .fg-admin-nav-btn,
+header.site-header .nav-actions .fg-admin-nav-btn span {
+  color: #FFFFFF !important;
+  -webkit-text-fill-color: #FFFFFF !important;
+}
+.fg-admin-nav-btn,
 header.site-header .nav-actions .fg-admin-nav-btn {
   background: #17243B !important;
   border: 1px solid rgba(213, 166, 74, 0.55) !important;
-  color: #FFFFFF !important;
   font-weight: 700 !important;
 }
 .fg-admin-nav-btn i {
