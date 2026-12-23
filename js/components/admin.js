@@ -262,9 +262,18 @@ const AdminController = (() => {
       document.getElementById("adminDeniedCard").style.display = "none";
       document.getElementById("adminWorkspace").style.display = "grid";
       const mobBar = document.getElementById("adminMobileBar");
-      if (mobBar && window.innerWidth <= 820) mobBar.style.display = "flex";
-      document.getElementById("adminActorBadge").textContent =
-        `${currentActor.full_name} (${role.toUpperCase()})`;
+      if (mobBar) mobBar.classList.add("adm-mobile-ready");
+      document.body.dataset.adminRole = role;
+      const cleanActorName = String(currentActor.full_name || currentActor.username || "Admin")
+        .replace(/\s*\((?:super[_\s]?admin|admin|support|analyst|content[_\s]?manager)\)\s*/gi, "")
+        .trim() || "Admin";
+      const roleLabel = role.replace(/_/g, " ").toUpperCase();
+      document.getElementById("adminActorBadge").textContent = `${cleanActorName} • ${roleLabel}`;
+      const panelTitle = role === "super_admin" ? "Super Admin Panel" : "Admin Panel";
+      const sbTitle = document.getElementById("adminSidebarTitle");
+      const mobTitle = document.getElementById("adminMobileTitle");
+      if (sbTitle) sbTitle.textContent = panelTitle;
+      if (mobTitle) mobTitle.textContent = panelTitle;
 
       // Lock super-only controls when actor isn't super_admin
       const isSuper = isSuperAdmin();
@@ -303,13 +312,31 @@ const AdminController = (() => {
 
   function showAccessDenied(msg) {
     document.getElementById("adminWorkspace").style.display = "none";
+    const mobBar = document.getElementById("adminMobileBar");
+    if (mobBar) mobBar.classList.remove("adm-mobile-ready");
     const card = document.getElementById("adminDeniedCard");
     card.style.display = "block";
     document.getElementById("adminDeniedMsg").textContent = msg;
   }
 
+  function toggleSidebar() {
+    const sb = document.getElementById("adminSidebar");
+    const bd = document.getElementById("adminSidebarBackdrop");
+    if (!sb) return;
+    const isOpen = sb.classList.toggle("adm-sidebar-open");
+    if (bd) bd.classList.toggle("open", isOpen);
+  }
+
+  function closeSidebar() {
+    const sb = document.getElementById("adminSidebar");
+    const bd = document.getElementById("adminSidebarBackdrop");
+    if (sb) sb.classList.remove("adm-sidebar-open");
+    if (bd) bd.classList.remove("open");
+  }
+
   function switchTab(tabId, btnEl) {
     if (!can(tabId)) { toast("Your role cannot open this section.", "error"); return; }
+    closeSidebar();
     document.querySelectorAll(".dash-tab-panel").forEach(p => p.classList.remove("active"));
     const target = document.getElementById("tab-" + tabId);
     if (target) target.classList.add("active");
@@ -355,6 +382,21 @@ const AdminController = (() => {
       setTxt("admRevenue", `₹${Number(k.total_revenue_inr || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`);
       setTxt("admTicketsCount", `Open Support Tickets: ${k.open_support_tickets ?? 0}`);
       setTxt("admHealthMeta", `Status: ${(h.status || "healthy").toUpperCase()} • DB: ${h.db_mode || "local"}`);
+
+      // Dynamic High (Green) / Low (Red) card tones
+      const cardFP = document.getElementById("admCardFreePro");
+      if (cardFP) {
+        const conv = Number(k.conversion_rate_pct || 0);
+        const churn = Number(k.churn_rate_pct || 0);
+        cardFP.classList.remove("adm-kpi-blue", "adm-kpi-green", "adm-kpi-red");
+        cardFP.classList.add(churn > conv ? "adm-kpi-red" : (conv > 0 ? "adm-kpi-green" : "adm-kpi-blue"));
+      }
+      const cardRev = document.getElementById("admCardRevenue");
+      if (cardRev) {
+        const rev = Number(k.total_revenue_inr || 0);
+        cardRev.classList.remove("adm-kpi-gold", "adm-kpi-green", "adm-kpi-red");
+        cardRev.classList.add(rev > 0 ? "adm-kpi-green" : "adm-kpi-gold");
+      }
     } catch (_) {}
   }
 
@@ -1876,7 +1918,7 @@ const AdminController = (() => {
   const chip = (st) => `<span class="adm-badge ${st === "approved" ? "adm-badge-green" : st === "rejected" ? "adm-badge-red" : "adm-badge-staff"}">${esc(String(st || "").toUpperCase())}</span>`;
   const inr = (n) => "\u20b9" + Number(n || 0).toLocaleString("en-IN", { maximumFractionDigits: 0 });
   const when = (t) => esc((t || "").slice(0, 16).replace("T", " "));
-  const kpi = (label, icon, color, value, sub, go) => `<div class="dash-kpi-card" ${go ? `style="cursor:pointer" onclick="AdminController.switchTab('${go}')"` : ""}><div class="dk-lbl"><span>${esc(label)}</span><i class="fa-solid ${icon}" style="color:var(--accent-${color});"></i></div><div class="dk-val">${value}</div><div class="dk-sub">${sub}</div></div>`;
+  const kpi = (label, icon, color, value, sub, go, tone) => `<div class="dash-kpi-card ${tone ? `adm-kpi-${tone}` : `adm-kpi-${color}`}" ${go ? `style="cursor:pointer" onclick="AdminController.switchTab('${go}')"` : ""}><div class="dk-lbl"><span>${esc(label)}</span><i class="fa-solid ${icon}" style="color:var(--accent-${color});"></i></div><div class="dk-val">${value}</div><div class="dk-sub">${sub}</div></div>`;
   const panel = (title, icon, inner, action) => `<div class="dash-panel"><div class="dash-panel-head"><div class="dash-panel-title"><i class="fa-solid ${icon}" style="color:var(--accent-blue);"></i> ${esc(title)}</div>${action || ""}</div>${inner}</div>`;
   const row = (l, r) => `<div class="adm-home-row"><span>${l}</span><span class="dk-sub">${r}</span></div>`;
 
@@ -1907,12 +1949,16 @@ const AdminController = (() => {
         ? alerts.map(([c, ic, t, d, btn, go]) => `<div class="adm-home-alert adm-home-${c}"><i class="fa-solid ${ic}"></i><div style="flex:1;min-width:0;"><strong>${t}</strong><div class="dk-sub">${d}</div></div><button type="button" class="btn btn-sm btn-outline" onclick="AdminController.switchTab('${go}')">${btn}</button></div>`).join("")
         : `<div class="adm-home-alert adm-home-green"><i class="fa-solid fa-circle-check"></i><div><strong>All clear</strong><div class="dk-sub">No pending requests, open tickets or paused trading.</div></div></div>`;
 
-      // 2. KPI row (analytics roles only see numbers they are allowed to see)
+      // 2. KPI row (light green for high/increased, light red for low/zero, light blue/gold for neutral)
+      const new7d = Number(k.new_registrations_7d || 0);
+      const activeSess = Number(k.active_sessions || 0);
+      const mRev = Number(k.monthly_revenue_inr || 0);
+      const proU = Number(k.pro_users || 0);
       const kpis = canStats() ? `<div class="dash-kpi-grid adm-home-kpis">` +
-        kpi("Total users", "fa-users", "blue", Number(k.total_users || 0).toLocaleString("en-IN"), `+${k.new_registrations_7d ?? 0} this week`, "users") +
-        kpi("Active now", "fa-signal", "green", Number(k.active_sessions || 0).toLocaleString("en-IN"), `${k.dau_24h ?? 0} active in 24h`, "sessions") +
-        kpi("Revenue (30 days)", "fa-indian-rupee-sign", "gold", inr(k.monthly_revenue_inr), `${inr(k.total_revenue_inr)} all time`, "plans") +
-        kpi("Paid users", "fa-crown", "gold", Number(k.pro_users || 0).toLocaleString("en-IN"), `${k.conversion_rate_pct ?? 0}% of all users`, "plans") + `</div>` : "";
+        kpi("Total users", "fa-users", "blue", Number(k.total_users || 0).toLocaleString("en-IN"), new7d > 0 ? `<span class="adm-delta-up">▲ +${new7d} this week</span>` : `<span class="adm-delta-down">▼ 0 this week</span>`, "users", new7d > 0 ? "green" : "blue") +
+        kpi("Active now", "fa-signal", activeSess > 0 ? "green" : "red", activeSess.toLocaleString("en-IN"), activeSess > 0 ? `<span class="adm-delta-up">▲ ${k.dau_24h ?? 0} in 24h</span>` : `<span class="adm-delta-down">▼ 0 live sessions</span>`, "sessions", activeSess > 0 ? "green" : "red") +
+        kpi("Revenue (30 days)", "fa-indian-rupee-sign", mRev > 0 ? "green" : "gold", inr(mRev), `${inr(k.total_revenue_inr)} all time`, "plans", mRev > 0 ? "green" : "gold") +
+        kpi("Paid users", "fa-crown", proU > 0 ? "gold" : "red", proU.toLocaleString("en-IN"), `${k.conversion_rate_pct ?? 0}% of all users`, "plans", proU > 0 ? "gold" : "red") + `</div>` : "";
 
       // 3. Approvals (decide here) or my requests
       let apprPanel;
@@ -1984,6 +2030,8 @@ const AdminController = (() => {
   }
 
   return {
+    toggleSidebar,
+    closeSidebar,
     testEmail,
     init,
     switchTab,

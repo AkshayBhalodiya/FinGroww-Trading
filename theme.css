@@ -2304,6 +2304,57 @@ nav.navbar.fg-scrolled {
     color: #D5A64A;
     background: rgba(213, 166, 74, 0.12);
   }
+  .fg-mobile-dock a.fg-dock-admin {
+    color: #D5A64A;
+  }
+  .fg-mobile-dock a.fg-dock-admin.active {
+    color: #FBBF24;
+    background: rgba(213, 166, 74, 0.16);
+  }
+}
+
+.fg-admin-nav-btn,
+header.site-header .nav-actions .fg-admin-nav-btn {
+  background: #17243B !important;
+  border: 1px solid rgba(213, 166, 74, 0.55) !important;
+  color: #FFFFFF !important;
+  font-weight: 700 !important;
+}
+.fg-admin-nav-btn i {
+  color: #D5A64A !important;
+}
+.fg-admin-nav-btn[data-role="super_admin"],
+header.site-header .nav-actions .fg-admin-nav-btn[data-role="super_admin"] {
+  border-color: #D5A64A !important;
+}
+.fg-admin-nav-btn[data-role="super_admin"] i {
+  color: #FBBF24 !important;
+}
+.fg-admin-nav-btn:hover {
+  background: #20314E !important;
+  border-color: #D5A64A !important;
+  color: #FFFFFF !important;
+}
+[data-theme="dark"] .fg-admin-nav-btn,
+[data-theme="dark"] header.site-header .nav-actions .fg-admin-nav-btn {
+  background: rgba(213, 166, 74, 0.16) !important;
+  border: 1px solid rgba(213, 166, 74, 0.55) !important;
+  color: #F4F1EA !important;
+}
+[data-theme="dark"] .fg-admin-nav-btn:hover {
+  background: rgba(213, 166, 74, 0.26) !important;
+}
+.fg-drawer-admin-link {
+  font-weight: 800 !important;
+  color: #17243B !important;
+  background: rgba(213, 166, 74, 0.16);
+  border: 1px solid rgba(213, 166, 74, 0.45);
+  border-radius: 10px;
+}
+[data-theme="dark"] .fg-drawer-admin-link {
+  color: #F4F1EA !important;
+  background: rgba(213, 166, 74, 0.16);
+  border-color: rgba(213, 166, 74, 0.45);
 }
 
 /* 9. Global FinGroww Institutional Polish (Cards, Forms, Typography, Badges & Animations) */

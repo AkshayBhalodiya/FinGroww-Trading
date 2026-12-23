@@ -197,9 +197,11 @@
   }
   @media (max-width: 640px) {
     .adm-form-grid { grid-template-columns: 1fr; }
-    header.site-header #adminActorBadge { display: none; }
-    header.site-header .nav-actions .btn span { display: none; }
-    .adm-header-title { display: none; }
+    .adm-modal-overlay { padding: 10px; }
+    .adm-modal-card { padding: 16px; max-height: 92dvh; }
+    .dash-panel-head { flex-direction: column; align-items: flex-start; gap: 10px; }
+    .dash-toolbar { flex-direction: column; align-items: stretch; }
+    .dash-toolbar input, .dash-toolbar select, .dash-toolbar .btn { width: 100%; }
   }
 </style>
 </head>
@@ -225,25 +227,21 @@
 
 <div class="fg-ambient-wrapper"><div class="fg-ambient-mesh"></div></div>
 
-<header class="site-header adm-header">
-  <div class="container nav-wrap">
-    <a href="admin.html" class="brand" title="Admin Console">
-      <img src="/static/img/fingroww-logo-dark.png" alt="FinGroww" class="brand-logo-img brand-logo-dark">
-      <img src="/static/img/fingroww-logo.png" alt="FinGroww" class="brand-logo-img brand-logo-light">
-    </a>
-    <span class="adm-header-title">Admin Console</span>
-    <div class="nav-actions">
-      <span class="fg-sec-badge adm-keep" id="adminActorBadge" style="margin-bottom:0;">ADMIN CONSOLE</span>
-      <a href="index.html" class="btn btn-sm btn-outline adm-keep" title="Open the public site" target="_blank" rel="noopener"><i class="fa-solid fa-arrow-up-right-from-square"></i> <span>View site</span></a>
-      <button type="button" class="theme-toggle-btn adm-keep" onclick="toggleTheme()" title="Switch Light/Dark Theme">
-        <span class="theme-icon">☀️</span>
-      </button>
-      <button type="button" class="btn btn-sm btn-outline adm-keep" style="color:var(--accent-red);" onclick="AdminController.signOut()" title="Sign Out">
-        <i class="fa-solid fa-right-from-bracket"></i> <span>Sign Out</span>
-      </button>
-    </div>
-  </div>
-</header>
+<!-- Mobile Top Trigger Bar (visible only <= 820px; desktop has zero top header) -->
+<div class="adm-mobile-topbar" id="adminMobileTopbar">
+  <button type="button" class="btn btn-sm btn-outline adm-sidebar-toggle" id="btnToggleAdminSidebar" aria-label="Open Admin Menu" onclick="AdminController.toggleSidebar()">
+    <i class="fa-solid fa-bars"></i>
+  </button>
+  <a href="admin.html" class="brand" title="Admin Console">
+    <img src="/static/img/fingroww-logo-dark.png" alt="FinGroww" class="brand-logo-img brand-logo-dark">
+    <img src="/static/img/fingroww-logo.png" alt="FinGroww" class="brand-logo-img brand-logo-light">
+  </a>
+  <span class="adm-header-title" id="adminMobileTitle">Admin Panel</span>
+  <button type="button" class="theme-toggle-btn" onclick="toggleTheme()" title="Switch Light/Dark Theme" style="margin-left:auto;">
+    <span class="theme-icon">☀️</span>
+  </button>
+</div>
+<div class="adm-sidebar-backdrop" id="adminSidebarBackdrop" onclick="AdminController.closeSidebar()"></div>
 
 <!-- Unauthorized / RBAC Guard Screen -->
 <div id="adminDeniedCard" style="max-width:520px;margin:80px auto;padding:28px;background:var(--bg-card);border:1px solid rgba(100, 116, 139, 0.4);border-radius:var(--radius-lg);text-align:center;position:relative;z-index:2;">
@@ -259,7 +257,7 @@
 </div>
 
 <!-- Mobile Tab Bar -->
-<div class="dash-mobile-bar" id="adminMobileBar" style="display:none;overflow-x:auto;">
+<div class="dash-mobile-bar" id="adminMobileBar">
   <button type="button" class="dash-nav-btn" data-tab="home" data-group="home" onclick="AdminController.switchTab('home', this)">Home</button>
   <button type="button" class="dash-nav-btn" data-tab="overview" data-group="home" onclick="AdminController.switchTab('overview', this)">Analytics</button>
   <button type="button" class="dash-nav-btn" data-tab="users" data-group="people" onclick="AdminController.switchTab('users', this)">Users</button>
@@ -277,8 +275,25 @@
 
 <!-- Authenticated Admin Workspace -->
 <div class="dash-layout" id="adminWorkspace" style="display:none;">
-  <aside class="dash-sidebar">
-    <div class="dash-nav-group-title" data-group="home">Home</div>
+  <aside class="dash-sidebar" id="adminSidebar">
+    <div class="adm-sidebar-brand">
+      <div class="adm-sidebar-brand-top">
+        <a href="admin.html" class="brand" title="Admin Console">
+          <img src="/static/img/fingroww-logo-dark.png" alt="FinGroww" class="brand-logo-img brand-logo-dark">
+          <img src="/static/img/fingroww-logo.png" alt="FinGroww" class="brand-logo-img brand-logo-light">
+        </a>
+        <button type="button" class="btn btn-sm btn-outline adm-sidebar-close" aria-label="Close Menu" onclick="AdminController.closeSidebar()">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="adm-sidebar-role-row">
+        <span class="adm-header-title" id="adminSidebarTitle">Admin Panel</span>
+        <span class="fg-sec-badge" id="adminActorBadge" style="margin-bottom:0;font-size:10px;padding:3px 8px;">ADMIN</span>
+      </div>
+    </div>
+
+    <div class="adm-sidebar-nav">
+      <div class="dash-nav-group-title" data-group="home">Home</div>
     <button type="button" class="dash-nav-btn" data-tab="home" onclick="AdminController.switchTab('home', this)">
       <span class="dash-nav-left"><i class="fa-solid fa-house" style="color:var(--accent-green);"></i> Home</span>
     </button>
@@ -329,6 +344,22 @@
     <button type="button" class="dash-nav-btn" data-tab="audit" onclick="AdminController.switchTab('audit', this)">
       <span class="dash-nav-left"><i class="fa-solid fa-clipboard-list" style="color:var(--accent-purple);"></i> Audit trail</span>
     </button>
+    </div>
+
+    <div class="adm-sidebar-footer">
+      <a href="ai-auto-paper-trading.html" class="btn btn-sm btn-outline adm-sb-action" title="Open Trading Terminal">
+        <i class="fa-solid fa-robot"></i> <span>Terminal</span>
+      </a>
+      <a href="index.html" class="btn btn-sm btn-outline adm-sb-action" title="Open Public Site" target="_blank" rel="noopener">
+        <i class="fa-solid fa-arrow-up-right-from-square"></i> <span>View Site</span>
+      </a>
+      <button type="button" class="btn btn-sm btn-outline adm-sb-action" onclick="toggleTheme()" title="Switch Light/Dark Theme">
+        <span class="theme-icon">☀️</span> <span>Theme</span>
+      </button>
+      <button type="button" class="btn btn-sm btn-outline adm-sb-action adm-sb-signout" onclick="AdminController.signOut()" title="Sign Out">
+        <i class="fa-solid fa-right-from-bracket"></i> <span>Sign Out</span>
+      </button>
+    </div>
   </aside>
 
   <main class="dash-main" id="main-content">
@@ -353,22 +384,22 @@
       <div class="dash-panel" id="admRoleCard" style="display:none;margin-bottom:18px;padding:16px 20px;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;"></div>
 
       <div class="dash-kpi-grid">
-        <div class="dash-kpi-card">
+        <div class="dash-kpi-card adm-kpi-blue">
           <div class="dk-lbl"><span>Total Registered Users</span><i class="fa-solid fa-users" style="color:var(--accent-blue);"></i></div>
           <div class="dk-val" id="admTotalUsers">0</div>
           <div class="dk-sub" id="admNewReg7d">New (7d): 0</div>
         </div>
-        <div class="dash-kpi-card">
+        <div class="dash-kpi-card adm-kpi-green">
           <div class="dk-lbl"><span>Online Users / Sessions</span><i class="fa-solid fa-bolt" style="color:var(--accent-green);"></i></div>
           <div class="dk-val" id="admDauMau">0 / 0</div>
           <div class="dk-sub" id="admActiveSessions">Active JWT Sessions: 0</div>
         </div>
-        <div class="dash-kpi-card">
-          <div class="dk-lbl"><span>Free / Pro Users</span><i class="fa-solid fa-gem" style="color:var(--accent-purple);"></i></div>
+        <div class="dash-kpi-card adm-kpi-blue" id="admCardFreePro">
+          <div class="dk-lbl"><span>Free / Pro Users</span><i class="fa-solid fa-gem" style="color:var(--accent-blue);"></i></div>
           <div class="dk-val" id="admFreePro">0 / 0</div>
           <div class="dk-sub" id="admConvChurn">Conv: 0% • Churn: 0%</div>
         </div>
-        <div class="dash-kpi-card">
+        <div class="dash-kpi-card adm-kpi-gold" id="admCardRevenue">
           <div class="dk-lbl"><span>Verified Revenue</span><i class="fa-solid fa-indian-rupee-sign" style="color:var(--accent-gold);"></i></div>
           <div class="dk-val" id="admRevenue">₹0.00</div>
           <div class="dk-sub" id="admTicketsCount">Open Support Tickets: 0</div>

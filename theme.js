@@ -559,9 +559,9 @@
       if (siteHdr) {
         const navActs = siteHdr.querySelector('.nav-actions');
         const hasMainLinks = Boolean(siteHdr.querySelector('.nav-links'));
-        if (navActs && hasMainLinks) {
+        if (navActs) {
           let authLink = document.getElementById('headerAuthBtn');
-          if (!authLink) {
+          if (!authLink && hasMainLinks) {
             authLink = document.createElement('a');
             authLink.id = 'headerAuthBtn';
             authLink.href = 'auth.html';
@@ -570,29 +570,32 @@
           }
 
           let existingAdm = document.getElementById('headerAdminLinkBtn');
-          if (isAdm) {
+          if (isAdm && !siteHdr.classList.contains('adm-header')) {
             if (!existingAdm) {
               existingAdm = document.createElement('a');
               existingAdm.id = 'headerAdminLinkBtn';
               existingAdm.href = 'admin.html';
-              existingAdm.className = 'btn btn-sm btn-primary';
-              navActs.insertBefore(existingAdm, authLink);
+              existingAdm.className = 'btn btn-sm btn-primary fg-admin-nav-btn';
+              navActs.insertBefore(existingAdm, authLink || navActs.querySelector('.btn-launch') || navActs.querySelector('.mobile-toggle'));
             }
-            existingAdm.innerHTML = `<i class="fa-solid fa-shield-halved"></i> <span>${role === 'super_admin' ? 'Super Admin' : 'Admin'}</span>`;
-            existingAdm.title = 'Open Admin Control Centre';
+            existingAdm.dataset.role = role;
+            existingAdm.innerHTML = `<i class="fa-solid fa-shield-halved"></i> <span>${role === 'super_admin' ? 'Super Admin' : 'Admin Panel'}</span>`;
+            existingAdm.title = role === 'super_admin' ? 'Open Super Admin Control Centre' : 'Open Admin Panel';
           } else if (existingAdm) {
             existingAdm.remove();
           }
 
-          if (isLoggedIn) {
-            authLink.href = 'auth.html';
-            authLink.innerHTML = `<i class="fa-solid fa-user-pen" style="color:var(--accent-green);"></i> <span></span>`;
-            authLink.querySelector('span').textContent = firstName;
-            authLink.title = `Account & Profile (${u.email || ''})`;
-          } else {
-            authLink.href = 'auth.html';
-            authLink.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> <span>Sign In</span>';
-            authLink.title = 'Sign In or Create FinGroww Account';
+          if (authLink) {
+            if (isLoggedIn) {
+              authLink.href = 'auth.html';
+              authLink.innerHTML = `<i class="fa-solid fa-user-pen" style="color:var(--accent-green);"></i> <span></span>`;
+              authLink.querySelector('span').textContent = firstName;
+              authLink.title = `Account & Profile (${u.email || ''})`;
+            } else {
+              authLink.href = 'auth.html';
+              authLink.innerHTML = '<i class="fa-solid fa-right-to-bracket"></i> <span>Sign In</span>';
+              authLink.title = 'Sign In or Create FinGroww Account';
+            }
           }
         }
       }
@@ -614,10 +617,10 @@
             drawerAdmLink = document.createElement('a');
             drawerAdmLink.id = 'drawerAdminLink';
             drawerAdmLink.href = 'admin.html';
-            drawerAdmLink.style.cssText = 'font-weight:700;';
+            drawerAdmLink.className = 'fg-drawer-admin-link';
             drawerList.insertBefore(drawerAdmLink, drawerList.firstChild);
           }
-          drawerAdmLink.innerHTML = `<i class="fa-solid fa-shield-halved"></i> ${role === 'super_admin' ? 'Super Admin Console' : 'Admin Console'}`;
+          drawerAdmLink.innerHTML = `<i class="fa-solid fa-shield-halved"></i> <span>${role === 'super_admin' ? 'Super Admin Panel' : 'Admin Panel'}</span>`;
         } else if (drawerAdmLink) {
           drawerAdmLink.remove();
         }
@@ -1431,20 +1434,35 @@
     topBtn.onclick = () => window.scrollTo({ top: 0, behavior: 'smooth' });
     document.body.appendChild(topBtn);
 
-    // Mobile Bottom Quick-Action Dock
+    // Mobile Bottom Quick-Action Dock (includes Admin / Super Admin slot when logged in with admin role)
     const curSlug = getCurrentRouteSlug();
     const dock = document.createElement('nav');
     dock.className = 'fg-mobile-dock';
     dock.setAttribute('aria-label', 'Mobile Quick Navigation');
-    const dockItems = [
-      { url: 'desk.html', icon: 'fa-house', label: 'Home', pages: ['desk', 'dashboard', 'index'] },
-      { url: 'market-pulse.html', icon: 'fa-chart-line', label: 'Markets', pages: ['market-pulse', 'options', 'today-options', 'screener', 'stock', 'trades'] },
-      { url: 'portfolio.html', icon: 'fa-right-left', label: 'Trade', pages: ['portfolio', 'ai-auto-paper-trading', 'fingroww_trading_intelligence_NSE'] },
-      { url: 'strategy.html', icon: 'fa-graduation-cap', label: 'Learn', pages: ['strategy', 'backtest', 'journal', 'accuracy', 'ai-agents'] },
-      { url: 'auth.html', icon: 'fa-user', label: 'Account', pages: ['auth'] },
-    ];
-
-    dock.innerHTML = dockItems.map(it => `<a href="${it.url}" class="${it.pages.indexOf(curSlug) >= 0 ? 'active' : ''}"><i class="fa-solid ${it.icon}"></i><span>${it.label}</span></a>`).join('');
+    function renderMobileDock() {
+      let role = '';
+      let isAdm = false;
+      try {
+        const tok = localStorage.getItem(ACCESS_TOKEN_KEY) || '';
+        const u = JSON.parse(localStorage.getItem('fg_auth_user') || 'null');
+        role = (u && tok) ? String(u.role || 'trader').toLowerCase() : '';
+        isAdm = Boolean(u && tok && ['super_admin', 'admin', 'support', 'analyst', 'content_manager'].includes(role));
+      } catch (_) {}
+      const dockItems = [
+        { url: 'desk.html', icon: 'fa-house', label: 'Home', pages: ['desk', 'dashboard', 'index'] },
+        { url: 'market-pulse.html', icon: 'fa-chart-line', label: 'Markets', pages: ['market-pulse', 'options', 'today-options', 'screener', 'stock', 'trades'] },
+        { url: 'portfolio.html', icon: 'fa-right-left', label: 'Trade', pages: ['portfolio', 'ai-auto-paper-trading', 'fingroww_trading_intelligence_NSE'] },
+        isAdm
+          ? { url: 'admin.html', icon: 'fa-shield-halved', label: role === 'super_admin' ? 'Super Admin' : 'Admin', pages: ['admin'] }
+          : { url: 'strategy.html', icon: 'fa-graduation-cap', label: 'Learn', pages: ['strategy', 'backtest', 'journal', 'accuracy', 'ai-agents'] },
+        { url: 'auth.html', icon: 'fa-user', label: 'Account', pages: ['auth'] },
+      ];
+      dock.innerHTML = dockItems.map(it => `<a href="${it.url}" class="${it.pages.indexOf(curSlug) >= 0 ? 'active' : ''}${it.url === 'admin.html' ? ' fg-dock-admin' : ''}"><i class="fa-solid ${it.icon}"></i><span>${it.label}</span></a>`).join('');
+    }
+    renderMobileDock();
+    window.addEventListener('storage', (ev) => {
+      if (!ev.key || ev.key === ACCESS_TOKEN_KEY || ev.key === 'fg_auth_user') renderMobileDock();
+    });
     document.body.appendChild(dock);
 
     window.addEventListener('scroll', () => {
