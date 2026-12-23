@@ -76,6 +76,8 @@ def test_free_user_cannot_start_auto_trading_or_use_setup_scanner_or_radar_signa
 def test_pro_and_staff_pass_these_gates_and_manual_paper_trading_stays_open_for_free():
     for feature in ("auto_trading", "setup_alerts"):
         assert ent.check(_u("pro_algo_swarm"), feature) is None and ent.check(_u("free", role="admin"), feature) is None
+    hist = _call(_u("free"), "get", "/api/signals?limit=5")  # history (the Live Arena's saved-signals table) stays open
+    assert hist.status_code == 200
     r = _call(_u("free"), "post", "/api/paper/manual-order", json={})
     assert not (r.status_code == 403 and (r.get_json() or {}).get("error") == "plan_required")
     assert not (_call(_u("free"), "get", "/api/paper/session/state").status_code == 403)

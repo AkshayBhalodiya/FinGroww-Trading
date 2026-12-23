@@ -8,7 +8,7 @@ import uuid
 import hashlib
 from datetime import datetime, timezone
 from flask import Blueprint, request, jsonify
-from backend.services.entitlements_service import require_feature
+from backend.services.entitlements_service import gate_request
 import fingroww_market_server as srv
 
 market_bp = Blueprint("market_api", __name__)
@@ -618,10 +618,13 @@ def save_signal():
 
 
 @market_bp.get("/api/signals")
-@require_feature("setup_alerts")
 def get_signals():
-    """Retrieve signals with optional status, category, and symbol filters."""
+    """Retrieve signals with optional status, category, and symbol filters. The live radar (ACTIVE) is a Pro feature; history stays open."""
     status_filter = request.args.get("status")
+    if status_filter == "ACTIVE":
+        blocked = gate_request("setup_alerts")
+        if blocked is not None:
+            return blocked
     category = request.args.get("category")
     sym = request.args.get("symbol")
     limit = min(max(int(request.args.get("limit", 20)), 1), 100)
