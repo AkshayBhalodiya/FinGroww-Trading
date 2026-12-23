@@ -102,8 +102,10 @@
   const baseFetch = window.fetch.bind(window);
   window.fetch = function (input, init) {
     const method = String((init && init.method) || (input && input.method) || "GET").toUpperCase();
+    // Calls the page makes by itself (not a button press) send X-FG-Quiet so a refusal never opens the card
+    const quiet = !!(init && init.headers && (init.headers["X-FG-Quiet"] || (init.headers.get && init.headers.get("X-FG-Quiet"))));
     return baseFetch(input, init).then(res => {
-      if (res.status === 403 && method !== "GET") {
+      if (res.status === 403 && method !== "GET" && !quiet) {
         res.clone().json().then(j => { if (j && j.error === "plan_required") showUpgrade(j.feature, j.required_plan); }).catch(() => {});
       }
       return res;

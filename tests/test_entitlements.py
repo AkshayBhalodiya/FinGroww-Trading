@@ -79,3 +79,10 @@ def test_pro_and_staff_pass_these_gates_and_manual_paper_trading_stays_open_for_
     r = _call(_u("free"), "post", "/api/paper/manual-order", json={})
     assert not (r.status_code == 403 and (r.get_json() or {}).get("error") == "plan_required")
     assert not (_call(_u("free"), "get", "/api/paper/session/state").status_code == 403)
+
+
+def test_cagr_for_an_account_that_goes_to_zero_or_below_is_minus_100_not_a_crash():
+    from paper_engine.engine import _cagr_pct
+    assert _cagr_pct(-5000.0, 100000.0, 5.0) == -100.0
+    assert _cagr_pct(0.0, 100000.0, 5.0) == -100.0
+    assert _cagr_pct(200000.0, 100000.0, 1.0) == 100.0

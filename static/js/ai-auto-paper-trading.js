@@ -3608,6 +3608,7 @@ async function switchTradingMode(mode) {
     try {
       await fetchPaperApi(`/api/broker/mode/toggle?user=${encodeURIComponent(currentUserName)}`, {
         method: "POST",
+        headers: { "X-FG-Quiet": "1" },
         body: JSON.stringify({ user: currentUserName, mode: "PAPER" }),
       });
     } catch (_) {}
@@ -3631,6 +3632,7 @@ async function switchTradingMode(mode) {
   // Notify backend of mode toggle
   fetchPaperApi("/api/broker/mode/toggle", {
     method: "POST",
+    headers: currentTradingMode === "paper" ? { "X-FG-Quiet": "1" } : {},
     body: JSON.stringify({ user: currentUserName, mode: currentTradingMode.toUpperCase() })
   }).catch(() => {});
 }

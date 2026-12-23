@@ -88,6 +88,14 @@ def regime_report(trades):
     return out
 
 
+
+def _cagr_pct(equity: float, capital: float, years: float) -> float:
+    """Compound yearly growth in percent. An account that ends at zero or below is -100%, never a complex number."""
+    if capital <= 0 or equity <= 0:
+        return -100.0
+    return round(((equity / capital) ** (1.0 / max(years, 0.5)) - 1.0) * 100, 2)
+
+
 class PaperTradingEngine:
     """
     AI Autonomous Paper Trading Orchestrator.
@@ -1429,7 +1437,7 @@ class PaperTradingEngine:
         wr_prob = (len(wins) / total_t) if total_t > 0 else 0.0
         expectancy_inr = round((wr_prob * avg_win_inr) - ((1.0 - wr_prob) * avg_loss_inr), 2)
         period_years = years or 5.0
-        cagr_pct = round(((equity / cap) ** (1.0 / max(period_years, 0.5)) - 1.0) * 100, 2)
+        cagr_pct = _cagr_pct(equity, cap, period_years)
 
         by_year = {}
         for t in trades:

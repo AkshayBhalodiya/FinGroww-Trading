@@ -1240,7 +1240,7 @@
       const sc = document.createElement('script'); sc.src = 'fg-ui.js?v=8'; document.head.appendChild(sc);
     }
     if (!window.FGPlan && !document.querySelector('script[src^="js/entitlements.js"]') && !/admin\.html$/.test(location.pathname)) {
-      const se = document.createElement('script'); se.src = 'js/entitlements.js?v=2'; document.head.appendChild(se);
+      const se = document.createElement('script'); se.src = 'js/entitlements.js?v=3'; document.head.appendChild(se);
     }
 
     const page = (location.pathname.split('/').pop() || 'index.html').replace(/\.html$/, '');
