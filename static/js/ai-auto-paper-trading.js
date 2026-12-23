@@ -3141,6 +3141,21 @@ async function openCandlestickChart(symbol, entryPrice, targetPrice, stopLoss, s
       if (dragTradeId) enableSlDrag(container, dragTradeId, dragSide, Number(stopLoss), Number(entryPrice));
     }
 
+    // Keep entry, target and stop-loss inside the visible price range so they can be seen and dragged
+    const lineLevels = [entryPrice, targetPrice, stopLoss].map(Number).filter(v => isSpotMatch && v > 0);
+    if (lineLevels.length) {
+      tvCandleSeries.applyOptions({
+        autoscaleInfoProvider: (original) => {
+          const res = original();
+          if (!res || !res.priceRange) return res;
+          const pad = (res.priceRange.maxValue - res.priceRange.minValue) * 0.04;
+          res.priceRange.minValue = Math.min(res.priceRange.minValue, Math.min(...lineLevels) - pad);
+          res.priceRange.maxValue = Math.max(res.priceRange.maxValue, Math.max(...lineLevels) + pad);
+          return res;
+        },
+      });
+    }
+
     tvChartInstance.timeScale().fitContent();
 
   } catch(err) {
