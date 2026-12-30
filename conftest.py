@@ -34,3 +34,6 @@ os.environ["SECRET_ENCRYPTION_KEY"] = "test-only-encryption-key-" + "y" * 40
 os.environ["PAYMENT_WEBHOOK_SECRET"] = "test-only-webhook-secret"
 os.environ["GOOGLE_CLIENT_ID"] = "test-client.apps.googleusercontent.com"
 os.environ.pop("TELEGRAM_BOT_TOKEN", None)
+
+# Most tests register a user and use it at once; test_signup_approval.py turns approval back on.
+os.environ["REQUIRE_SIGNUP_APPROVAL"] = "0"

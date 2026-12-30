@@ -854,7 +854,7 @@
           </div>
         </div>
         <button type="submit" id="regSubmitBtn" class="btn btn-launch auth-submit-btn">
-          <i class="fa-solid fa-user-plus"></i> Create Account &amp; Claim ₹1L Paper Cash
+          <i class="fa-solid fa-user-plus"></i> Request Access
         </button>
       </form>
 
@@ -1120,7 +1120,7 @@ function switchAuthMode(mode, btn) {
     activeId = "registerForm";
     if (tabs[1]) tabs[1].classList.add("active");
     if (titleEl) titleEl.textContent = "Create Account";
-    if (subEl) subEl.textContent = "Start free with ₹1,00,000 Paper Credits in seconds.";
+    if (subEl) subEl.textContent = "Access is by approval. Send your request and sign in once an admin approves it.";
     if (topSwitchEl) topSwitchEl.innerHTML = '<span>Already have an account?</span> <button type="button" class="auth-top-switch-btn" onclick="switchAuthMode(\'login\')">Sign In</button>';
   } else if (mode === "verify") {
     activeId = "verifyForm";
@@ -1196,6 +1196,13 @@ async function handleRegister(e) {
         trading_style: document.getElementById("regStyle").value,
       }),
     });
+    if (data.pending_approval) {
+      setBtnBusy("regSubmitBtn", false);
+      document.getElementById("registerForm").reset();
+      switchAuthMode("login");
+      showAlert("authAlertBox", data.message, "success");
+      return;
+    }
     FinGrowwAuth.saveSession(data);
     const nextUrl = getSafeNextUrl();
     const regRole = ((data.user && data.user.role) || "trader").toLowerCase();

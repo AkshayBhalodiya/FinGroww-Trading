@@ -268,7 +268,7 @@ class JournalEntryUpdateRequest(BaseModel):
 # PHASE 4: ADMIN CONTROL CENTRE, MODERATION, AUDIT & SUPPORT SCHEMAS
 # -------------------------------------------------------------------------
 class AdminUserStatusUpdateRequest(BaseModel):
-    account_status: Literal["active", "suspended", "banned"]
+    account_status: Literal["active", "pending", "suspended", "banned"]
     reason: str = Field(default="Administrative review", max_length=300)
 
 
@@ -310,7 +310,7 @@ class AdminUserUpdateRequest(BaseModel):
     trading_profile_name: Optional[str] = Field(default=None, min_length=2, max_length=60)
     mobile_number: Optional[str] = Field(default=None, max_length=20)
     role: Optional[str] = Field(default=None, min_length=3, max_length=30, pattern=r"^[a-z][a-z0-9_]*$")
-    account_status: Optional[Literal["active", "suspended", "banned"]] = None
+    account_status: Optional[Literal["active", "pending", "suspended", "banned"]] = None
     subscription_plan: Optional[str] = Field(default=None, min_length=2, max_length=40)
     virtual_capital: Optional[float] = Field(default=None, ge=1000.0, le=100000000.0)
     is_email_verified: Optional[bool] = None

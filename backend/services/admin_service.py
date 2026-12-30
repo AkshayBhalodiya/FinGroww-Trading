@@ -283,7 +283,7 @@ def update_user_status(actor: Dict[str, Any], target_user_id: str, new_status: s
         {"$set": {"account_status": new_status, "status_reason": reason, "status_updated_at": _now_iso()}},
     )
 
-    if new_status in ("suspended", "banned"):
+    if new_status in ("pending", "suspended", "banned"):
         # Immediately invalidate all JWT refresh/access sessions
         db_manager.collection("sessions").update_many(
             {"user_id": target_user_id},
@@ -536,6 +536,7 @@ def admin_create_user(actor: Dict[str, Any], data: Dict[str, Any], ip: str = "un
             username=data.get("username"),
             mobile_number=data.get("mobile_number"),
             role=target_role,
+            approved=True,
             ip_address=f"admin_create:{actor['user_id']}",
             user_agent="FinGroww Admin Console",
         )
@@ -626,7 +627,7 @@ def admin_update_user(actor: Dict[str, Any], target_user_id: str, data: Dict[str
         if new_status != "active" and _would_remove_last_super_admin(target):
             raise AdminServiceError("Cannot suspend the last active Super Admin", 400)
         updates["account_status"] = new_status
-        if new_status in ("suspended", "banned"):
+        if new_status in ("pending", "suspended", "banned"):
             db_manager.collection("sessions").update_many(
                 {"user_id": target_user_id},
                 {"$set": {"is_revoked": True, "revoked_at": _now_iso()}},
@@ -749,6 +750,8 @@ def admin_delete_user(actor: Dict[str, Any], target_user_id: str, ip: str = "unk
     ):
         db_manager.collection(coll_name).delete_many({"user_id": target_user_id})
     col.delete_one({"user_id": target_user_id})
+    from backend.services.auth_service import invalidate_user_token_cache
+    invalidate_user_token_cache(target_user_id)
 
     record_audit_log(
         actor["user_id"],

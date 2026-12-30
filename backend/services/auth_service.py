@@ -40,6 +40,22 @@ from backend.security import (
 logger = logging.getLogger("FinGroww.Services.Auth")
 
 
+PENDING_MESSAGE = "Your account is waiting for admin approval. You can sign in once it is approved."
+
+
+def signup_approval_required() -> bool:
+    """Invite-only access. On unless REQUIRE_SIGNUP_APPROVAL=0."""
+    return os.getenv("REQUIRE_SIGNUP_APPROVAL", "1") != "0"
+
+
+def _pending_response() -> Dict[str, Any]:
+    return {
+        "ok": True,
+        "pending_approval": True,
+        "message": "Request received. An admin will review your account; you can sign in after approval.",
+    }
+
+
 class AuthError(Exception):
     def __init__(self, message: str, status_code: int = 400, extra: Optional[Dict[str, Any]] = None):
         super().__init__(message)
@@ -240,7 +256,9 @@ def register_user(
     ip_address: str = "unknown",
     user_agent: str = "unknown",
     role: str = "trader",
+    approved: bool = False,
 ) -> Dict[str, Any]:
+    """approved=True is for accounts an admin creates; public sign-ups never pass it."""
     check_rate_limit(ip_address, "register")
 
     email_norm = (email or "").strip().lower()
@@ -264,6 +282,7 @@ def register_user(
     verify_otp = f"{secrets.randbelow(900000) + 100000}"
     clean_full_name = (full_name or final_username).strip()
     trading_name = _resolve_unique_trading_name(clean_full_name, final_username, user_id)
+    pending = signup_approval_required() and not approved
 
     user_doc = {
         "user_id": user_id,
@@ -276,7 +295,7 @@ def register_user(
         "profile_image": None,
         "password_hash": hash_password(password),
         "role": role,
-        "account_status": "active",
+        "account_status": "pending" if pending else "active",
         "is_email_verified": False,
         "email_verify_otp_hash": hash_token_identifier(verify_otp),
         "email_verify_expires_at": time.time() + (settings.EMAIL_VERIFY_EXPIRE_HOURS * 3600),
@@ -287,7 +306,7 @@ def register_user(
         "subscription_plan": "free",
         "registered_at": now_iso,
         "created_at": now_iso,
-        "last_login_at": now_iso,
+        "last_login_at": None if pending else now_iso,
     }
 
     users_col.insert_one(user_doc)
@@ -349,9 +368,13 @@ def register_user(
         "created_at": now_iso,
     })
 
+    record_audit_log(user_id, role, "USER_REGISTER", f"users/{user_id}", ip_address)
+    if pending:
+        # No session, tokens or trading profile until an admin approves; login provisions the profile.
+        return _pending_response()
+
     threading.Thread(target=ensure_paper_and_broker_user, args=(dict(user_doc),), daemon=True).start()
     access_token, refresh_token, _ = _create_session_and_tokens(user_doc, ip_address, user_agent)
-    record_audit_log(user_id, role, "USER_REGISTER", f"users/{user_id}", ip_address)
 
     resp = {
         "ok": True,
@@ -476,11 +499,14 @@ def login_user(
         })
         raise AuthError("Invalid email or password", 401)
 
+    default_admin_email = (os.getenv("DEFAULT_SUPER_ADMIN_EMAIL") or "admin@fingroww.tech").strip().lower()
+    if status == "pending" and email_norm != default_admin_email:
+        raise AuthError(PENDING_MESSAGE, 403)
+
     _enforce_mfa(user_doc, mfa_code, ip_address)
 
     now_iso = _now_iso()
     update_fields: Dict[str, Any] = {"last_login_at": now_iso}
-    default_admin_email = (os.getenv("DEFAULT_SUPER_ADMIN_EMAIL") or "admin@fingroww.tech").strip().lower()
     if email_norm == default_admin_email:
         if user_doc.get("role") != "super_admin":
             update_fields["role"] = "super_admin"
@@ -561,6 +587,8 @@ def google_auth(
     now_iso = _now_iso()
 
     if user_doc:
+        if user_doc.get("account_status") == "pending":
+            raise AuthError(PENDING_MESSAGE, 403)
         _enforce_mfa(user_doc, mfa_code, ip_address)
 
     if not user_doc:
@@ -569,6 +597,7 @@ def google_auth(
         user_id = f"USR-{uuid.uuid4().hex[:10].upper()}"
         uname = _generate_unique_username(email)
         tname = _resolve_unique_trading_name(full_name, uname, user_id)
+        pending = signup_approval_required()
         user_doc = {
             "user_id": user_id,
             "email": email,
@@ -580,7 +609,7 @@ def google_auth(
             "password_hash": hash_password(secrets.token_urlsafe(24)),
             "auth_provider": "google",
             "role": "trader",
-            "account_status": "active",
+            "account_status": "pending" if pending else "active",
             "is_email_verified": True,
             "experience_level": "beginner",
             "trading_style": "intraday_momentum",
@@ -608,6 +637,9 @@ def google_auth(
             "circuit_breaker_triggered": False,
             "created_at": now_iso,
         })
+        if pending:
+            record_audit_log(user_id, "trader", "USER_REGISTER", f"users/{user_id}", ip_address)
+            return _pending_response()
     else:
         if user_doc.get("account_status") in ("suspended", "banned", "deleted"):
             raise AuthError(f"Account is {user_doc.get('account_status')}", 403)
@@ -657,7 +689,7 @@ def refresh_tokens(refresh_token: str, ip_address: str = "unknown", user_agent: 
         stored_hash = None
 
     user_doc = db_manager.collection("users").find_one({"user_id": user_id})
-    if not user_doc or user_doc.get("account_status") in ("suspended", "banned", "deleted"):
+    if not user_doc or user_doc.get("account_status") in ("pending", "suspended", "banned", "deleted"):
         raise AuthError("User account inactive", 403)
 
     new_access = create_access_token(
@@ -840,7 +872,8 @@ def get_user_from_access_token(token: str) -> Optional[Dict[str, Any]]:
     user_doc = db_manager.collection("users").find_one({"user_id": user_id})
     if not user_doc:
         # Resilient fallback from verified signed JWT claims if local store was reset
-        if decoded.get("email"):
+        # Not under invite-only: there, a removed user must lose access at once.
+        if decoded.get("email") and not signup_approval_required():
             result = {
                 "user_id": user_id,
                 "email": decoded.get("email"),
@@ -857,7 +890,7 @@ def get_user_from_access_token(token: str) -> Optional[Dict[str, Any]]:
                 _ACCESS_TOKEN_CACHE[tok_key] = (exp_ts, dict(result))
             return result
         return None
-    if user_doc.get("account_status") in ("suspended", "banned", "deleted"):
+    if user_doc.get("account_status") in ("pending", "suspended", "banned", "deleted"):
         return None
 
     sanitized = _sanitize_user(user_doc)

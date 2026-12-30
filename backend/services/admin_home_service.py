@@ -26,6 +26,7 @@ def get_home(actor: Dict[str, Any]) -> Dict[str, Any]:
         "role": role,
         "kill_switch": {"on": bool(limits.get("kill_switch")), "reason": str(limits.get("kill_reason") or "")},
         "open_tickets": db_manager.collection("support_tickets").count_documents({"status": {"$in": ["open", "investigating"]}}),
+        "pending_users": db_manager.collection("users").count_documents({"account_status": "pending"}),
         "suspended_users": db_manager.collection("users").count_documents({"account_status": "suspended"}),
     }
     recent = list(db_manager.collection("audit_logs").find({}, {"_id": 0}))

@@ -43,6 +43,7 @@ def bootstrap_super_admin(email: str, password: str, full_name: str = "Akshay (S
         experience_level="pro_algo",
         trading_style="intraday_momentum",
         role="super_admin",
+        approved=True,
     )
     uid = res["user"]["user_id"]
     users_col.update_one(

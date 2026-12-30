@@ -1796,6 +1796,11 @@ def get_current_user():
     except Exception:
         pass
 
+    # Legacy tokens are not tied to an approved account, so invite-only access never honours them.
+    from backend.services.auth_service import signup_approval_required
+    if signup_approval_required():
+        return None
+
     # Legacy fallback token lookup
     if mongo_db is not None:
         tok = mongo_db["tokens"].find_one({"token": token}, {"_id": 0})

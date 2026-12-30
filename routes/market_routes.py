@@ -507,6 +507,8 @@ def auth_register():
             ip_address=request.remote_addr or "unknown",
             user_agent=request.headers.get("User-Agent", "unknown"),
         )
+        if res.get("pending_approval"):
+            return jsonify(res), 201
         return jsonify({
             "ok": True,
             "message": "User registered successfully",

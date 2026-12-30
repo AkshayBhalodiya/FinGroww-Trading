@@ -854,6 +854,7 @@ const AdminController = (() => {
       const canWrite = ["super_admin", "admin"].includes(actorRole());
       tbody.innerHTML = cachedUsers.map(u => {
         const isSusp = u.account_status === "suspended" || u.account_status === "banned";
+        const isPending = u.account_status === "pending";
         const isSelf = currentActor && u.user_id === currentActor.user_id;
         const uRole = (u.role || "trader").toLowerCase();
         const canDelete = !isSelf && (superUser || (canWrite && !["super_admin", "admin"].includes(uRole)));
@@ -889,13 +890,14 @@ const AdminController = (() => {
               <div style="color:var(--accent-green);">₹${Number(u.paper_balance ?? 100000).toLocaleString("en-IN")}</div>
             </td>
             <td class="td-center">
-              <span class="adm-badge ${isSusp ? 'adm-badge-red' : 'adm-badge-green'}">${esc(u.account_status)}</span>
+              <span class="adm-badge ${isSusp ? 'adm-badge-red' : isPending ? 'adm-badge-staff' : 'adm-badge-green'}">${esc(u.account_status)}</span>
             </td>
             <td class="td-center">
               <div class="adm-action-row">
                 <button type="button" class="btn btn-sm btn-outline" style="padding:4px 9px;font-size:11px;" onclick="AdminController.inspectUser(${ja(u.user_id)})" title="Inspect details"><i class="fa-solid fa-eye"></i></button>
                 ${canEdit ? `<button type="button" class="btn btn-sm btn-outline" style="padding:4px 9px;font-size:11px;color:var(--accent-blue);" onclick="AdminController.openEditModal(${ja(u.user_id)})" title="Edit user"><i class="fa-solid fa-pen"></i> Edit</button>` : ''}
-                ${canSuspend ? `<button type="button" class="btn btn-sm btn-outline" style="padding:4px 9px;font-size:11px;color:${isSusp ? 'var(--accent-green)' : 'var(--accent-gold)'};" onclick="AdminController.setStatus(${ja(u.user_id)}, '${isSusp ? 'active' : 'suspended'}')">${isSusp ? 'Activate' : 'Suspend'}</button>` : ''}
+                ${canSuspend && isPending ? `<button type="button" class="btn btn-sm btn-outline" style="padding:4px 9px;font-size:11px;color:var(--accent-green);" onclick="AdminController.setStatus(${ja(u.user_id)}, 'active')"><i class="fa-solid fa-check"></i> Approve</button>` : ''}
+                ${canSuspend && !isPending ? `<button type="button" class="btn btn-sm btn-outline" style="padding:4px 9px;font-size:11px;color:${isSusp ? 'var(--accent-green)' : 'var(--accent-gold)'};" onclick="AdminController.setStatus(${ja(u.user_id)}, '${isSusp ? 'active' : 'suspended'}')">${isSusp ? 'Activate' : 'Suspend'}</button>` : ''}
                 ${canDelete ? `<button type="button" class="btn btn-sm btn-outline" style="padding:4px 9px;font-size:11px;color:var(--accent-red);" onclick="AdminController.deleteUser(${ja(u.user_id)}, ${ja(u.email)})" title="Delete user"><i class="fa-solid fa-trash"></i></button>` : ''}
               </div>
             </td>
@@ -1944,6 +1946,7 @@ const AdminController = (() => {
       if (ks.on) alerts.push(["red", "fa-pause", "Automatic trading is paused", esc(ks.reason || "No reason given"), "Open controls", "control"]);
       if (sup && pending.length) alerts.push(["gold", "fa-stamp", `${pending.length} request(s) waiting for your decision`, "Admins asked to delete users or change plan prices", "Review", "approvals"]);
       if (h.open_tickets) alerts.push(["blue", "fa-headset", `${h.open_tickets} open support ticket(s)`, "Customers are waiting for a reply", "Open tickets", "tickets"]);
+      if (h.pending_users) alerts.push(["gold", "fa-user-clock", `${h.pending_users} sign-up(s) waiting for approval`, "Approve them in Users, or delete to reject", "View users", "users"]);
       if (h.suspended_users) alerts.push(["gold", "fa-user-lock", `${h.suspended_users} suspended user(s)`, "Check whether any should be activated again", "View users", "users"]);
       const attention = alerts.length
         ? alerts.map(([c, ic, t, d, btn, go]) => `<div class="adm-home-alert adm-home-${c}"><i class="fa-solid ${ic}"></i><div style="flex:1;min-width:0;"><strong>${t}</strong><div class="dk-sub">${d}</div></div><button type="button" class="btn btn-sm btn-outline" onclick="AdminController.switchTab('${go}')">${btn}</button></div>`).join("")
