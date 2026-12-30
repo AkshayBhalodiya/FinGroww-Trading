@@ -514,6 +514,9 @@ class TestPaperTradingEngine(unittest.TestCase):
         self.assertEqual(bhavin_state["config"]["instruments"], ["INDEX_OPTIONS"])
 
         # User 2: Rahul_Futures_Swing
+        second = {**new_prof_payload, "user_name": "Rahul_Futures_Swing", "initial_capital": 200000.0,
+                  "instruments": ["INDEX_FUTURES"], "trading_style": "SWING"}
+        self.assertEqual(self.client.post("/api/paper/profiles/create", json=second).status_code, 200)
         r_rahul = self.client.get("/api/paper/session/state?user=Rahul_Futures_Swing")
         self.assertEqual(r_rahul.status_code, 200)
         rahul_state = r_rahul.get_json()

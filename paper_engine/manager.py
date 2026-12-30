@@ -134,12 +134,9 @@ class MultiUserPaperSessionManager:
                 except Exception:
                     _core.logger.exception("Failed restoring profile %s on startup", uname)
 
-            # 5. Ensure standard benchmark profiles exist if not already present anywhere
+            # 5. Ensure the default profile exists if not already present anywhere
             default_benchmarks = [
                 {"user_name": "Akshay", "instruments": ["EQUITY", "INDEX_FUTURES", "INDEX_OPTIONS", "STOCK_OPTIONS"], "capital": 100000.0, "style": "HIGH_WINRATE", "risk": "MODERATE"},
-                {"user_name": "Vijay_Options_Pro", "instruments": ["INDEX_OPTIONS", "STOCK_OPTIONS"], "capital": 50000.0, "style": "SCALPING", "risk": "AGGRESSIVE"},
-                {"user_name": "Rahul_Futures_Swing", "instruments": ["INDEX_FUTURES", "STOCK_FUTURES"], "capital": 200000.0, "style": "SWING", "risk": "CONSERVATIVE"},
-                {"user_name": "Pooja_Equity_Value", "instruments": ["EQUITY"], "capital": 75000.0, "style": "POSITIONAL", "risk": "MODERATE"},
             ]
             for p in default_benchmarks:
                 uname = p["user_name"]
